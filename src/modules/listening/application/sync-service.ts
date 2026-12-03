@@ -25,7 +25,7 @@ export class ListeningSyncService {
       data: { status: "SYNCING" },
     });
     if (lock.count === 0) {
-      throw new Error("A synchronization is already running for this Last.fm connection.");
+      throw new Error(`A synchronization is already running for this ${providerName} connection.`);
     }
 
     let syncRun;
@@ -43,6 +43,17 @@ export class ListeningSyncService {
       if (connection.lastSyncedAt) {
         const lastSyncedSeconds = Math.floor(connection.lastSyncedAt.getTime() / 1000);
         fromTimestamp = Math.max(0, lastSyncedSeconds - overlapWindowSeconds);
+      }
+      // A chave de duplicata inclui a fonte: a mesma audição vinda do Last.fm e do
+      // ListenBrainz contaria duas vezes. Então uma fonte nunca busca antes da
+      // última audição que outra já guardou — vale na troca e na volta.
+      const otherSource = await prisma.listeningEvent.findFirst({
+        where: { userId, provider: { not: providerName } },
+        orderBy: { playedAt: "desc" },
+        select: { playedAt: true },
+      });
+      if (otherSource) {
+        fromTimestamp = Math.max(fromTimestamp ?? 0, Math.floor(otherSource.playedAt.getTime() / 1000));
       }
 
       let page = 1;

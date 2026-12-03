@@ -4,7 +4,7 @@ vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     providerConnection: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
     syncRun: { create: vi.fn(), update: vi.fn() },
-    listeningEvent: { createMany: vi.fn() },
+    listeningEvent: { createMany: vi.fn(), findFirst: vi.fn() },
     artist: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     track: { findMany: vi.fn(), create: vi.fn() },
     album: { findMany: vi.fn(), create: vi.fn() },
@@ -70,6 +70,20 @@ describe("ListeningSyncService", () => {
     expect(prisma.listeningEvent.createMany).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({
       artistId: "artist", trackId: "track", albumId: "album", rawTrackName: "Song (Live)",
     })] }));
+  });
+
+  it("starts a new source after the last listen another source stored, so nothing is counted twice", async () => {
+    vi.mocked(prisma.providerConnection.findUnique).mockResolvedValue(connection as never);
+    vi.mocked(prisma.providerConnection.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.syncRun.create).mockResolvedValue({ id: "run" } as never);
+    // o Last.fm guardou até 30/nov 15:00; o ListenBrainz é novo, sem lastSyncedAt
+    vi.mocked(prisma.listeningEvent.findFirst).mockResolvedValue({ playedAt: new Date("2026-11-30T15:00:27Z") } as never);
+    const provider = { fetchListens: vi.fn().mockResolvedValue({ items: [], page: 1, totalPages: 1, totalItems: 0 }) };
+
+    await new ListeningSyncService(provider).runIncrementalSync("owner", "listenbrainz");
+
+    expect(prisma.listeningEvent.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "owner", provider: { not: "listenbrainz" } } }));
+    expect(provider.fetchListens).toHaveBeenCalledWith(expect.objectContaining({ from: Math.floor(new Date("2026-11-30T15:00:27Z").getTime() / 1000) }));
   });
 
   it("marks positive cross-entity evidence for review without rewriting the old identifier", async () => {

@@ -34,7 +34,8 @@ Six screens, one narrator. The home screen is **the conversation**: the readings
 
 | Provider | Role |
 |---|---|
-| **Last.fm** | Listening history (`user.getRecentTracks`), similar artists for discovery, short artist/album facts for the readings, and short on-demand album/track context |
+| **Last.fm** | Listening history (`user.getRecentTracks`, which since Dec 1, 2026 requires Pro on the API key's account), similar artists for discovery, short artist/album facts for the readings, and short on-demand album/track context |
+| **ListenBrainz** | Listening history when `LISTENBRAINZ_USERNAME` is set (fed by Spotify inside ListenBrainz), plus fresh releases from the artists you play |
 | **MusicBrainz** + **Cover Art Archive** | Artist metadata, tags and album covers (1 req/s) |
 | **iTunes Search API** | Covers, 30 s previews, exact track durations, release year and genre — no key needed |
 | **Gemini** | Reading packs: several readings per period plus a comment for each record |

@@ -155,7 +155,8 @@ export class OverviewService {
   async getOverviewData(userId: string, period: PeriodKey = "30d", referenceDate = new Date()): Promise<OverviewData> {
     const { current, previous } = getPeriodRanges(period, referenceDate);
     const [connection, totalStoredEvents, linkedEvents, totalArtists, enrichedArtists, totalAlbums, coveredAlbums] = await Promise.all([
-      prisma.providerConnection.findFirst({ where: { userId, provider: "lastfm" } }),
+      // a fonte que trouxe a última música: Last.fm até 1º/dez/2026, ListenBrainz depois
+      prisma.providerConnection.findFirst({ where: { userId, provider: { in: ["lastfm", "listenbrainz"] } }, orderBy: { lastSyncedAt: { sort: "desc", nulls: "last" } } }),
       prisma.listeningEvent.count({ where: { userId } }),
       prisma.listeningEvent.count({ where: { userId, artistId: { not: null } } }),
       prisma.artist.count(),

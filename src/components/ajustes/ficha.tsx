@@ -9,6 +9,8 @@ const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julh
 const DIA = 86_400_000;
 
 export interface FichaSync {
+  /** O nome da fonte do histórico, como aparece na ficha: "Last.fm" ou "ListenBrainz". */
+  source?: string;
   username: string | null;
   lastSyncedAt: string | null;
   failed: boolean;
@@ -22,7 +24,7 @@ export function emDia(sync: FichaSync, now = Date.now()): boolean {
 
 /**
  * A ficha do caderno: desde quando ele anota, quantas audições já são e
- * como está a busca no Last.fm. O visto da caneta marca o que está em dia;
+ * como está a busca na fonte do histórico. O visto da caneta marca o que está em dia;
  * o risco, o que falhou.
  */
 export function FichaDoCaderno({ sync }: { sync: FichaSync | null }) {
@@ -48,7 +50,7 @@ export function FichaDoCaderno({ sync }: { sync: FichaSync | null }) {
         <dd>{desde ? desde.total.toLocaleString("pt-BR") : "—"}</dd>
       </div>
       <div>
-        <dt>Last.fm</dt>
+        <dt>{sync?.source ?? "Last.fm"}</dt>
         <dd data-failed={sync?.failed || undefined}>
           {ok && <Visto />}
           {!sync?.username ? "não conectado" : sync.lastSyncedAt
