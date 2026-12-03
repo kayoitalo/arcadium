@@ -17,6 +17,8 @@ interface SyncForm {
 }
 
 interface SyncStatus {
+  /** De onde vem o histórico: o Last.fm até 1º/dez/2026, o ListenBrainz quando configurado. */
+  provider?: "lastfm" | "listenbrainz";
   connection: { username: string; status: string; lastSyncedAt: string | null } | null;
   latestRun: {
     status: string;
@@ -296,6 +298,7 @@ export function Ajustes() {
 
   const connected = syncStatus?.connection;
   const syncError = syncStatus?.latestRun?.errorMessage;
+  const fromListenBrainz = syncStatus?.provider === "listenbrainz";
   const sample = ADDRESS_OPTIONS.find((option) => option.value === addressAs)?.sample;
   const actionLabels: Record<string, string> = {
     sync: "Buscando novas audições no Last.fm…", artists: "Buscando informações dos artistas…",
@@ -339,6 +342,7 @@ export function Ajustes() {
       {tab === "conta" && <div role="tabpanel" id="painel-conta" aria-labelledby="aba-conta" className={styles.panel}>
         <Secao title="a ficha do caderno">
           <FichaDoCaderno sync={syncStatus ? {
+            source: syncStatus.provider === "listenbrainz" ? "ListenBrainz" : "Last.fm",
             username: syncStatus.connection?.username ?? null,
             // a busca de verdade é a última rodada; lastSyncedAt é a hora da última música trazida
             lastSyncedAt: syncStatus.latestRun?.finishedAt ?? syncStatus.latestRun?.startedAt ?? null,
@@ -362,18 +366,21 @@ export function Ajustes() {
 
       {tab === "conexoes" && <div role="tabpanel" id="painel-conexoes" aria-labelledby="aba-conexoes" className={styles.panel}>
         <Secao
-          title="o teu Last.fm"
+          title={fromListenBrainz ? "o teu ListenBrainz" : "o teu Last.fm"}
           state={loads.sync === "loading" ? "consultando…" : loads.sync === "error" ? "não consegui consultar" : syncError ? "a última busca falhou" : connected ? connected.username : "não conectado"}
           stateKind={syncError ? "erro" : undefined}
         >
-          <p className={styles.hint}>De onde vem o teu histórico. A busca roda sozinha de hora em hora, mas dá pra forçar agora.</p>
+          <p className={styles.hint}>{fromListenBrainz
+            ? "De onde vem o teu histórico desde 1º de dezembro, quando o Last.fm passou a cobrar Pro pra entregar. O Spotify manda pra lá o que tu ouve. A busca roda sozinha de hora em hora, mas dá pra forçar agora."
+            : "De onde vem o teu histórico. A busca roda sozinha de hora em hora, mas dá pra forçar agora."}</p>
           <form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
             <label className={styles.field}>
               <span>teu usuário</span>
-              <input type="text" {...register("username", { required: "Me diz o usuário" })} placeholder={connected?.username ?? "usuário"} />
+              {/* no ListenBrainz o usuário vem da configuração do servidor: só mostra */}
+              <input type="text" {...register("username", { required: "Me diz o usuário" })} placeholder={connected?.username ?? "usuário"} readOnly={fromListenBrainz} />
               {errors.username && <em className={styles.fieldError}>{errors.username.message}</em>}
             </label>
-            <Respostas inline label="Last.fm">
+            <Respostas inline label={fromListenBrainz ? "ListenBrainz" : "Last.fm"}>
               <Resposta submit disabled={busy || !isValid}>
                 {activeAction === "sync" ? "buscando…" : "buscar agora"}
               </Resposta>

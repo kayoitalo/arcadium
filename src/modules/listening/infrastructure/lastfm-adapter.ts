@@ -44,6 +44,42 @@ const lastfmRecentTracksResponseSchema = z.object({
   }),
 });
 
+/**
+ * Desde 1º de dezembro de 2026 o Last.fm só responde `user.getRecentTracks`
+ * se o dono da chave da API tiver Pro ativo: erro 33, às vezes com HTTP 403,
+ * às vezes com 200 e o erro no corpo. Não é falha passageira, então não se
+ * repete a chamada, e a mensagem que fica guardada é a que a pessoa entende.
+ */
+export const LASTFM_PRO_REQUIRED = 33;
+
+export class LastFmProRequiredError extends Error {
+  readonly code = "LASTFM_PRO_REQUIRED";
+  constructor() {
+    super("O Last.fm passou a exigir assinatura Pro de quem é dono da chave da API pra ler o histórico (desde 1º de dezembro de 2026). Enquanto isso, não chega audição nova.");
+    this.name = "LastFmProRequiredError";
+  }
+}
+
+/** Erro que o Last.fm deu de propósito (chave, usuário, permissão): repetir dá o mesmo erro. */
+export class LastFmApiError extends Error {
+  constructor(readonly status: number, readonly lastfmCode: number | null, detail: string) {
+    super(`Last.fm API error (${status}${lastfmCode === null ? "" : `, ${lastfmCode}`}): ${detail}`);
+    this.name = "LastFmApiError";
+  }
+}
+
+/** O erro do corpo da resposta, quando o Last.fm manda um: `{ "error": 33, "message": "…" }`. */
+function lastFmFailure(status: number, body: unknown, raw: string): Error | null {
+  const error = body && typeof body === "object" ? (body as { error?: unknown; message?: unknown }) : null;
+  const code = typeof error?.error === "number" ? error.error : null;
+  const message = typeof error?.message === "string" ? error.message : "";
+  if (code === LASTFM_PRO_REQUIRED || (code !== null && /pro required/i.test(message))) return new LastFmProRequiredError();
+  if (code !== null) return new LastFmApiError(status, code, message || raw.slice(0, 200));
+  // corpo sem o formato de erro deles: só numa resposta que já é de erro o texto vale como pista
+  if (status >= 400 && /pro required/i.test(raw)) return new LastFmProRequiredError();
+  return null;
+}
+
 export class LastFmHistoryProvider implements ListeningHistoryProvider {
   private apiKey: string;
   private userAgent: string;
@@ -103,9 +139,12 @@ export class LastFmHistoryProvider implements ListeningHistoryProvider {
         }
 
         const errorText = await response.text();
-        throw new Error(`Last.fm API error (${response.status}): ${errorText}`);
+        let errorBody: unknown = null;
+        try { errorBody = JSON.parse(errorText); } catch { /* corpo que não é JSON */ }
+        throw lastFmFailure(response.status, errorBody, errorText) ?? new LastFmApiError(response.status, null, errorText.slice(0, 200));
       } catch (err: any) {
-        if (attempt >= maxRetries) {
+        // erro de propósito do Last.fm (4xx, Pro, chave): repetir dá o mesmo erro e atrasa o cron
+        if (err instanceof LastFmProRequiredError || err instanceof LastFmApiError || attempt >= maxRetries) {
           throw err;
         }
         const backoffMs = Math.pow(2, attempt) * 1000;
@@ -119,6 +158,9 @@ export class LastFmHistoryProvider implements ListeningHistoryProvider {
     }
 
     const rawData = await response.json();
+    // o Last.fm às vezes responde 200 com o erro no corpo (o Pro obrigatório inclusive)
+    const failure = lastFmFailure(response.status ?? 200, rawData, "");
+    if (failure) throw failure;
     const parsed = lastfmRecentTracksResponseSchema.safeParse(rawData);
 
     if (!parsed.success) {
