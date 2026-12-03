@@ -1,7 +1,7 @@
 import { authorizeApi } from "@/lib/security/api-auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { LastFmHistoryProvider } from "@/modules/listening/infrastructure/lastfm-adapter";
+import { LastFmHistoryProvider, LastFmProRequiredError } from "@/modules/listening/infrastructure/lastfm-adapter";
 import { ListeningSyncService } from "@/modules/listening/application/sync-service";
 import { z } from "zod";
 
@@ -75,6 +75,11 @@ export async function POST(request: Request) {
       sync: result,
     });
   } catch (error: any) {
+    // o Last.fm cobrando Pro não é pane do app: 503 com o motivo, pro cron e pra tela dizerem o que é
+    if (error instanceof LastFmProRequiredError) {
+      console.warn("Sync API: Last.fm exige Pro do dono da chave");
+      return NextResponse.json({ error: error.message, code: error.code }, { status: 503 });
+    }
     console.error("Sync API error:", error);
     return NextResponse.json(
       { error: error?.message || "Failed to synchronize history" },
