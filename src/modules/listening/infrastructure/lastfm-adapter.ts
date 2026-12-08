@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isLastFmProRequired } from "@/lib/lastfm/pro-gate";
 import {
   FetchListensInput,
   ListeningHistoryProvider,
@@ -50,7 +51,7 @@ const lastfmRecentTracksResponseSchema = z.object({
  * às vezes com 200 e o erro no corpo. Não é falha passageira, então não se
  * repete a chamada, e a mensagem que fica guardada é a que a pessoa entende.
  */
-export const LASTFM_PRO_REQUIRED = 33;
+export { LASTFM_PRO_REQUIRED } from "@/lib/lastfm/pro-gate";
 
 export class LastFmProRequiredError extends Error {
   readonly code = "LASTFM_PRO_REQUIRED";
@@ -73,10 +74,8 @@ function lastFmFailure(status: number, body: unknown, raw: string): Error | null
   const error = body && typeof body === "object" ? (body as { error?: unknown; message?: unknown }) : null;
   const code = typeof error?.error === "number" ? error.error : null;
   const message = typeof error?.message === "string" ? error.message : "";
-  if (code === LASTFM_PRO_REQUIRED || (code !== null && /pro required/i.test(message))) return new LastFmProRequiredError();
+  if (isLastFmProRequired(status, body, raw)) return new LastFmProRequiredError();
   if (code !== null) return new LastFmApiError(status, code, message || raw.slice(0, 200));
-  // corpo sem o formato de erro deles: só numa resposta que já é de erro o texto vale como pista
-  if (status >= 400 && /pro required/i.test(raw)) return new LastFmProRequiredError();
   return null;
 }
 

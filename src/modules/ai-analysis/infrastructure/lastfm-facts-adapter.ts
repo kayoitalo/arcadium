@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lastFmReadsPaused, readLastFmBody } from "@/lib/lastfm/pro-gate";
 import type { Fact, FactsProvider, MusicProfileInput } from "../domain/ai-analysis.types";
 
 const artistSchema = z.object({
@@ -82,7 +83,7 @@ export class LastFmFactsAdapter implements FactsProvider {
   ) {}
 
   async collectFacts(profile: MusicProfileInput): Promise<Fact[]> {
-    if (!this.apiKey) return [];
+    if (!this.apiKey || lastFmReadsPaused()) return [];
     const facts = await Promise.all(factSubjects(profile).map((subject) => this.factFor(subject)));
     return facts.filter((fact): fact is Fact => Boolean(fact));
   }
@@ -108,8 +109,10 @@ export class LastFmFactsAdapter implements FactsProvider {
         signal: AbortSignal.timeout(6_000),
       });
 
+      const { body: payload, proRequired } = await readLastFmBody(response);
+      // bloqueio do Pro não é "esse artista não tem fato": não guarda a ausência
+      if (proRequired) return null;
       if (response.ok) {
-        const payload = await response.json();
         const summary =
           subject.kind === "disco"
             ? albumSchema.safeParse(payload).data?.album?.wiki?.summary

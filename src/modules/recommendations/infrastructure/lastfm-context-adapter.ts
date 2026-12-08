@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { recordingText, sameRecordingText } from "@/lib/music/recording-match";
+import { lastFmReadsPaused, readLastFmBody } from "@/lib/lastfm/pro-gate";
 import { cleanWikiSummary } from "@/modules/ai-analysis/infrastructure/lastfm-facts-adapter";
 import { lastFmSourceURL, type ContextKind, type CulturalContext, type CulturalContextProvider } from "../domain/cultural-context";
 
@@ -22,10 +23,12 @@ export class LastFmContextAdapter implements CulturalContextProvider {
     const running = pending.get(key); if (running) return running;
     const task = (async (): Promise<CulturalContext> => {
       try {
+        if (lastFmReadsPaused()) throw new Error("Context provider unavailable");
         const params = new URLSearchParams({ method: `${kind}.getInfo`, artist: artistName, [kind]: title, autocorrect: "0", lang: "pt", format: "json", api_key: this.apiKey });
         const response = await fetch(`https://ws.audioscrobbler.com/2.0/?${params}`, { headers: { "User-Agent": this.userAgent }, signal: AbortSignal.timeout(6000) });
-        if (!response.ok) throw new Error("Context provider unavailable");
-        const payload = await response.json();
+        const { body, proRequired } = await readLastFmBody(response);
+        if (!response.ok || proRequired) throw new Error("Context provider unavailable");
+        const payload = body as any;
         if (payload?.error && Number(payload.error) !== 6) throw new Error("Context provider unavailable");
         const parsed = entry.safeParse(payload?.[kind]);
         let value: CulturalContext = { ...base, status: "MISSING", reason: "NO_TEXT" };

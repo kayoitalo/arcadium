@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LastFmSimilarArtistProvider } from "../lastfm-similar-adapter";
+import { resetLastFmProGate } from "@/lib/lastfm/pro-gate";
 
 const ORIGINAL_FETCH = globalThis.fetch;
 
@@ -85,6 +86,22 @@ describe("LastFmSimilarArtistProvider", () => {
     const provider = new LastFmSimilarArtistProvider("chave-de-teste", undefined, { minIntervalMs: 0 });
 
     await expect(provider.getSimilarArtists("Artista Fora Do Ar", 5)).resolves.toEqual([]);
+  });
+
+  it("para de chamar quando o Last.fm pede Pro (erro 33), e conta o motivo", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetchSpy = vi.fn(async () => ({ ok: false, status: 403, text: async () => JSON.stringify({ error: 33, message: "Pro Required" }) }) as unknown as Response);
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const provider = new LastFmSimilarArtistProvider("chave-de-teste", undefined, { minIntervalMs: 0 });
+
+    try {
+      await expect(provider.getSimilarArtists("Artista Pro 1", 5)).resolves.toEqual([]);
+      await expect(provider.getTopTracks("Artista Pro 2", 5)).resolves.toEqual([]);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(provider.getDiagnostics().proRequired).toBe(2);
+    } finally {
+      resetLastFmProGate();
+    }
   });
 
   it("devolve lista vazia quando a resposta tem formato inesperado", async () => {

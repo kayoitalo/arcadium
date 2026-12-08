@@ -6,6 +6,7 @@ import type {
   SimilarArtistProvider,
   SimilarTrack,
 } from "../domain/similar-artist-provider.interface";
+import { isLastFmProRequired, lastFmReadsPaused, markLastFmProRequired } from "@/lib/lastfm/pro-gate";
 
 const similarArtistsSchema = z.object({
   similarartists: z.object({
@@ -82,7 +83,7 @@ function writeCache<T>(key: string, value: T): void {
 }
 
 export class LastFmSimilarArtistProvider implements SimilarArtistProvider {
-  private diagnostics = { externalAttempts: 0, cacheHits: 0, failures: 0, coalesced: 0, skippedAfterFailure: 0, deadlineStops: 0 };
+  private diagnostics = { externalAttempts: 0, cacheHits: 0, failures: 0, coalesced: 0, skippedAfterFailure: 0, deadlineStops: 0, proRequired: 0 };
   private deadline = Infinity;
   beginDiscoveryWindow(durationMs: number) { this.deadline = Date.now() + Math.max(0, durationMs); }
   getDiagnostics() { return { ...this.diagnostics }; }
@@ -220,6 +221,7 @@ export class LastFmSimilarArtistProvider implements SimilarArtistProvider {
     if (existing) { this.diagnostics.coalesced++; return existing; }
     const task = requestQueue.then(async () => {
       if (Date.now() >= this.deadline) { this.diagnostics.deadlineStops++; return null; }
+      if (lastFmReadsPaused()) { this.diagnostics.proRequired++; return null; }
       if (unavailableUntil > Date.now() && (this.timing.minIntervalMs ?? 300) > 0) { this.diagnostics.skippedAfterFailure++; return null; }
       const delay = lastRequestAt + (this.timing.minIntervalMs ?? 300) - Date.now();
       if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
@@ -251,6 +253,10 @@ export class LastFmSimilarArtistProvider implements SimilarArtistProvider {
 
       if (!response.ok) {
         this.diagnostics.failures++;
+        const text = typeof response.text === "function" ? await response.text().catch(() => "") : "";
+        let body: unknown = null;
+        try { body = JSON.parse(text); } catch { /* corpo que não é JSON */ }
+        if (isLastFmProRequired(response.status, body, text)) { this.diagnostics.proRequired++; markLastFmProRequired(); return null; }
         if (response.status === 429 || response.status >= 500) {
           const retrySeconds = Number(response.headers?.get("retry-after"));
           unavailableUntil = Date.now() + Math.max(30_000, Number.isFinite(retrySeconds) ? retrySeconds * 1000 : 0);
@@ -262,6 +268,7 @@ export class LastFmSimilarArtistProvider implements SimilarArtistProvider {
       const raw = await response.json();
       if (raw && typeof raw.error === "number") {
         this.diagnostics.failures++;
+        if (isLastFmProRequired(200, raw)) { this.diagnostics.proRequired++; markLastFmProRequired(); return null; }
         if ([11, 16, 29].includes(raw.error)) unavailableUntil = Date.now() + 30_000;
         return null;
       }

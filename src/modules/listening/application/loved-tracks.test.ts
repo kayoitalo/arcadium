@@ -1,5 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { readLovedTracks } from "./loved-tracks";
+import { mergeLoved, readListenBrainzLoved, readLovedTracks } from "./loved-tracks";
+
+describe("♥ do ListenBrainz", () => {
+  it("reads score 1 with the main artist and skips the rest", () => {
+    const payload = { count: 3, feedback: [
+      { score: 1, track_metadata: { artist_name: "Kaskade & Punctual feat. Poppy Baskcomb", track_name: "Heaven Knows",
+        mbid_mapping: { artists: [{ artist_credit_name: "Kaskade" }, { artist_credit_name: "Punctual" }] } } },
+      { score: 1, track_metadata: { artist_name: "Sia", track_name: "Chandelier" } },
+      { score: -1, track_metadata: { artist_name: "Odiado", track_name: "Nunca Mais" } },
+      { score: 1, track_metadata: null },
+    ] };
+    expect(readListenBrainzLoved(payload)).toEqual([
+      { artistName: "Kaskade", trackName: "Heaven Knows" },
+      { artistName: "Sia", trackName: "Chandelier" },
+    ]);
+    expect(readListenBrainzLoved(undefined)).toEqual([]);
+  });
+
+  it("merges both sources without repeating a track, keeping the first one's order", () => {
+    const lb = [{ artistName: "Sia", trackName: "Chandelier" }];
+    const lastfm = [{ artistName: "sia", trackName: "chandelier" }, { artistName: "Ramones", trackName: "Blitzkrieg Bop" }];
+    expect(mergeLoved(lb, lastfm)).toEqual([lb[0], lastfm[1]]);
+  });
+});
 import { declaredSeeds, representativeTracks } from "@/modules/recommendations/domain/taste-profile";
 import { trackFeedbackKey } from "@/modules/recommendations/domain/feedback";
 
