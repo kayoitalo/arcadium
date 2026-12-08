@@ -27,7 +27,7 @@ const createSelector = () => {
   const lookupEdition = vi.fn(async (id: string) => id === "42" ? nearEdition : distantEdition);
   const charts = {
     isConfigured: () => true, beginDiscoveryWindow: vi.fn(), getDiagnostics: () => ({
-      externalAttempts: 0, failures: 0, deadlineStops: 0, cacheHits: 0, coalesced: 0, skippedAfterFailure: 0,
+      externalAttempts: 0, failures: 0, deadlineStops: 0, cacheHits: 0, coalesced: 0, skippedAfterFailure: 0, proRequired: 0,
     }),
     getSimilarArtists: vi.fn(async () => [{ name: bridge.name, match: 0.8 }]), getWeeklyAlbums: vi.fn(async () => []),
     getWeeklyArtists: vi.fn(async () => []), getTopTracks: vi.fn(async (artist: string) => [{ artistName: artist, trackName: "A mais tocada" },

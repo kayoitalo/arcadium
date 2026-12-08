@@ -15,7 +15,7 @@ import type { TerritoryRequest, RepertoireRestriction } from "../domain/territor
 import { discoveryContextSchema, readDiscoveryContext, repertoireCandidates, type DiscoveryContext, type DiscoveryIntent } from "../domain/discovery-intent";
 import { isCollaborationOfKnownArtist, limitPerArtist } from "../domain/candidate-filters";
 import type { SimilarArtistProvider } from "../domain/similar-artist-provider.interface";
-import { LastFmSimilarArtistProvider } from "../infrastructure/lastfm-similar-adapter";
+import { FallbackSimilarArtistProvider } from "../infrastructure/similar-artist-fallback";
 import type { PreviewProvider, TrackPreview } from "../domain/preview-provider.interface";
 import { ItunesPreviewAdapter } from "../infrastructure/itunes-preview-adapter";
 import { compatiblePreviewIdentity } from "../domain/preview-identity";
@@ -174,7 +174,7 @@ export interface SessionResult {
 
 export class RecommendationService {
   constructor(
-    private similarArtists: SimilarArtistProvider = new LastFmSimilarArtistProvider(),
+    private similarArtists: SimilarArtistProvider = new FallbackSimilarArtistProvider(),
     private trackCovers: TrackCoverProvider = new LastFmCoverAdapter(),
     private previews: PreviewProvider = new ItunesPreviewAdapter(),
     private strategy: DiscoveryStrategy = discoveryStrategy(),

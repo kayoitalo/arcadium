@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { compatibleRecording } from "@/lib/music/recording-match";
+import { lastFmReadsPaused, readLastFmBody } from "@/lib/lastfm/pro-gate";
 import type { AlbumCoverFallbackProvider, CoverArtResult, TrackCoverProvider } from "../domain/cover-art-provider.interface";
 
 const imageListSchema = z.array(z.object({ "#text": z.string(), size: z.string() }));
@@ -35,10 +36,13 @@ export class LastFmCoverAdapter implements AlbumCoverFallbackProvider, TrackCove
 
   async findAlbumCover(artistName: string, albumName: string): Promise<CoverArtResult | null> {
     if (!this.apiKey || !artistName.trim() || !albumName.trim()) return null;
+    if (lastFmReadsPaused()) throw new Error("Last.fm album artwork paused: the API key needs Pro");
     const params = new URLSearchParams({ method: "album.getinfo", api_key: this.apiKey, artist: artistName, album: albumName, autocorrect: "1", format: "json" });
     const response = await fetch(`https://ws.audioscrobbler.com/2.0/?${params}`, { headers: { "User-Agent": this.userAgent }, signal: AbortSignal.timeout(8_000) });
+    const { body, proRequired } = await readLastFmBody(response);
+    if (proRequired) throw new Error("Last.fm album artwork paused: the API key needs Pro");
     if (!response.ok) throw new Error(`Last.fm album artwork returned HTTP ${response.status}`);
-    const parsed = responseSchema.safeParse(await response.json());
+    const parsed = responseSchema.safeParse(body);
     if (!parsed.success || !parsed.data.album) return null;
     const url = pickLargest(parsed.data.album.image);
     if (!url) return null;
@@ -58,7 +62,7 @@ export class LastFmCoverAdapter implements AlbumCoverFallbackProvider, TrackCove
     const pending = pendingTracks.get(key);
     if (pending) return pending;
     const request = coverQueue.catch(() => undefined).then(async () => {
-      if (Date.now() < coverUnavailableUntil) return null;
+      if (Date.now() < coverUnavailableUntil || lastFmReadsPaused()) return null;
       const wait = nextCoverAt - Date.now();
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       nextCoverAt = Date.now() + 300;
@@ -85,13 +89,15 @@ export class LastFmCoverAdapter implements AlbumCoverFallbackProvider, TrackCove
         headers: { "User-Agent": this.userAgent },
         signal: AbortSignal.timeout(6_000),
       });
+      const { body, proRequired } = await readLastFmBody(response);
+      if (proRequired) return null;
       if (!response.ok) {
         const retry = Number(response.headers?.get("Retry-After"));
         coverUnavailableUntil = Date.now() + Math.max(30_000, Number.isFinite(retry) ? retry * 1000 : 0);
         return null;
       }
 
-      const parsed = trackResponseSchema.safeParse(await response.json());
+      const parsed = trackResponseSchema.safeParse(body);
       if (!parsed.success || parsed.data.error && parsed.data.error !== 6) {
         coverUnavailableUntil = Date.now() + 30_000;
         return null;
