@@ -15,6 +15,7 @@ import { roda, uniao, type Rect } from "./tracos";
 import { Conta } from "./conta";
 import { FotoDoDia, capaTipografica, carrega, cenaParada, folhaDe, imprime, pinta, tintaDe, type Fonte } from "./foto";
 import { previsaoDoDia } from "@/modules/classics/domain/previsao";
+import { Ceu } from "./ceu";
 import styles from "./jornal.module.css";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -113,7 +114,7 @@ function Rotativa({ erro, noite }: { erro: string | null; noite: boolean }) {
 const PREVISAO_MS = 7_000;
 function usePrevisao(view: ClassicsView) {
   const { progress, dayKey, album } = view.today;
-  const { frases, nuvem } = useMemo(() => previsaoDoDia(album.genreKey, dayKey, { tacada: progress.tacada, quebras: progress.breaks.length }),
+  const frases = useMemo(() => previsaoDoDia(album.genreKey, dayKey, { tacada: progress.tacada, quebras: progress.breaks.length }),
     [album.genreKey, dayKey, progress.tacada, progress.breaks.length]);
   const [i, setI] = useState(0);
   useEffect(() => { setI(0); }, [frases]);
@@ -123,7 +124,7 @@ function usePrevisao(view: ClassicsView) {
     const timer = window.setInterval(() => setI((atual) => (atual + 1) % frases.length), reduzido() ? PREVISAO_MS * 2 : PREVISAO_MS);
     return () => window.clearInterval(timer);
   }, [frases]);
-  return { frase: frases[i % frases.length], i, nuvem };
+  return { frase: frases[i % frases.length], i };
 }
 
 const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma tacada" : s === "inteiro" ? "inteiro" : s ? `${s.heard} de ${s.total}` : total ? "ainda não" : "");
@@ -356,7 +357,7 @@ function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando,
             <div className={`${styles.orelha} ${styles.orelhaEsq} ${styles.imprime}`}><span className={styles.caps}>Ano I</span><span className={styles.caps}>edição nº</span><span className={styles.nEd} role="img" aria-label={String(today.editionNo)}><Conta value={today.editionNo} /></span></div>
             <Masthead />
             <div className={`${styles.orelha} ${styles.orelhaDir} ${styles.imprime}`} style={{ animationDelay: "140ms" }}>
-              <svg viewBox="0 0 54 54" aria-hidden="true"><g className={styles.sol}><circle cx="27" cy="27" r="10" fill="none" stroke="currentColor" strokeWidth="3" /><path d="M27 4v7M27 43v7M4 27h7M43 27h7M10.7 10.7l5 5M38.3 38.3l5 5M10.7 43.3l5-5M38.3 15.7l5-5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></g><g className={styles.nuvem} opacity={tempo.nuvem ? 1 : 0}><path d="M13 41h27a9 9 0 0 0 0-18 12 12 0 0 0-23-3 10 10 0 0 0-4 21z" style={{ fill: "var(--folha)" }} stroke="currentColor" strokeWidth="3" strokeLinejoin="round" /></g></svg>
+              <Ceu key={`c${tempo.i}`} tipo={tempo.frase.c} />
               <b key={`t${tempo.i}`} className={styles.previsao}>{tempo.frase.t}</b>
               <span key={`d${tempo.i}`} className={styles.previsao}>{tempo.frase.d}</span>
             </div>

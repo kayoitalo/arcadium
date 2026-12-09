@@ -41,6 +41,18 @@
 .sol { transform-origin: 27px 27px; animation: gira 16s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 .nuvem { transition: opacity 500ms; }
+.ceu { animation: previsao .5s var(--glide) both; overflow: visible; }
+.chuva { animation: cai 1.1s linear infinite; }
+@keyframes cai { from { transform: translateY(-3px); opacity: .35; } 40% { opacity: 1; } to { transform: translateY(4px); opacity: .2; } }
+.raio { animation: relampago 3.2s steps(1) infinite; }
+@keyframes relampago { 0%, 100% { opacity: 1; } 8% { opacity: .15; } 12% { opacity: 1; } 16% { opacity: .3; } 20% { opacity: 1; } }
+.neblina { animation: deriva 5s ease-in-out infinite alternate; }
+@keyframes deriva { from { transform: translateX(-2px); } to { transform: translateX(3px); } }
+.vento { animation: sopra 2.4s ease-in-out infinite alternate; }
+@keyframes sopra { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+.estrela { animation: pisca 2.6s ease-in-out infinite alternate; }
+@keyframes pisca { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ceu, .chuva, .raio, .neblina, .vento, .estrela, .sol { animation: none; } }
 .masthead { margin: 0; font-weight: inherit; line-height: .84; text-transform: uppercase; font-variation-settings: "wdth" 112, "wght" 900; white-space: nowrap; text-align: center; letter-spacing: -.01em; padding-top: .1em; font-size: 100px; }
 .datas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 18px; border-bottom: 3px double var(--preto); padding: 6px 0; font-size: 11px; }
 .edicao2 { font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; font-variation-settings: "wdth" 100, "wght" 700; color: inherit; background: none; border: 0; border-bottom: 1.5px solid currentColor; padding: 0; min-height: 24px; cursor: pointer; }
