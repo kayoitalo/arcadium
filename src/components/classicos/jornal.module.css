@@ -35,6 +35,9 @@
 .orelhaDir svg { width: 40px; height: 40px; grid-row: span 2; }
 .orelhaDir b { font-weight: inherit; font-size: 13.5px; line-height: 1.1; font-variation-settings: "wdth" 80, "wght" 800; }
 .orelhaDir span { font-size: 11.5px; line-height: 1.25; color: color-mix(in srgb, var(--preto) 82%, var(--folha)); }
+.previsao { animation: previsao .5s var(--glide) both; }
+@keyframes previsao { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .previsao { animation: none; } }
 .sol { transform-origin: 27px 27px; animation: gira 16s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 .nuvem { transition: opacity 500ms; }

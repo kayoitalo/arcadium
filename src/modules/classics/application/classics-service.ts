@@ -8,7 +8,7 @@ import { ItunesCatalogAdapter } from "@/modules/enrichment/infrastructure/itunes
 import { activeHistorySource, historyProvider } from "@/modules/listening/application/history-source";
 import { loadNowPlaying } from "@/modules/listening/application/now-playing";
 import type { AlbumEditionProvider } from "@/modules/recommendations/domain/album-journey";
-import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type ClassicAlbum, type ClassicGenre, type CollectionShelf } from "../domain/catalog";
+import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre, type CollectionShelf } from "../domain/catalog";
 import { daysBetween, dayWindow, longDate, windowOf } from "../domain/calendar";
 import { pastHeadline, todayHeadline, type Manchete } from "../domain/manchete";
 import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
@@ -26,7 +26,7 @@ export type AlbumState = "tacada" | "inteiro" | { heard: number; total: number }
 export interface ClassicsView {
   today: {
     dayKey: string; date: string; editionNo: number;
-    album: { key: string; title: string; artist: string; year: number; genre: string; why: string };
+    album: { key: string; title: string; artist: string; year: number; genre: string; genreKey: AlbumGenre; why: string };
     edition: ClassicEdition | null;
     progress: DayProgress;
     playing: { index: number; track: string } | null;
@@ -194,7 +194,7 @@ export class ClassicsService {
     return {
       today: {
         dayKey: window.dayKey, date: longDate(window.dayKey), editionNo: editionNo(today),
-        album: { key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], why: album.why },
+        album: { key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], genreKey: album.genre, why: album.why },
         edition, progress, playing, headline,
         story, storySource,
         storyStatus: today.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
