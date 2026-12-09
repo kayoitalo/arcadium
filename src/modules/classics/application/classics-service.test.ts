@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
-const { ClassicsService, originalTracks, pickAlbum, sortear } = await import("./classics-service");
+const { ClassicsService, originalTracks, pickAlbum, sortear, repescagens, REPESCAGEM_DIAS } = await import("./classics-service");
 const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
 
 const t = (trackName: string, disc = 1) => ({ trackName, disc, durationMs: 200_000 });
@@ -92,6 +92,28 @@ describe("o disco do dia", () => {
     const rock = CLASSICS.filter((a) => a.genre === "rock");
     const history = rock.map((a, i) => ({ albumKey: a.key, dayKey: `2026-11-${String(10 + i).padStart(2, "0")}` }));
     expect(pickAlbum("rock", history, null).key).toBe(rock[0].key);
+  });
+});
+
+describe("a repescagem", () => {
+  it("o disco que ficou na banca volta uma semana depois, antes dos inéditos", () => {
+    const history = [{ albumKey: "dark-side", dayKey: "2026-12-08", heard: 0 }, { albumKey: "black-sabbath", dayKey: "2026-12-09", heard: 7 }];
+    expect(REPESCAGEM_DIAS).toBe(7);
+    expect(pickAlbum("mistura", history, "rap", "2026-12-14").key).not.toBe("dark-side");
+    expect(pickAlbum("mistura", history, "rap", "2026-12-15").key).toBe("dark-side");
+  });
+  it("só uma chance: ficou na banca de novo, vai pro fim da estante", () => {
+    const history = [{ albumKey: "dark-side", dayKey: "2026-12-08", heard: 0 }, { albumKey: "dark-side", dayKey: "2026-12-15", heard: 0 }];
+    expect(repescagens(history, "2026-12-30")).toEqual([]);
+  });
+  it("ouvido, mesmo pela metade, ou com o dia ainda aberto, não volta", () => {
+    expect(repescagens([{ albumKey: "dark-side", dayKey: "2026-12-01", heard: 3 }], "2026-12-30")).toEqual([]);
+    expect(repescagens([{ albumKey: "dark-side", dayKey: "2026-12-01", heard: null }], "2026-12-30")).toEqual([]);
+  });
+  it("respeita o caderno: no metal não volta disco de rock; na mistura, não repete o caderno da véspera", () => {
+    const history = [{ albumKey: "dark-side", dayKey: "2026-12-01", heard: 0 }];
+    expect(pickAlbum("metal", history, null, "2026-12-30").genre).toBe("metal");
+    expect(pickAlbum("mistura", history, "rock", "2026-12-30").key).not.toBe("dark-side");
   });
 });
 

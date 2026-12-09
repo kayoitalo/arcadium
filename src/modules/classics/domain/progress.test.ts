@@ -21,6 +21,26 @@ describe("casamento de faixa", () => {
     expect(trackIndex(tracks, artists, { artist: "Michael Jackson", track: "The Girl Is Mine (feat. Paul McCartney)" })).toBe(2);
     expect(trackIndex(tracks, artists, { artist: "Cover Band", track: "Baby Be Mine" })).toBe(-1);
   });
+  it("o subtítulo que só renomeia a faixa não impede o casamento, nos dois sentidos", () => {
+    const sabbath: ClassicTrack[] = [
+      { name: "N.I.B.", durationSec: 364 },
+      { name: "Evil Woman (Don't Play Your Games with Me)", durationSec: 202 },
+      { name: "Sleeping Village", durationSec: 226 },
+    ];
+    expect(trackIndex(sabbath, ["Black Sabbath"], { artist: "Black Sabbath", track: "Evil Woman - 2009 Remaster" })).toBe(1);
+    expect(trackIndex(sabbath, ["Black Sabbath"], { artist: "Black Sabbath", track: "N.I.B. - 2009 Remaster" })).toBe(0);
+    expect(trackIndex([{ name: "Evil Woman", durationSec: 202 }], ["Black Sabbath"], { artist: "Black Sabbath", track: "Evil Woman (Don't Play Your Games with Me)" })).toBe(0);
+  });
+  it("ao vivo, remix e reprise continuam sendo outra faixa; nome curto ambíguo não casa", () => {
+    const floyd: ClassicTrack[] = [{ name: "Breathe", durationSec: 163 }, { name: "Breathe (Reprise)", durationSec: 120 }, { name: "Time", durationSec: 413 }];
+    expect(trackIndex(floyd, ["Pink Floyd"], { artist: "Pink Floyd", track: "Breathe (In the Air)" })).toBe(0);
+    expect(trackIndex(floyd, ["Pink Floyd"], { artist: "Pink Floyd", track: "Breathe (Reprise)" })).toBe(1);
+    expect(trackIndex(floyd, ["Pink Floyd"], { artist: "Pink Floyd", track: "Time (Live)" })).toBe(-1);
+    const dupla: ClassicTrack[] = [{ name: "Song (Part 1)", durationSec: 100 }, { name: "Song (Part 2)", durationSec: 100 }];
+    expect(trackIndex(dupla, ["X"], { artist: "X", track: "Song" })).toBe(-1);
+    expect(trackIndex([{ name: "Song", durationSec: 100 }], ["X"], { artist: "X", track: "Song (Part 2)" })).toBe(-1);
+    expect(trackIndex([{ name: "Canção", durationSec: 100 }], ["X"], { artist: "X", track: "Canção (Versão)" })).toBe(-1);
+  });
   it("artista em dupla casa com cada um", () => {
     expect(artistMatches(["Paul & Linda McCartney"], "Paul McCartney")).toBe(true);
     expect(artistMatches(["Milton Nascimento & Lô Borges"], "Lô Borges")).toBe(true);
@@ -71,5 +91,22 @@ describe("manchete", () => {
   it("edições anteriores", () => {
     expect(pastHeadline("RAM", { heard: 7, total: 12, last: 6, breaks: 0, complete: false, tacada: false })).toBe("RAM para em 7 de 12");
     expect(pastHeadline("Dirt", null)).toBe("Dirt ficou na banca");
+  });
+});
+
+describe("as manchetes próprias do disco", () => {
+  const sete: ClassicTrack[] = Array.from({ length: 7 }, (_, i) => ({ name: `F${i}`, durationSec: 300 }));
+  const proprias = { estreia: "Chuva, sino e as *três notas do diabo*", tacada: "O diabo *não quebrou*" };
+  it("trocam a estreia e a tacada; o meio segue contando o andamento", () => {
+    const vazio = dayProgress(sete, ["X"], []);
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: vazio, playing: -1, proprias }).h).toBe(proprias.estreia);
+    let at = t0;
+    const tudo = sete.map((t) => { const row = { artist: "X", track: t.name, at }; at += 300; return row; });
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], tudo), playing: -1, proprias }).h).toBe(proprias.tacada);
+    const tres = dayProgress(sete, ["X"], tudo.slice(0, 3));
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: tres, playing: -1, proprias }).h).toContain("faixa 3");
+  });
+  it("a repescagem vale mais que a estreia própria", () => {
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: true, proprias }).chapeu).toBe("segunda chance");
   });
 });

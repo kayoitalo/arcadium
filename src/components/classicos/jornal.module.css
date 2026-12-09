@@ -35,9 +35,24 @@
 .orelhaDir svg { width: 40px; height: 40px; grid-row: span 2; }
 .orelhaDir b { font-weight: inherit; font-size: 13.5px; line-height: 1.1; font-variation-settings: "wdth" 80, "wght" 800; }
 .orelhaDir span { font-size: 11.5px; line-height: 1.25; color: color-mix(in srgb, var(--preto) 82%, var(--folha)); }
+.previsao { animation: previsao .5s var(--glide) both; }
+@keyframes previsao { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .previsao { animation: none; } }
 .sol { transform-origin: 27px 27px; animation: gira 16s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 .nuvem { transition: opacity 500ms; }
+.ceu { animation: previsao .5s var(--glide) both; overflow: visible; }
+.chuva { animation: cai 1.1s linear infinite; }
+@keyframes cai { from { transform: translateY(-3px); opacity: .35; } 40% { opacity: 1; } to { transform: translateY(4px); opacity: .2; } }
+.raio { animation: relampago 3.2s steps(1) infinite; }
+@keyframes relampago { 0%, 100% { opacity: 1; } 8% { opacity: .15; } 12% { opacity: 1; } 16% { opacity: .3; } 20% { opacity: 1; } }
+.neblina { animation: deriva 5s ease-in-out infinite alternate; }
+@keyframes deriva { from { transform: translateX(-2px); } to { transform: translateX(3px); } }
+.vento { animation: sopra 2.4s ease-in-out infinite alternate; }
+@keyframes sopra { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+.estrela { animation: pisca 2.6s ease-in-out infinite alternate; }
+@keyframes pisca { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ceu, .chuva, .raio, .neblina, .vento, .estrela, .sol { animation: none; } }
 .masthead { margin: 0; font-weight: inherit; line-height: .84; text-transform: uppercase; font-variation-settings: "wdth" 112, "wght" 900; white-space: nowrap; text-align: center; letter-spacing: -.01em; padding-top: .1em; font-size: 100px; }
 .datas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 18px; border-bottom: 3px double var(--preto); padding: 6px 0; font-size: 11px; }
 .edicao2 { font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; font-variation-settings: "wdth" 100, "wght" 700; color: inherit; background: none; border: 0; border-bottom: 1.5px solid currentColor; padding: 0; min-height: 24px; cursor: pointer; }
@@ -99,6 +114,10 @@
 .naoperde p { margin: 0; font-size: 16px; line-height: 1.35; }
 .materia { font-size: 15.5px; line-height: 1.52; }
 .materia p { margin: 0 0 10px; hyphens: auto; color: var(--preto); }
+.curiosidades { list-style: none; margin: 0 0 10px; padding: 0; }
+.curiosidades li { position: relative; padding: 6px 0 6px 18px; border-bottom: 1px solid color-mix(in srgb, var(--preto) 20%, transparent); hyphens: auto; color: var(--preto); }
+.curiosidades li::before { content: "▪"; position: absolute; left: 2px; top: 6px; }
+.curiosidades li:last-child { border-bottom: 0; }
 .abre::first-letter { float: left; font-size: 4.1em; line-height: .8; margin: .04em .08em 0 0; font-variation-settings: "wdth" 62, "wght" 900; }
 .assina { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--cinza) !important; margin: 0 0 8px; }
 .cita { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-decoration-thickness: 1.5px; text-underline-offset: 3px; font-variation-settings: "wdth" 100, "wght" 680; }
