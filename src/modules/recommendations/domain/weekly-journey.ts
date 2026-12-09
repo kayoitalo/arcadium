@@ -103,8 +103,8 @@ export type WeeklyView = {
     album?: z.infer<typeof editionSummarySchema>; tracks?: string[]; trackSource?: "lastfm" | "catalog" }>;
 };
 
+/** As portas da semana saíram de cena pros clássicos: só voltam ligadas à mão. As semanas antigas seguem abrindo pelo link. */
 export function weeklyEnabled() {
-  const value = process.env.ARCADIUM_WEEKLY_ENABLED;
-  return value === "1" || (value !== "0" && (process.env.VERCEL_ENV === "preview" || process.env.APP_ENV === "preview" || process.env.NODE_ENV !== "production"));
+  return process.env.ARCADIUM_WEEKLY_ENABLED === "1";
 }
 export function weeklyNarrativeEnabled() { return process.env.ARCADIUM_WEEKLY_NARRATIVE === "1"; }

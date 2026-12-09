@@ -30,7 +30,8 @@
 
 .nav {
   display: flex;
-  gap: clamp(14px, 2.2vw, 28px);
+  /* oito telas: o respiro aperta um pouco pra "ajustes" caber até o caderno assumir, em 920px */
+  gap: clamp(12px, 1.6vw, 28px);
   margin-left: auto;
   overflow-x: auto;
   scrollbar-width: thin;

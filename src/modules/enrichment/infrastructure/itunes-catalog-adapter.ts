@@ -241,6 +241,23 @@ export class ItunesCatalogAdapter implements AlbumCoverFallbackProvider {
     return [...new Map(found.map((row) => [row.collectionId, row])).values()].slice(0, 5);
   }
 
+  /**
+   * As edições pela discografia do artista: a busca por termo da Apple às
+   * vezes some com um disco inteiro ("Pink Floyd The Dark Side of the Moon"
+   * não traz o Dark Side). Duas chamadas: o artista e os discos dele.
+   */
+  async artistEditions(artist: string, album: string): Promise<EditionSummary[]> {
+    if (!artist.trim() || !album.trim()) return [];
+    const found = await this.editionRequest("search", { term: artist, media: "music", entity: "musicArtist", limit: "5" });
+    const id = found.results.map((row) => z.object({ artistId: z.number(), artistName: z.string() }).safeParse(row))
+      .find((row) => row.success && sameRecordingText(row.data.artistName, artist))?.data?.artistId;
+    if (!id) return [];
+    const data = await this.editionRequest("lookup", { id: String(id), entity: "album", limit: "200" });
+    const albums = data.results.map((row) => parseEdition(row, this.storefront, data.fetchedAt))
+      .filter((row): row is EditionSummary => Boolean(row && sameTitle(album, row.albumName)));
+    return [...new Map(albums.map((row) => [row.collectionId, row])).values()].slice(0, 5);
+  }
+
   async lookupEdition(id: string): Promise<AlbumEdition | null> {
     if (!/^\d{1,20}$/.test(id)) return null;
     const data = await this.editionRequest("lookup", { id, entity: "song", limit: "200" });

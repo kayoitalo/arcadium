@@ -9,6 +9,7 @@ export const SECTIONS: Section[] = [
   { href: "/taste-evolution", label: "o que mudou" },
   { href: "/portrait", label: "teu retrato" },
   { href: "/year", label: "teu ano" },
+  { href: "/classicos", label: "o clássico" },
   { href: "/discovery", label: "descobrir" },
   { href: "/history", label: "tudo que tocou" },
   { href: "/settings", label: "ajustes" },

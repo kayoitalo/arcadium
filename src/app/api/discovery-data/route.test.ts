@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), rows: vi.fn(), pending: vi.fn(), lock: vi.fn(), transaction: vi.fn(), collectionDelete: vi.fn(), responseDelete: vi.fn(), sessionDelete: vi.fn(), weeklyDelete: vi.fn(), editorialDelete: vi.fn(), itemsUpdate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), rows: vi.fn(), pending: vi.fn(), lock: vi.fn(), transaction: vi.fn(), collectionDelete: vi.fn(), responseDelete: vi.fn(), sessionDelete: vi.fn(), weeklyDelete: vi.fn(), classicDelete: vi.fn(), editorialDelete: vi.fn(), itemsUpdate: vi.fn() }));
 vi.mock("@/lib/security/api-auth", () => ({ authorizeApi: mocks.auth }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
   recommendationSession: { findMany: mocks.rows }, recommendationItem: { findMany: mocks.rows }, recommendationFeedback: { findMany: mocks.rows },
   collectionEntry: { findMany: mocks.rows }, playlistExport: { findMany: mocks.rows }, editorialMemory: { findMany: mocks.rows }, discoveryEvent: { findMany: mocks.rows }, $transaction: mocks.transaction,
-  weeklyJourney: { findMany: mocks.rows }, weeklyJourneyEntry: { findMany: mocks.rows },
+  weeklyJourney: { findMany: mocks.rows }, weeklyJourneyEntry: { findMany: mocks.rows }, classicDay: { findMany: mocks.rows },
 } }));
 import { DELETE, GET } from "./route";
 beforeEach(() => {
   vi.resetAllMocks(); mocks.auth.mockResolvedValue({ userId: "owner" }); mocks.rows.mockResolvedValue([]); mocks.lock.mockResolvedValue([]);
   mocks.pending.mockResolvedValue(null);
-  mocks.transaction.mockImplementation((task) => task({ $queryRaw: mocks.lock, collectionEntry: { deleteMany: mocks.collectionDelete }, recommendationFeedback: { deleteMany: mocks.responseDelete }, recommendationSession: { deleteMany: mocks.sessionDelete, findFirst: mocks.pending }, weeklyJourney: { deleteMany: mocks.weeklyDelete }, editorialMemory: { deleteMany: mocks.editorialDelete }, recommendationItem: { updateMany: mocks.itemsUpdate } }));
+  mocks.transaction.mockImplementation((task) => task({ $queryRaw: mocks.lock, collectionEntry: { deleteMany: mocks.collectionDelete }, recommendationFeedback: { deleteMany: mocks.responseDelete }, recommendationSession: { deleteMany: mocks.sessionDelete, findFirst: mocks.pending }, weeklyJourney: { deleteMany: mocks.weeklyDelete }, classicDay: { deleteMany: mocks.classicDelete }, editorialMemory: { deleteMany: mocks.editorialDelete }, recommendationItem: { updateMany: mocks.itemsUpdate } }));
 });
 describe("full private discovery data", () => {
   it("rechecks reservations created between the session locks and user lock", async () => {
@@ -43,5 +43,6 @@ describe("full private discovery data", () => {
     const response = await DELETE(new Request("https://app.test/api/discovery-data", { method: "DELETE", body: JSON.stringify({ scope: "DISCOVERY", confirmation: "APAGAR" }) }));
     expect(response.status).toBe(200);
     expect(mocks.weeklyDelete).toHaveBeenCalledWith({ where: { userId: "owner" } });
+    expect(mocks.classicDelete).toHaveBeenCalledWith({ where: { userId: "owner" } });
   });
 });
