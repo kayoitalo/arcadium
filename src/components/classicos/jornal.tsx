@@ -47,9 +47,9 @@ export function Jornal() {
     return () => { alive = false; window.clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
   }, [carregar]);
 
-  // a matéria do dia: pedida uma vez, quando a edição já tem as faixas
+  // a matéria do dia: pedida uma vez por visita, quando a edição já tem as faixas; se falhou ou travou antes, o servidor decide se já dá pra tentar de novo
   useEffect(() => {
-    if (!view || pediuMateria.current || view.today.story || view.today.storyStatus || !view.today.edition) return;
+    if (!view || pediuMateria.current || view.today.story || !view.today.edition) return;
     pediuMateria.current = true;
     void carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "STORY" }) });
   }, [view, carregar]);
@@ -80,7 +80,7 @@ export function Jornal() {
   }, []);
 
   if (!view) return <Rotativa erro={erro} noite={noite} />;
-  return <Folha view={view} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onAvaliar={avaliar} />;
+  return <Folha view={view} semSinal={erro !== null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onAvaliar={avaliar} />;
 }
 
 const EDICAO_KEY = "arcadium:classicos:edicao";
@@ -122,7 +122,7 @@ function tempoDe(view: ClassicsView): Tempo {
 const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma tacada" : s === "inteiro" ? "inteiro" : s ? `${s.heard} de ${s.total}` : total ? "ainda não" : "");
 const frac = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 
-function Folha({ view, onGenre, noite, onEdicao, onSortear, sorteando, onAvaliar }: { view: ClassicsView; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
+function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando, onAvaliar }: { view: ClassicsView; semSinal: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
   const { today } = view;
   const tracks = useMemo(() => today.edition?.tracks ?? [], [today.edition]);
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
@@ -357,7 +357,8 @@ function Folha({ view, onGenre, noite, onEdicao, onSortear, sorteando, onAvaliar
             <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{today.progress.heard.length === 0 && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear}>{sorteando ? "sorteando…" : "outro disco"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
           </div>
           <div className={`${styles.ticker} ${styles.imprime}`} style={{ animationDelay: "200ms" }} aria-hidden="true">
-            <span className={`${styles.vivo} ${styles.caps}`} data-ao={vivo || undefined}>{vivo ? "ao vivo" : `atualizado às ${new Date(view.updatedAt).toTimeString().slice(0, 5)}`}</span>
+            {/* a pergunta de 30 em 30s falhou: a folha na tela é a da última vez que deu certo, e isso tem que estar escrito */}
+            <span className={`${styles.vivo} ${styles.caps}`} data-ao={(vivo && !semSinal) || undefined}>{semSinal ? `sem sinal desde ${new Date(view.updatedAt).toTimeString().slice(0, 5)}` : vivo ? "ao vivo" : `atualizado às ${new Date(view.updatedAt).toTimeString().slice(0, 5)}`}</span>
             <div className={styles.corre}><div ref={trilhoRef} className={styles.trilho}>{[0, 1].map((g) => <div key={g}>{linhasTicker.map((l, i) => <span key={i} ref={i === 0 && g === 0 ? vivoTxtRef : undefined}>{l}</span>)}</div>)}</div></div>
           </div>
 

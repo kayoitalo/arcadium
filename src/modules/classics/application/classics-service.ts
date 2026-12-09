@@ -76,6 +76,11 @@ export function sortear(genre: ClassicGenre, used: Set<string>, random: () => nu
 }
 
 /** Audições ao vivo do provedor, por conta: o sync de hora em hora atrasa o jornal; isto lê o dia direto, no máximo a cada 45s. */
+/** Depois de uma falha, a matéria pode ser pedida de novo; uma apuração parada há tanto tempo morreu. */
+const STORY_RETRY_MS = 10 * 60_000;
+const STORY_STALE_MS = 2 * 60_000;
+/** Um dia que acabou há menos que isso fecha com a leitura do provedor junto; mais velho, o banco já tem tudo. */
+const CLOSE_WITH_LIVE_MS = 3 * 86_400_000;
 const liveCache = new Map<string, { at: number; key: string; listens: Listen[] }>();
 const LIVE_MS = 45_000;
 
@@ -99,7 +104,7 @@ export class ClassicsService {
     let progress = emptyProgress();
     let playing: ClassicsView["today"]["playing"] = null;
     if (edition) {
-      const listens = await this.todayListens(userId, window.start, window.end);
+      const listens = await this.dayListens(userId, window.start, window.end);
       progress = dayProgress(edition.tracks, artists, listens);
       const now = await loadNowPlaying(userId).catch(() => null);
       const index = now ? trackIndex(edition.tracks, artists, now) : -1;
@@ -195,7 +200,7 @@ export class ClassicsService {
     const today = await this.ensureToday(userId, window.dayKey, window.timezone);
     const edition = editionOf(today), current = classicByKey(today.albumKey);
     if (edition && current) {
-      const listens = await this.todayListens(userId, window.start, window.end);
+      const listens = await this.dayListens(userId, window.start, window.end);
       if (dayProgress(edition.tracks, [current.artist, edition.artistName], listens).heard.length > 0) return false;
     }
     const history = await prisma.classicDay.findMany({ where: { userId }, select: { albumKey: true } });
@@ -215,7 +220,16 @@ export class ClassicsService {
     const row = await prisma.classicDay.findUnique({ where: { userId_dayKey: { userId, dayKey: window.dayKey } } });
     const edition = row && editionOf(row), album = row && classicByKey(row.albumKey);
     if (!row || !edition || !album || row.story) return;
-    const reserved = await prisma.classicDay.updateMany({ where: { id: row.id, storyStatus: null }, data: { storyStatus: "PREPARING" } });
+    // uma falha não condena o dia: tenta de novo depois de um respiro; e uma apuração que morreu no meio (a função caiu) é retomada
+    const now = Date.now();
+    const reserved = await prisma.classicDay.updateMany({
+      where: { id: row.id, story: { equals: Prisma.DbNull }, OR: [
+        { storyStatus: null },
+        { storyStatus: "FAILED", updatedAt: { lt: new Date(now - STORY_RETRY_MS) } },
+        { storyStatus: "PREPARING", updatedAt: { lt: new Date(now - STORY_STALE_MS) } },
+      ] },
+      data: { storyStatus: "PREPARING" },
+    });
     if (!reserved.count) return;
     try {
       const raw = await this.gemini.writeClassicStory(storyPrompt(album, edition.tracks), {
@@ -223,9 +237,10 @@ export class ClassicsService {
         after: async (id, outcome) => { await prisma.aIAnalysisRun.update({ where: { id }, data: { status: outcome.status, tokenCount: outcome.tokens ?? null } }); },
       });
       const story = readStory(raw, edition.tracks.length);
-      if (!story) throw new Error("Invalid classic story");
+      if (!story) throw new Error("A matéria voltou fora do formato");
       await prisma.classicDay.update({ where: { id: row.id }, data: { story: story as unknown as Prisma.InputJsonValue, storyStatus: "READY" } });
-    } catch {
+    } catch (error) {
+      console.error("Classic story failed:", { album: album.key, reason: (error as Error)?.message ?? String(error) });
       await prisma.classicDay.update({ where: { id: row.id }, data: { storyStatus: "FAILED" } });
     }
   }
@@ -288,7 +303,12 @@ export class ClassicsService {
       let result: DayResult = { heard: 0, total: edition?.tracks.length ?? album?.tracks ?? 0, last: -1, breaks: 0, complete: false, tacada: false };
       if (edition && album) {
         const { start, end } = windowOf(row.dayKey, row.timezone);
-        result = resultOf(dayProgress(edition.tracks, [album.artist, edition.artistName], await this.storedListens(userId, start, end)), edition.tracks.length);
+        // o sync é de hora em hora: o fim de um dia recente ainda pode não estar no banco, então lê o provedor também.
+        // Sem resposta dele, espera a próxima visita em vez de congelar o dia pela metade.
+        const recent = Date.now() - end.getTime() < CLOSE_WITH_LIVE_MS;
+        const listens = recent ? await this.dayListens(userId, start, end, true).catch(() => null) : await this.storedListens(userId, start, end);
+        if (!listens) continue;
+        result = resultOf(dayProgress(edition.tracks, [album.artist, edition.artistName], listens), edition.tracks.length);
       }
       await prisma.classicDay.update({ where: { id: row.id }, data: { result: result as unknown as Prisma.InputJsonValue } });
     }
@@ -299,10 +319,10 @@ export class ClassicsService {
     return events.map((event) => ({ artist: event.rawArtistName, track: event.rawTrackName, at: Math.floor(event.playedAt.getTime() / 1000) }));
   }
 
-  /** Hoje: o que já está no banco e o que o provedor tem de mais novo, sem duplicar. */
-  private async todayListens(userId: string, start: Date, end: Date): Promise<Listen[]> {
+  /** Um dia: o que já está no banco e o que o provedor tem de mais novo, sem duplicar. Com `strict`, o provedor fora do ar é erro, não vazio. */
+  private async dayListens(userId: string, start: Date, end: Date, strict = false): Promise<Listen[]> {
     const stored = await this.storedListens(userId, start, end);
-    const live = await this.liveListens(userId, start).catch(() => [] as Listen[]);
+    const live = strict ? await this.liveListens(userId, start) : await this.liveListens(userId, start).catch(() => [] as Listen[]);
     const seen = new Set(stored.map((listen) => `${listen.track.toLowerCase()}|${Math.round(listen.at / 60)}`));
     return [...stored, ...live.filter((listen) => listen.at < end.getTime() / 1000 && !seen.has(`${listen.track.toLowerCase()}|${Math.round(listen.at / 60)}`))];
   }

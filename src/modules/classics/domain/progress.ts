@@ -44,12 +44,35 @@ export function artistMatches(expected: string[], found: string): boolean {
   });
 }
 
+/** O que, num subtítulo, muda a música: aí ele continua valendo pra casar. */
+const CHANGES_THE_MUSIC = /\b(live|ao vivo|demo|acoustic|ac[uú]stic[oa]|remix|mix|instrumental|edit(?!ion)|cover|versão|vivo|reprise|take|outtake|mono)\b/i;
+const SUBTITLE = /\s*(?:[([][^()[\]]*[)\]]|\s[-–—]\s+.+)\s*$/;
+
+/**
+ * O título sem o subtítulo que só dá outro nome à mesma música: a Apple
+ * escreve "Evil Woman (Don't Play Your Games with Me)", o Spotify só "Evil Woman".
+ */
+function baseKey(title: string): string {
+  const clean = editionlessTitle(title);
+  const match = SUBTITLE.exec(clean);
+  if (!match || CHANGES_THE_MUSIC.test(match[0])) return titleKey(clean);
+  return recordingText(clean.slice(0, match.index)) || titleKey(clean);
+}
+
 /** A faixa do disco que esta audição tocou; -1 quando não é deste disco. */
 export function trackIndex(tracks: ClassicTrack[], artists: string[], listen: { artist: string; track: string }): number {
   if (!artistMatches(artists, listen.artist)) return -1;
   const key = titleKey(listen.track);
   if (!key) return -1;
-  return tracks.findIndex((track) => titleKey(track.name) === key);
+  const keys = tracks.map((track) => titleKey(track.name));
+  const exact = keys.indexOf(key);
+  if (exact >= 0) return exact;
+  // o nome curto de um lado e o longo do outro: só quando aponta pra uma faixa só
+  const base = baseKey(listen.track);
+  const whole = keys.indexOf(base);
+  if (whole >= 0) return whole;
+  const found = tracks.map((track, index) => (baseKey(track.name) === base || baseKey(track.name) === key ? index : -1)).filter((index) => index >= 0);
+  return found.length === 1 ? found[0] : -1;
 }
 
 export const emptyProgress = (): DayProgress => ({ heard: [], last: -1, breaks: [], inOrder: true, complete: false, tacada: false, heardSec: 0, lastAt: null });
