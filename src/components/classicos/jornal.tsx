@@ -5,7 +5,7 @@ import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
 import { privateFetch } from "@/lib/http/private-fetch";
 import type { AlbumState, ClassicsView } from "@/modules/classics/application/classics-service";
-import { CLASSIC_GENRES, GENRE_LABEL, type ClassicGenre } from "@/modules/classics/domain/catalog";
+import { CLASSIC_GENRES, COLLECTION_SHELVES, GENRE_LABEL, SHELF_LABEL, type ClassicGenre, type CollectionShelf } from "@/modules/classics/domain/catalog";
 import { PenLayer } from "@/components/amigo/fala";
 import { band, circle } from "@/components/amigo/gestures";
 import { boxOf, textLines } from "@/components/amigo/measure";
@@ -58,6 +58,15 @@ export function Jornal() {
     void carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "GENRE", genre }) });
   }, [carregar]);
 
+  // outro disco hoje: o servidor só troca se o de hoje ainda não começou
+  const [sorteando, setSorteando] = useState(false);
+  const sortear = useCallback(async () => {
+    setSorteando(true);
+    await carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SHUFFLE" }) });
+    pediuMateria.current = false;
+    setSorteando(false);
+  }, [carregar]);
+
   // a edição da noite: escolha de quem lê, lembrada neste aparelho
   const [noite, setNoite] = useState(false);
   useEffect(() => { setNoite(window.localStorage.getItem(EDICAO_KEY) === "noite"); }, []);
@@ -66,7 +75,7 @@ export function Jornal() {
   }, []);
 
   if (!view) return <Rotativa erro={erro} noite={noite} />;
-  return <Folha view={view} onGenre={escolher} noite={noite} onEdicao={virarEdicao} />;
+  return <Folha view={view} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} />;
 }
 
 const EDICAO_KEY = "arcadium:classicos:edicao";
@@ -108,7 +117,7 @@ function tempoDe(view: ClassicsView): Tempo {
 const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma tacada" : s === "inteiro" ? "inteiro" : s ? `${s.heard} de ${s.total}` : total ? "ainda não" : "");
 const frac = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 
-function Folha({ view, onGenre, noite, onEdicao }: { view: ClassicsView; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void }) {
+function Folha({ view, onGenre, noite, onEdicao, onSortear, sorteando }: { view: ClassicsView; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean }) {
   const { today } = view;
   const tracks = useMemo(() => today.edition?.tracks ?? [], [today.edition]);
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
@@ -340,7 +349,7 @@ function Folha({ view, onGenre, noite, onEdicao }: { view: ClassicsView; onGenre
             </div>
           </header>
           <div className={`${styles.datas} ${styles.caps} ${styles.imprime}`} style={{ animationDelay: "160ms" }}>
-            <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span><button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
+            <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{today.progress.heard.length === 0 && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear}>{sorteando ? "sorteando…" : "outro disco"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
           </div>
           <div className={`${styles.ticker} ${styles.imprime}`} style={{ animationDelay: "200ms" }} aria-hidden="true">
             <span className={`${styles.vivo} ${styles.caps}`} data-ao={vivo || undefined}>{vivo ? "ao vivo" : `atualizado às ${new Date(view.updatedAt).toTimeString().slice(0, 5)}`}</span>
@@ -509,25 +518,37 @@ function Calendario({ view, papel, hojeRef, q }: { view: ClassicsView; papel: st
   </div>;
 }
 
-/** A tabela das coleções, com a estante de lombadas; quem sobe de posição desliza pro lugar novo. */
+type Prateleira = CollectionShelf | "andamento";
+
+/** A tabela das coleções, em prateleiras, com a estante de lombadas; quem sobe de posição desliza pro lugar novo. */
 function Tabela({ view }: { view: ClassicsView }) {
   const tbody = useRef<HTMLTableSectionElement>(null);
   const antes = useRef<Map<string, number> | null>(null), ordem = useRef<Map<string, number> | null>(null);
+  const comecadas = view.collections.filter((c) => c.pct > 0);
+  const [prateleira, setPrateleira] = useState<Prateleira>(comecadas.length ? "andamento" : "recortes");
+  const linhas = prateleira === "andamento" ? comecadas : view.collections.filter((c) => c.shelf === prateleira);
   const posAntes = ordem.current;
   useLayoutEffect(() => {
     const tb = tbody.current; if (!tb) return;
     const agora = new Map([...tb.children].map((tr) => [(tr as HTMLElement).dataset.n ?? "", tr.getBoundingClientRect().top]));
     if (antes.current && !reduzido()) for (const tr of tb.children) { const n = (tr as HTMLElement).dataset.n ?? "", a = antes.current.get(n), b = agora.get(n); if (a != null && b != null && Math.abs(a - b) > 1) tr.animate([{ transform: `translateY(${a - b}px)` }, { transform: "none" }], { duration: 650, easing: "cubic-bezier(.22,1,.36,1)" }); }
-    antes.current = agora; ordem.current = new Map(view.collections.map((c, i) => [c.key, i]));
-  }, [view.collections]);
+    antes.current = agora; ordem.current = new Map(linhas.map((c, i) => [c.key, i]));
+  }, [linhas]);
+  const trocar = (p: Prateleira) => { antes.current = null; ordem.current = null; setPrateleira(p); };
   const tique = <svg viewBox="0 0 18 11" aria-hidden="true"><path d="M2 6 L7 10 L16 2" fill="none" stroke="#f3d31b" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  const fechadas = view.collections.filter((c) => c.complete === c.albums.length).length;
   return <section className={styles.secao}>
     <h2>Tabela das coleções</h2>
-    <div className={styles.rolaTabela}><table className={styles.tabela}><thead><tr><th>pos</th><th>coleção</th><th className={`${styles.num} ${styles.opc}`}>discos</th><th className={`${styles.num} ${styles.opc}`}>inteiros</th><th className={styles.num}>%</th><th>estante</th></tr></thead>
-      <tbody ref={tbody}>{view.collections.map((c, i) => { const sobe = posAntes ? (posAntes.get(c.key) ?? i) - i : 0; return (
+    <p className={styles.placar2}>{view.collections.length} coleções · {fechadas} {fechadas === 1 ? "fechada" : "fechadas"}</p>
+    <div className={styles.prateleiras} role="group" aria-label="Prateleira">
+      {comecadas.length > 0 && <button type="button" className={styles.fb} aria-pressed={prateleira === "andamento"} onClick={() => trocar("andamento")}>em andamento</button>}
+      {COLLECTION_SHELVES.map((p) => <button key={p} type="button" className={styles.fb} aria-pressed={prateleira === p} onClick={() => trocar(p)}>{SHELF_LABEL[p]}</button>)}
+    </div>
+    <div className={styles.rolaTabela}><table className={styles.tabela}><thead><tr><th>pos</th><th>coleção</th><th className={styles.num}>ouvidos</th><th className={`${styles.num} ${styles.opc}`}>%</th><th>estante</th></tr></thead>
+      <tbody ref={tbody}>{linhas.map((c, i) => { const sobe = posAntes ? (posAntes.get(c.key) ?? i) - i : 0, fechada = c.complete === c.albums.length; return (
         <tr key={c.key} data-n={c.key} className={sobe > 0 ? styles.mexeu : undefined}>
-          <td className={styles.pos}>{i + 1}º</td><td className={styles.nome}>{c.name}{sobe > 0 && <span className={styles.sobe}>▲ {sobe}</span>}</td>
-          <td className={`${styles.num} ${styles.opc}`}>{c.albums.length}</td><td className={`${styles.num} ${styles.opc}`}>{c.complete}</td><td className={styles.num}>{c.pct}</td>
+          <td className={styles.pos}>{i + 1}º</td><td className={styles.nome}>{c.name}{fechada && <span className={styles.selo}>fechada</span>}{sobe > 0 && <span className={styles.sobe}>▲ {sobe}</span>}</td>
+          <td className={`${styles.num} ${styles.ouvidos}`}>{c.complete} de {c.albums.length}</td><td className={`${styles.num} ${styles.opc}`}>{c.pct}</td>
           <td><span className={styles.estante}>{c.albums.map((a) => <Lombada key={a.key} titulo={a.title} capa={a.artworkUrl} state={a.state} tique={a.state === "tacada" ? tique : null} />)}</span></td>
         </tr>); })}</tbody></table></div>
   </section>;

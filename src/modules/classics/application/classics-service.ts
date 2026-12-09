@@ -7,7 +7,7 @@ import { ItunesCatalogAdapter } from "@/modules/enrichment/infrastructure/itunes
 import { activeHistorySource, historyProvider } from "@/modules/listening/application/history-source";
 import { loadNowPlaying } from "@/modules/listening/application/now-playing";
 import type { AlbumEditionProvider } from "@/modules/recommendations/domain/album-journey";
-import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type ClassicAlbum, type ClassicGenre } from "../domain/catalog";
+import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type ClassicAlbum, type ClassicGenre, type CollectionShelf } from "../domain/catalog";
 import { dayWindow, longDate, windowOf } from "../domain/calendar";
 import { pastHeadline, todayHeadline, type Manchete } from "../domain/manchete";
 import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
@@ -34,7 +34,7 @@ export interface ClassicsView {
   };
   month: { year: number; month: number; today: number; days: Array<{ day: number; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean }> };
   season: { streak: number; complete: number; tacadas: number };
-  collections: Array<{ key: string; name: string; pct: number; complete: number; albums: Array<{ key: string; title: string; artworkUrl: string | null; state: AlbumState }> }>;
+  collections: Array<{ key: string; shelf: CollectionShelf; name: string; pct: number; complete: number; albums: Array<{ key: string; title: string; artworkUrl: string | null; state: AlbumState }> }>;
   past: Array<{ dayKey: string; day: number; editionNo: number; albumKey: string; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number }>;
   tomorrow: { genre: ClassicGenre; label: string; title: string; artist: string };
   updatedAt: string;
@@ -54,6 +54,8 @@ export const isGenre = (value: unknown): value is ClassicGenre => typeof value =
 /** Título de outro disco com o mesmo nome: remixado, ao vivo, tributo, karaokê. */
 const anoDe = (date: string | null) => (date ? Number(date.slice(0, 4)) : null);
 const OUTRO_DISCO = /\b(remix(es|ed)?|reworks?|live|ao vivo|en vivo|tribute|tributo|karaoke|instrumentals?|covers?)\b/i;
+/** Num disco ao vivo, "(Ao Vivo)" é o próprio disco; remix e tributo continuam sendo outro. */
+const OUTRO_SEM_VIVO = /\b(remix(es|ed)?|reworks?|tribute|tributo|karaoke|instrumentals?|covers?)\b/i;
 
 export function pickAlbum(genre: ClassicGenre, history: Array<{ albumKey: string; dayKey: string }>, previousGenre: string | null): ClassicAlbum {
   const pool = CLASSICS.filter((album) => genre === "mistura" || album.genre === genre);
@@ -62,6 +64,12 @@ export function pickAlbum(genre: ClassicGenre, history: Array<{ albumKey: string
   const fresh = pool.filter((album) => !lastUsed.has(album.key));
   const candidates = fresh.length ? fresh : [...pool].sort((x, y) => (lastUsed.get(x.key) ?? "").localeCompare(lastUsed.get(y.key) ?? ""));
   return (genre === "mistura" && candidates.find((album) => album.genre !== previousGenre)) || candidates[0];
+}
+
+/** Um disco que ainda não saiu, ao acaso; no caderno pedido, ou em qualquer um na mistura. */
+export function sortear(genre: ClassicGenre, used: Set<string>, random: () => number = Math.random): ClassicAlbum | null {
+  const pool = CLASSICS.filter((album) => !used.has(album.key) && (genre === "mistura" || album.genre === genre));
+  return pool.length ? pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] : null;
 }
 
 /** Audições ao vivo do provedor, por conta: o sync de hora em hora atrasa o jornal; isto lê o dia direto, no máximo a cada 45s. */
@@ -122,7 +130,7 @@ export class ClassicsService {
     }
     const collections = COLLECTIONS.map((collection) => {
       const albums = collection.albums.map((key) => ({ key, title: classicByKey(key)?.title ?? key, artworkUrl: best.get(key)?.artworkUrl ?? null, state: best.get(key)?.state ?? null }));
-      return { key: collection.key, name: collection.name, albums,
+      return { key: collection.key, shelf: collection.shelf, name: collection.name, albums,
         pct: Math.round((albums.reduce((sum, item) => sum + fraction(item.state), 0) / albums.length) * 100),
         complete: albums.filter((item) => item.state === "tacada" || item.state === "inteiro").length };
     }).sort((x, y) => y.pct - x.pct || y.complete - x.complete);
@@ -157,6 +165,28 @@ export class ClassicsService {
     const window = dayWindow(new Date(), user?.timezone);
     await this.ensureToday(userId, window.dayKey, window.timezone);
     await prisma.classicDay.update({ where: { userId_dayKey: { userId, dayKey: window.dayKey } }, data: { nextGenre: genre } });
+  }
+
+  /**
+   * Outro disco hoje: um que ainda não saiu, sorteado no caderno do dia.
+   * Só enquanto o disco de hoje não começou; ouvido pela metade, ele fica.
+   */
+  async shuffle(userId: string, now = new Date(), random = Math.random) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const window = dayWindow(now, user?.timezone);
+    const today = await this.ensureToday(userId, window.dayKey, window.timezone);
+    const edition = editionOf(today), current = classicByKey(today.albumKey);
+    if (edition && current) {
+      const listens = await this.todayListens(userId, window.start, window.end);
+      if (dayProgress(edition.tracks, [current.artist, edition.artistName], listens).heard.length > 0) return false;
+    }
+    const history = await prisma.classicDay.findMany({ where: { userId }, select: { albumKey: true } });
+    const used = new Set(history.map((row) => row.albumKey));
+    const genre: ClassicGenre = isGenre(today.genre) ? today.genre : "mistura";
+    const album = sortear(genre, used, random);
+    if (!album) return false;
+    await prisma.classicDay.update({ where: { id: today.id }, data: { albumKey: album.key, edition: Prisma.DbNull, story: Prisma.DbNull, storyStatus: null } });
+    return true;
   }
 
   /** A matéria do dia, uma vez: o Gemini escreve se houver chave e cota; sem isso, fica a linha curada. */
@@ -209,7 +239,8 @@ export class ClassicsService {
   async resolveEdition(album: ClassicAlbum): Promise<ClassicEdition | null> {
     // um single com o nome do disco ("Chega de Saudade") não é o disco
     // nem remix, ao vivo ou tributo com o mesmo nome: esses trocam as faixas do disco
-    const outro = (name: string) => OUTRO_DISCO.test(name) && !OUTRO_DISCO.test(album.title);
+    const marca = album.live ? OUTRO_SEM_VIVO : OUTRO_DISCO;
+    const outro = (name: string) => marca.test(name) && !marca.test(album.title);
     const whole = (rows: Awaited<ReturnType<AlbumEditionProvider["searchEditions"]>>) => rows.filter((row) => row.trackCount >= Math.ceil(album.tracks * 0.6) && !outro(row.albumName));
     let found = whole(await this.catalog.searchEditions(album.artist, album.title, { anyEdition: true }));
     if (!found.length && this.catalog.artistEditions) found = whole(await this.catalog.artistEditions(album.artist, album.title));

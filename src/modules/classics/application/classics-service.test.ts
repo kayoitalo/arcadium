@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
-const { ClassicsService, originalTracks, pickAlbum } = await import("./classics-service");
-const { CLASSICS, classicByKey } = await import("../domain/catalog");
+const { ClassicsService, originalTracks, pickAlbum, sortear } = await import("./classics-service");
+const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
 
 const t = (trackName: string, disc = 1) => ({ trackName, disc, durationMs: 200_000 });
 
@@ -36,12 +36,45 @@ describe("a edição do disco", () => {
     expect(lookupEdition).not.toHaveBeenCalledWith("remix");
     expect(edition?.collectionId).toBe("estudio");
   });
+  it("num disco ao vivo, as faixas marcadas (Ao Vivo) são o próprio disco", async () => {
+    const album = classicByKey("legiao-acustico")!;
+    const summary = { provider: "itunes", collectionId: "acustico", storefront: "BR", artistName: album.artist, albumName: "Acústico MTV", trackCount: album.tracks, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness: null };
+    const tracks = Array.from({ length: album.tracks }, (_, i) => ({ ...t(`Faixa ${i} (Ao Vivo)`), trackId: String(i), artistName: album.artist, number: i + 1, previewUrl: null, sourceUrl: null }));
+    const catalog = { searchEditions: vi.fn(async () => [summary]), lookupEdition: vi.fn(async () => ({ album: summary, tracks })) };
+    const edition = await new ClassicsService(catalog as never, { writeClassicStory: async () => null }).resolveEdition(album);
+    expect(edition?.tracks).toHaveLength(album.tracks);
+  });
 });
 
 describe("a estante", () => {
   it("na mistura, dá uma volta pelos cadernos antes de repetir um", () => {
-    const primeiros = CLASSICS.slice(0, 9).map((album) => album.genre);
-    expect(new Set(primeiros).size).toBe(9);
+    const primeiros = CLASSICS.slice(0, 10).map((album) => album.genre);
+    expect(new Set(primeiros).size).toBe(10);
+  });
+  it("cada disco entra em no máximo duas coleções, e toda coleção aponta pra disco que existe", () => {
+    const uso = new Map<string, string[]>();
+    for (const collection of COLLECTIONS) for (const key of collection.albums) {
+      expect(classicByKey(key), `${collection.key}: ${key}`).not.toBeNull();
+      uso.set(key, [...(uso.get(key) ?? []), collection.key]);
+    }
+    const demais = [...uso].filter(([, cols]) => cols.length > MAX_COLLECTIONS_PER_ALBUM);
+    expect(demais).toEqual([]);
+  });
+  it("sem disco nem coleção repetidos, e toda prateleira tem coleção", () => {
+    expect(new Set(CLASSICS.map((album) => album.key)).size).toBe(CLASSICS.length);
+    expect(new Set(COLLECTIONS.map((collection) => collection.key)).size).toBe(COLLECTIONS.length);
+    for (const shelf of COLLECTION_SHELVES) expect(COLLECTIONS.some((collection) => collection.shelf === shelf)).toBe(true);
+  });
+});
+
+describe("outro disco", () => {
+  it("sorteia um que ainda não saiu, no caderno do dia", () => {
+    const rock = CLASSICS.filter((album) => album.genre === "rock");
+    const used = new Set(rock.slice(1).map((album) => album.key));
+    expect(sortear("rock", used, () => 0.99)?.key).toBe(rock[0].key);
+  });
+  it("com tudo ouvido, não sorteia nada", () => {
+    expect(sortear("mistura", new Set(CLASSICS.map((album) => album.key)))).toBeNull();
   });
 });
 

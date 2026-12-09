@@ -42,6 +42,13 @@
 .datas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 18px; border-bottom: 3px double var(--preto); padding: 6px 0; font-size: 11px; }
 .edicao2 { font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; font-variation-settings: "wdth" 100, "wght" 700; color: inherit; background: none; border: 0; border-bottom: 1.5px solid currentColor; padding: 0; min-height: 24px; cursor: pointer; }
 .edicao2:hover { color: var(--cinza); }
+.edicao2:disabled { opacity: .5; cursor: default; }
+.placar2 { margin: 8px 0 0; font-size: 13px; color: var(--cinza); }
+.prateleiras { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.prateleiras .fb { min-height: 38px; padding: 4px 10px; font-size: 12px; }
+.ouvidos { white-space: nowrap; }
+.selo { display: inline-block; margin-left: 8px; padding: 1px 6px; border: 2px solid currentColor; border-radius: 3px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; font-variation-settings: "wdth" 80, "wght" 800; color: #b3261e; transform: rotate(-4deg); vertical-align: 2px; }
+.folha[data-noite] .selo { color: #ff6b5f; }
 .soCel { display: none; }
 @media (max-width: 760px) {
   .cabeca { grid-template-columns: minmax(0, 1fr); }

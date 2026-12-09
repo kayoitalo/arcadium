@@ -10,6 +10,7 @@ const headers = { "Cache-Control": "private, no-store" };
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("GENRE"), genre: z.enum(CLASSIC_GENRES) }).strict(),
   z.object({ action: z.literal("STORY") }).strict(),
+  z.object({ action: z.literal("SHUFFLE") }).strict(),
 ]);
 
 /** O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores. */
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Escolher o caderno de amanhã, ou pedir a matéria do dia ao Gemini (uma vez por dia). */
+/** Escolher o caderno de amanhã, sortear outro disco pra hoje (antes de começar), ou pedir a matéria do dia ao Gemini (uma vez por dia). */
 export async function POST(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = body.safeParse(await request.json().catch(() => null));
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
   try {
     const service = new ClassicsService();
     if (parsed.data.action === "GENRE") await service.chooseGenre(access.userId, parsed.data.genre);
+    else if (parsed.data.action === "SHUFFLE") await service.shuffle(access.userId);
     else await service.writeStory(access.userId);
     return NextResponse.json(await service.view(access.userId), { headers });
   } catch (error) {
