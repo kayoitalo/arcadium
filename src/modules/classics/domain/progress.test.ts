@@ -38,7 +38,7 @@ describe("progresso do dia", () => {
     expect(p).toMatchObject({ heard: [0, 1, 2], complete: true, tacada: true, inOrder: true, breaks: [] });
     expect(p.heardSec).toBe(845);
   });
-  it("pausa longa vira escala e tira a tacada", () => {
+  it("pausa longa vira quebra e tira a tacada", () => {
     const listens = [...emenda([0, 1]), ...emenda([2], t0 + 363 + 260 + 2 * 3600)];
     const p = dayProgress(tracks, artists, listens);
     expect(p).toMatchObject({ complete: true, tacada: false, inOrder: false, breaks: [{ at: 2, kind: "pausa" }] });

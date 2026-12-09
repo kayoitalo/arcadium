@@ -7,7 +7,7 @@ import { privateFetch } from "@/lib/http/private-fetch";
 import type { AlbumState, ClassicsView } from "@/modules/classics/application/classics-service";
 import { CLASSIC_GENRES, GENRE_LABEL, type ClassicGenre } from "@/modules/classics/domain/catalog";
 import { Caneta, curva, roda, traco, uniao, type Rect } from "./caneta";
-import { Flap } from "./flap";
+import { Conta } from "./conta";
 import { FotoDoDia, capaTipografica, carrega, cenaParada, folhaDe, imprime, pinta, tintaDe, type Fonte } from "./foto";
 import styles from "./jornal.module.css";
 
@@ -61,7 +61,7 @@ type Tempo = { t: string; s: string; nuvem: boolean };
 function tempoDe(view: ClassicsView): Tempo {
   const { progress, playing } = view.today, q = progress.breaks.length;
   if (progress.tacada) return { t: "Céu de brigadeiro", s: "Nenhuma pausa do começo ao fim.", nuvem: false };
-  if (q) return { t: "Nublado com escalas", s: `${q} ${q > 1 ? "pausas" : "pausa"} hoje. Ainda fecha.`, nuvem: true };
+  if (q) return { t: "Nublado com quebras", s: `${q} ${q > 1 ? "pausas" : "pausa"} hoje. Ainda fecha.`, nuvem: true };
   if (playing) return { t: "Tempo firme", s: "Faixa atrás de faixa.", nuvem: false };
   return { t: "Previsão: céu limpo", s: "Nenhuma pausa à vista.", nuvem: false };
 }
@@ -202,22 +202,19 @@ function Folha({ view, onGenre }: { view: ClassicsView; onGenre: (genre: Classic
   }, []);
   useEffect(() => () => window.clearTimeout(bolhaT.current), []);
 
-  // ── a linha do disco ──
-  const compacto = largura > 0 && largura < 640;
-  const geo = compacto ? { X0: 22, X1: 578, Y: 62, W: 600, H: 110 } : { X0: 30, X1: 860, Y: 112, W: 1000, H: 160 };
-  const inicio = useMemo(() => { let acc = 0; return tracks.map((t) => { const s = acc; acc += t.durationSec; return s; }); }, [tracks]);
-  const rx = (t: number) => geo.X0 + ((geo.X1 - geo.X0) * t) / Math.max(1, total);
+  // ── a tira do disco: um bloco por faixa, do tamanho dela, enchendo de tinta ──
+  const segsRef = useRef<Array<HTMLSpanElement | null>>([]);
   const escalas = today.progress.breaks.map((b) => b.at);
   const escFeitas = useRef<Set<number> | null>(null);
   const escNovas = useMemo(() => { const antes = escFeitas.current; const novas = new Set(antes ? escalas.filter((i) => !antes.has(i)) : []); escFeitas.current = new Set(escalas); return novas; }, [escalas.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── o relógio de cada quadro: plaquinhas de minuto, teleprompter, agulha, letreiro e foto ──
+  // ── o relógio de cada quadro: minutos do placar, teleprompter, a tira, o letreiro e a foto ──
   const relogioRef = useRef<HTMLSpanElement>(null), olRef = useRef<HTMLOListElement>(null), trilhoRef = useRef<HTMLDivElement>(null);
-  const agulhaRef = useRef<SVGGElement>(null), agTRef = useRef<SVGTextElement>(null), segVivoRef = useRef<SVGLineElement>(null), vivoTxtRef = useRef<HTMLSpanElement>(null);
+  const vivoTxtRef = useRef<HTMLSpanElement>(null), segTempoRef = useRef<HTMLSpanElement>(null);
   const fotoCv = useRef<HTMLCanvasElement>(null);
   const [minutos, setMinutos] = useState(Math.floor(today.progress.heardSec / 60));
-  const quadroDados = useRef({ foco, playingIndex, tracks, inicio, total, completo: today.progress.complete, papel, rx, geo, compacto });
-  quadroDados.current = { foco, playingIndex, tracks, inicio, total, completo: today.progress.complete, papel, rx, geo, compacto };
+  const quadroDados = useRef({ foco, playingIndex, tracks, total, completo: today.progress.complete, papel });
+  quadroDados.current = { foco, playingIndex, tracks, total, completo: today.progress.complete, papel };
   const sujo = useRef(true);
   useEffect(() => { sujo.current = true; }, [capaPronta, papel, largura, today.progress.heardSec]);
   useEffect(() => {
@@ -235,16 +232,12 @@ function Folha({ view, onGenre }: { view: ClassicsView; onGenre: (genre: Classic
         promY += (alvo - promY) * (reduz ? 1 : Math.min(1, dt * 0.009)); ol.style.transform = `translateY(${(-promY).toFixed(1)}px)`;
       }
       const pos = posDe();
-      if (d.playingIndex >= 0) lisRef.current[d.playingIndex]?.style.setProperty("--p", pos.toFixed(3));
-      // agulha e trecho no ar
-      const ag = agulhaRef.current, seg = segVivoRef.current;
-      if (ag && seg) {
-        if (d.playingIndex >= 0 && d.tracks[d.playingIndex]) {
-          const t = d.tracks[d.playingIndex], a = d.rx(d.inicio[d.playingIndex]), x = d.rx(d.inicio[d.playingIndex] + t.durationSec * pos);
-          ag.setAttribute("opacity", "1"); ag.setAttribute("transform", `translate(${x.toFixed(1)} ${d.geo.Y})`);
-          if (agTRef.current) agTRef.current.textContent = d.compacto ? t.name.slice(0, 22) : mmss(t.durationSec * pos);
-          seg.setAttribute("x1", a.toFixed(1)); seg.setAttribute("x2", x.toFixed(1)); seg.setAttribute("opacity", "1");
-        } else { ag.setAttribute("opacity", "0"); seg.setAttribute("opacity", "0"); }
+      // a faixa no ar enche de tinta no boletim e na tira
+      if (d.playingIndex >= 0) {
+        lisRef.current[d.playingIndex]?.style.setProperty("--p", pos.toFixed(3));
+        segsRef.current[d.playingIndex]?.style.setProperty("--p", pos.toFixed(3));
+        const t = d.tracks[d.playingIndex];
+        if (segTempoRef.current && t) segTempoRef.current.textContent = `${mmss(t.durationSec * pos)} de ${mmss(t.durationSec)}`;
       }
       if (vivoTxtRef.current && d.playingIndex >= 0 && d.tracks[d.playingIndex]) { const t = d.tracks[d.playingIndex]; vivoTxtRef.current.textContent = `No ar: ${dois(d.playingIndex + 1)} ${t.name} · ${mmss(t.durationSec * pos)} de ${mmss(t.durationSec)}`; }
       // letreiro
@@ -306,7 +299,7 @@ function Folha({ view, onGenre }: { view: ClassicsView; onGenre: (genre: Classic
         <svg ref={sobRef} className={`${styles.tinta} ${styles.sob}`} aria-hidden="true" />
         <div className={styles.miolo}>
           <header className={styles.cabeca}>
-            <div className={`${styles.orelha} ${styles.orelhaEsq} ${styles.imprime}`}><span className={styles.caps}>Ano I</span><span className={styles.caps}>edição nº</span><Flap value={String(today.editionNo)} size={Math.max(2, String(today.editionNo).length)} delay={8} /></div>
+            <div className={`${styles.orelha} ${styles.orelhaEsq} ${styles.imprime}`}><span className={styles.caps}>Ano I</span><span className={styles.caps}>edição nº</span><span className={styles.nEd} role="img" aria-label={String(today.editionNo)}><Conta value={today.editionNo} /></span></div>
             <Masthead />
             <div className={`${styles.orelha} ${styles.orelhaDir} ${styles.imprime}`} style={{ animationDelay: "140ms" }}>
               <svg viewBox="0 0 54 54" aria-hidden="true"><g className={styles.sol}><circle cx="27" cy="27" r="10" fill="none" stroke="#161513" strokeWidth="3" /><path d="M27 4v7M27 43v7M4 27h7M43 27h7M10.7 10.7l5 5M38.3 38.3l5 5M10.7 43.3l5-5M38.3 15.7l5-5" stroke="#161513" strokeWidth="3" strokeLinecap="round" /></g><g className={styles.nuvem} opacity={tempo.nuvem ? 1 : 0}><path d="M13 41h27a9 9 0 0 0 0-18 12 12 0 0 0-23-3 10 10 0 0 0-4 21z" style={{ fill: "var(--folha)" }} stroke="#161513" strokeWidth="3" strokeLinejoin="round" /></g></svg>
@@ -353,21 +346,22 @@ function Folha({ view, onGenre }: { view: ClassicsView; onGenre: (genre: Classic
                   </>}
                 </div>
               </div>
-              <section className={styles.linha} aria-label="A linha do disco">
-                <h3 className={styles.rotulo}>A linha de hoje <span ref={relogioRef}>{mmss(today.progress.heardSec)} de {mmss(total)}</span></h3>
-                <svg className={styles.ramal} viewBox={`0 0 ${geo.W} ${geo.H}`} role="img" aria-label={`As ${tracks.length} faixas como paradas, espaçadas pelo tempo de cada uma`}>
-                  <line x1={geo.X0} y1={geo.Y} x2={geo.X1} y2={geo.Y} stroke="rgba(22,21,19,.17)" strokeWidth={compacto ? 10 : 9} strokeLinecap="round" />
-                  {tracks.map((t, i) => heardSet.has(i) && <line key={i} x1={rx(inicio[i])} y1={geo.Y} x2={rx(inicio[i] + t.durationSec)} y2={geo.Y} stroke="#161513" strokeWidth={compacto ? 10 : 9} />)}
-                  <line ref={segVivoRef} y1={geo.Y} y2={geo.Y} stroke="#161513" strokeWidth={compacto ? 10 : 9} opacity={0} />
-                  {tracks.map((t, i) => { const x = rx(inicio[i] + t.durationSec), cl = tres.has(i); return <g key={i}>
-                    <circle cx={x} cy={geo.Y} r={cl ? 9 : 6.5} fill={heardSet.has(i) ? "#161513" : papel} stroke="#161513" strokeWidth={cl ? 4 : 3} />
-                    {compacto ? <text x={x} y={geo.Y + 30} fontSize="15" textAnchor="middle" fill="#161513" className={styles.rt}>{dois(i + 1)}</text>
-                      : <><text x={x - 4} y={geo.Y - 20} fontSize="15" fill="#161513" transform={`rotate(-34 ${x - 4} ${geo.Y - 20})`} className={styles.rt}>{t.name.length > 30 ? `${t.name.slice(0, 28)}…` : t.name}</text><text x={x} y={geo.Y + 30} fontSize="12" textAnchor="middle" fill="#625c54">{mmss(t.durationSec)}</text></>}
-                  </g>; })}
-                  <text x={geo.X0} y={geo.Y + 30} fontSize="12" textAnchor="middle" fill="#625c54">0:00</text>
-                  {escalas.map((i) => { const x = rx(inicio[i] ?? 0); return <g key={i} className={escNovas.has(i) ? styles.novo : undefined}><path d={`M${x - 2} ${geo.Y - 22} L${x + 2} ${geo.Y - 7} L${x - 1} ${geo.Y + 8} L${x + 2} ${geo.Y + 22}`} stroke="#f3d31b" strokeWidth="6" strokeLinecap="round" fill="none" /><text x={x} y={compacto ? geo.Y - 30 : geo.Y + 48} fontSize="13" textAnchor="middle" fill="#161513" className={styles.rt}>escala</text></g>; })}
-                  <g ref={agulhaRef} opacity={0}><path d="M0 -12 L7 -24 L-7 -24 Z" fill="#161513" /><text ref={agTRef} y={-30} fontSize="13" textAnchor="middle" fill="#161513" className={styles.rt} /></g>
-                </svg>
+              <section className={styles.linha} aria-label="A tira do disco">
+                <h3 className={styles.rotulo}>A tira de hoje <span ref={relogioRef}>{mmss(today.progress.heardSec)} de {mmss(total)}</span></h3>
+                {/* a tarja do pôster: cada faixa um bloco do tamanho dela; enche de tinta quando ouvida, a caneta risca onde a sequência quebrou */}
+                <div className={styles.tira} role="img" aria-label={`${today.progress.heard.length} de ${tracks.length} faixas ouvidas${escalas.length ? `, ${escalas.length} ${escalas.length === 1 ? "quebra" : "quebras"}` : ""}`}>
+                  {tracks.map((t, i) => (
+                    <span key={i} ref={(el) => { segsRef.current[i] = el; }} className={styles.seg} style={{ flexGrow: t.durationSec, "--p": heardSet.has(i) ? 1 : 0 } as CSSProperties}
+                      data-ao={i === playingIndex || undefined} data-ok={heardSet.has(i) || undefined} data-cl={tres.has(i) || undefined} title={`${dois(i + 1)} ${t.name} · ${mmss(t.durationSec)}`}>
+                      <b>{dois(i + 1)}</b>
+                      {escalas.includes(i) && <svg className={escNovas.has(i) ? styles.novo : undefined} viewBox="0 0 12 60" preserveAspectRatio="none" aria-hidden="true"><path d="M5 2 L9 16 L3 30 L9 44 L5 58" stroke="#f3d31b" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" /></svg>}
+                    </span>
+                  ))}
+                </div>
+                <p className={styles.tiraPe}>
+                  {vivo && tracks[playingIndex] ? <>no ar: <b>{dois(playingIndex + 1)} {tracks[playingIndex].name}</b>, <span ref={segTempoRef} /></> : today.progress.complete ? "tira cheia: o disco inteiro passou por aqui" : "cada bloco é uma faixa, do tamanho dela"}
+                  {escalas.length > 0 && <> · <i>risco da caneta</i> onde a sequência quebrou</>}
+                </p>
               </section>
             </article>
 
@@ -384,9 +378,9 @@ function Folha({ view, onGenre }: { view: ClassicsView; onGenre: (genre: Classic
               </section>
               <section><h2>Placar do dia</h2>
                 <div className={styles.placar}>
-                  <div><Flap value={`${today.progress.heard.length}/${tracks.length}`} size={String(tracks.length).length * 2 + 1} label={`${today.progress.heard.length} de ${tracks.length} faixas`} /><small>faixas</small></div>
-                  <div><Flap value={`${minutos}'`} size={3} label={`${minutos} minutos`} /><small>minutos</small></div>
-                  <div><Flap value={String(today.progress.breaks.length)} size={2} label={`${today.progress.breaks.length} escalas`} /><small>escalas</small></div>
+                  <div role="img" aria-label={`${today.progress.heard.length} de ${tracks.length} faixas`}><span className={styles.g}><Conta value={today.progress.heard.length} /><span className={styles.de}>/{tracks.length}</span></span><small>faixas</small></div>
+                  <div role="img" aria-label={`${minutos} minutos`}><span className={styles.g}><Conta value={minutos} /><span className={styles.de}>′</span></span><small>minutos</small></div>
+                  <div role="img" aria-label={`${today.progress.breaks.length} quebras`}><span className={styles.g}><Conta value={today.progress.breaks.length} /></span><small>quebras</small></div>
                 </div>
                 <div className={styles.temporada}>
                   <div><Risquinhos dias={view.season.streak} hoje={today.progress.heard.length > 0} /><b>{view.season.streak}</b><span>{view.season.streak === 1 ? "dia seguido" : "dias seguidos"}</span></div>

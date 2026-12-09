@@ -1,5 +1,5 @@
 /* O Clássico: o jornal da jornada, impresso numa folha em cima do papel escuro.
-   A folha leva um tom da capa do dia; o amarelo é só da caneta (grifo, círculo, escala, extra). */
+   A folha leva um tom da capa do dia; o amarelo é só da caneta (grifo, círculo, quebra, extra). */
 .wrap { position: relative; padding-block: 18px 40px; }
 .folha {
   --folha: #ebe6da; --preto: #161513; --cinza: #625c54; --glide: cubic-bezier(.22, 1, .36, 1);
@@ -91,11 +91,23 @@
 .linha { margin-top: 22px; border-top: 1px solid var(--preto); padding-top: 10px; }
 .rotulo { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; margin: 0; font-variation-settings: "wdth" 100, "wght" 760; font-weight: inherit; display: flex; justify-content: space-between; gap: 10px; color: var(--preto); }
 .rotulo span { color: var(--cinza); font-variant-numeric: tabular-nums; }
-.ramal { display: block; width: 100%; height: auto; margin-top: 4px; overflow: visible; }
-.ramal text { font-family: inherit; }
-.rt { font-variation-settings: "wdth" 86, "wght" 640; }
 .novo path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: risca 520ms var(--glide) forwards; }
 .novo text { opacity: 0; animation: aparece 300ms 420ms forwards; }
+/* a tira do pôster: blocos do tamanho de cada faixa; o número inverte sobre a tinta */
+.tira { display: flex; height: 58px; margin-top: 14px; }
+.seg { position: relative; flex-basis: 0; min-width: 0; margin-left: -2px; border: 2px solid var(--preto); background: linear-gradient(90deg, var(--preto) calc(var(--p, 0) * 100%), transparent 0); }
+.seg:first-child { margin-left: 0; }
+.seg b { position: absolute; left: 5px; bottom: 3px; max-width: calc(100% - 6px); overflow: hidden; font-weight: inherit; font-size: clamp(14px, 2vw, 26px); line-height: 1; font-variation-settings: "wdth" 62, "wght" 900; font-variant-numeric: tabular-nums; color: var(--preto); white-space: nowrap; }
+.seg[data-ok] b { color: var(--folha); }
+.seg[data-ok] + .seg[data-ok] { box-shadow: inset 2px 0 0 var(--folha); }
+/* a que toca enche por baixo do número: contorno pra ler sobre o papel e sobre a tinta */
+.seg[data-ao] b { color: var(--folha); -webkit-text-stroke: 4px var(--preto); paint-order: stroke fill; }
+.seg[data-cl]::after { content: ""; position: absolute; left: 3px; right: 3px; top: -10px; height: 4px; background: var(--preto); }
+.seg[data-ao] { outline: 3px solid var(--preto); outline-offset: 3px; z-index: 1; }
+.seg svg { position: absolute; left: -9px; top: -12px; width: 16px; height: calc(100% + 24px); overflow: visible; z-index: 2; }
+.tiraPe { margin: 12px 0 0; font-size: 13px; color: var(--cinza); font-variant-numeric: tabular-nums; }
+.tiraPe b { font-weight: inherit; color: var(--preto); font-variation-settings: "wdth" 86, "wght" 720; }
+.tiraPe i { font-style: normal; color: var(--preto); background: linear-gradient(transparent 55%, rgba(243, 211, 27, .75) 55%); }
 @keyframes risca { to { stroke-dashoffset: 0; } }
 @keyframes aparece { to { opacity: 1; } }
 
@@ -119,12 +131,15 @@
 .fxS { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza); }
 .fx[data-ok] .fxS, .fx[data-ao] .fxS { color: var(--preto); font-variation-settings: "wdth" 90, "wght" 760; }
 .fx[data-ao]::after { content: ""; position: absolute; left: 32px; bottom: -1px; height: 2px; width: calc((100% - 32px) * var(--p, 0)); background: var(--preto); }
-.placar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; margin: 4px 0 12px; }
+/* o placar do letreiro: algarismo gigante que corre até o valor, com o total vazado */
+.placar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 4px 0 12px; }
+.placar > div { min-width: 0; padding: 4px 10px 6px; }
+.placar > div:first-child { padding-left: 0; }
+.placar > div + div { border-left: 1px solid rgba(22, 21, 19, .25); }
+.g { display: block; font-size: clamp(46px, 4.4vw, 62px); line-height: .85; font-variation-settings: "wdth" 62, "wght" 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.de { font-size: .45em; margin-left: .05em; vertical-align: .95em; color: transparent; -webkit-text-stroke: 1.4px var(--preto); }
+.nEd { display: block; font-size: 46px; line-height: .85; font-variation-settings: "wdth" 62, "wght" 900; font-variant-numeric: tabular-nums; }
 .placar small { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--cinza); margin-top: 4px; }
-.flap { display: inline-flex; gap: 2px; vertical-align: middle; }
-.flap span { display: inline-grid; place-items: center; width: .68em; height: 1.2em; background: linear-gradient(#22211e 0 50%, #191816 50%); color: #efe9de; border-radius: 2px; font-variation-settings: "wdth" 78, "wght" 760; line-height: 1; position: relative; font-size: 25px; }
-.flap span::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, .6); }
-.orelha .flap span { font-size: 30px; }
 .temporada { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; border-block: 1px solid var(--preto); padding: 10px 0; align-items: end; }
 .temporada b { display: block; font-weight: inherit; font-size: 30px; line-height: 1; font-variation-settings: "wdth" 62, "wght" 900; font-variant-numeric: tabular-nums; }
 .temporada span { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza); line-height: 1.2; display: block; margin-top: 3px; }

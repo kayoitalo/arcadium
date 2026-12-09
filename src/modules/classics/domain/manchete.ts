@@ -16,7 +16,7 @@ export function todayHeadline(input: { title: string; tracks: ClassicTrack[]; pr
   if (progress.tacada) return { chapeu: "edição extra", h: "De uma *tacada!*", fina: `${plural(n, "faixa", "faixas")}, ${minutes(total)} minutos, sem parar. ${title} entra pros clássicos, com círculo e tudo.`, extra: true };
   if (progress.complete) {
     const q = progress.breaks.length;
-    return { chapeu: "fechou", h: `${title} inteiro, *aos pedaços*`, fina: `${n} de ${n}, com ${plural(q, "escala", "escalas")}. Conta do mesmo jeito e vai pra estante.`, extra: false };
+    return { chapeu: "fechou", h: `${title} inteiro, *aos pedaços*`, fina: `${n} de ${n}, com ${plural(q, "quebra", "quebras")}. Conta do mesmo jeito e vai pra estante.`, extra: false };
   }
   if (!progress.inOrder) {
     const chapeu = playingName ? "ao vivo" : "última hora";

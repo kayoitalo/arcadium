@@ -14,7 +14,7 @@ export interface DayProgress {
   heard: number[];
   /** O índice da última faixa nova ouvida; -1 sem nada. */
   last: number;
-  /** As escalas: onde a sequência quebrou e por quê. */
+  /** As quebras: onde a sequência quebrou e por quê. */
   breaks: Array<{ at: number; kind: BreakKind }>;
   /** Ainda na ordem e sem parar (até aqui). */
   inOrder: boolean;
@@ -56,7 +56,7 @@ export const emptyProgress = (): DayProgress => ({ heard: [], last: -1, breaks: 
 
 /**
  * O progresso do dia a partir das audições: a mesma faixa repetida conta uma
- * vez; uma faixa fora da vez ou um intervalo grande vira escala; a tacada é
+ * vez; uma faixa fora da vez ou um intervalo grande vira quebra; a tacada é
  * uma corrida da faixa 1 à última, cada uma emendada na anterior.
  */
 export function dayProgress(tracks: ClassicTrack[], artists: string[], listens: Listen[]): DayProgress {
