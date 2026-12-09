@@ -34,7 +34,8 @@ export function Jornal() {
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload) throw new Error(payload?.error ?? "O jornal não saiu agora.");
       setView(payload as ClassicsView); setErro(null);
-    } catch (error) { setErro((error as Error).message); }
+      return true;
+    } catch (error) { setErro((error as Error).message); return false; }
   }, []);
 
   useEffect(() => {
@@ -67,6 +68,10 @@ export function Jornal() {
     setSorteando(false);
   }, [carregar]);
 
+  // a crítica do leitor: nota e comentário pro disco de hoje
+  const avaliar = useCallback((albumKey: string, rating: number, comment: string) =>
+    carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "REVIEW", albumKey, rating, comment: comment.trim() || null }) }), [carregar]);
+
   // a edição da noite: escolha de quem lê, lembrada neste aparelho
   const [noite, setNoite] = useState(false);
   useEffect(() => { setNoite(window.localStorage.getItem(EDICAO_KEY) === "noite"); }, []);
@@ -75,7 +80,7 @@ export function Jornal() {
   }, []);
 
   if (!view) return <Rotativa erro={erro} noite={noite} />;
-  return <Folha view={view} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} />;
+  return <Folha view={view} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onAvaliar={avaliar} />;
 }
 
 const EDICAO_KEY = "arcadium:classicos:edicao";
@@ -117,7 +122,7 @@ function tempoDe(view: ClassicsView): Tempo {
 const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma tacada" : s === "inteiro" ? "inteiro" : s ? `${s.heard} de ${s.total}` : total ? "ainda não" : "");
 const frac = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 
-function Folha({ view, onGenre, noite, onEdicao, onSortear, sorteando }: { view: ClassicsView; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean }) {
+function Folha({ view, onGenre, noite, onEdicao, onSortear, sorteando, onAvaliar }: { view: ClassicsView; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
   const { today } = view;
   const tracks = useMemo(() => today.edition?.tracks ?? [], [today.edition]);
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
@@ -401,6 +406,7 @@ function Folha({ view, onGenre, noite, onEdicao, onSortear, sorteando }: { view:
                   {vivo && tracks[playingIndex] ? <>no ar: <b>{dois(playingIndex + 1)} {tracks[playingIndex].name}</b>, <span ref={segTempoRef} /></> : null}
                 </p>
               </section>
+              {(today.progress.complete || today.review) && <Critica key={today.album.key} albumKey={today.album.key} title={today.album.title} review={today.review} onSalvar={onAvaliar} />}
             </article>
 
             <aside className={`${styles.lateral} ${styles.imprime}`} style={{ animationDelay: "340ms" }}>
@@ -563,16 +569,56 @@ function Lombada({ titulo, capa, state, tique }: { titulo: string; capa: string 
 }
 
 /** As edições anteriores: cada dia na cor do disco, com a foto impressa até onde tu ouviu. */
+const NOTAS = ["fraco", "tem seus momentos", "bom", "ótimo", "obra-prima"];
+
+/** A crítica do leitor: aparece quando o disco fecha; depois de publicada, dá pra reescrever. */
+function Critica({ albumKey, title, review, onSalvar }: { albumKey: string; title: string; review: ClassicsView["today"]["review"]; onSalvar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
+  const [editando, setEditando] = useState(!review);
+  const [nota, setNota] = useState(review?.rating ?? 0);
+  const [mira, setMira] = useState(0);
+  const [texto, setTexto] = useState(review?.comment ?? "");
+  const [salvando, setSalvando] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const salvar = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!nota || salvando) return;
+    setSalvando(true);
+    const ok = await onSalvar(albumKey, nota, texto);
+    setSalvando(false); setFalhou(!ok);
+    if (ok) setEditando(false);
+  };
+  if (review && !editando) return <section className={`${styles.linha} ${styles.critica}`} aria-label="A crítica do leitor">
+    <h3 className={styles.rotulo}>A crítica do leitor <button type="button" className={styles.edicao2} onClick={() => { setNota(review.rating); setTexto(review.comment ?? ""); setEditando(true); }}>reescrever</button></h3>
+    <p className={styles.estrelas} role="img" aria-label={`${review.rating} de 5 estrelas`}>{[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= review.rating || undefined}>★</span>)}<span className={styles.notaRotulo}>{NOTAS[review.rating - 1]}</span></p>
+    {review.comment && <blockquote className={styles.citacao}>{review.comment}</blockquote>}
+  </section>;
+  const ver = mira || nota;
+  return <form className={`${styles.linha} ${styles.critica}`} aria-label={`A crítica do leitor sobre ${title}`} onSubmit={(event) => void salvar(event)}>
+    <h3 className={styles.rotulo}>A crítica do leitor <span>{title}</span></h3>
+    <div className={styles.estrelas} onMouseLeave={() => setMira(0)}>
+      {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-pressed={nota === n} aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`} data-on={n <= ver || undefined}
+        onMouseEnter={() => setMira(n)} onClick={() => setNota(n)}>★</button>)}
+      <span className={styles.notaRotulo}>{ver ? NOTAS[ver - 1] : "quantas estrelas?"}</span>
+    </div>
+    <textarea className={styles.comentario} value={texto} onChange={(event) => setTexto(event.target.value)} maxLength={1000} rows={3} placeholder="o que ficou do disco" aria-label="Teu comentário" />
+    <div className={styles.criticaPe}>
+      {falhou && <span>não salvou, tenta de novo</span>}
+      {review && <button type="button" className={styles.edicao2} onClick={() => setEditando(false)}>cancelar</button>}
+      <button type="submit" className={styles.fb} disabled={!nota || salvando}>{salvando ? "salvando…" : review ? "reescrever" : "publicar"}</button>
+    </div>
+  </form>;
+}
+
 function Pilha({ view, hojeQ, noite }: { view: ClassicsView; hojeQ: number; noite: boolean }) {
   const { today } = view;
-  const itens = [...view.past.map((p) => ({ ...p, hoje: false })), { dayKey: today.dayKey, day: Number(today.dayKey.slice(8)), editionNo: today.editionNo, albumKey: today.album.key, title: today.album.title, artworkUrl: today.edition?.artworkUrl ?? null, headline: today.headline.h.replace(/\*/g, ""), state: null as AlbumState, progress: hojeQ, hoje: true }];
+  const itens = [...view.past.map((p) => ({ ...p, hoje: false })), { dayKey: today.dayKey, day: Number(today.dayKey.slice(8)), editionNo: today.editionNo, albumKey: today.album.key, title: today.album.title, artworkUrl: today.edition?.artworkUrl ?? null, headline: today.headline.h.replace(/\*/g, ""), state: null as AlbumState, progress: hojeQ, hoje: true, rating: today.review?.rating ?? null }];
   return <section className={styles.secao}>
     <h2>Edições anteriores</h2>
     <div className={styles.pilha}>{itens.map((e, i) => <Edicao key={e.dayKey} item={e} noite={noite} r={((i * 5) % 7) - 3} />)}</div>
   </section>;
 }
 
-function Edicao({ item, r, noite }: { noite: boolean;  item: { dayKey: string; day: number; editionNo: number; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; hoje: boolean }; r: number }) {
+function Edicao({ item, r, noite }: { noite: boolean;  item: { dayKey: string; day: number; editionNo: number; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; hoje: boolean; rating: number | null }; r: number }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const [papel, setPapel] = useState("#ebe6da");
   useEffect(() => {
@@ -593,6 +639,7 @@ function Edicao({ item, r, noite }: { noite: boolean;  item: { dayKey: string; d
     <canvas ref={cv} role="img" aria-label={`Foto de ${item.title}`} />
     <div className={styles.ln} /><div className={styles.ln} /><div className={styles.ln} />
     {item.state === "tacada" && <span className={styles.ex}>extra</span>}
+    {item.rating && <div className={styles.nota} role="img" aria-label={`${item.rating} de 5 estrelas`}>{"★".repeat(item.rating)}<span>{"★".repeat(5 - item.rating)}</span></div>}
   </article>;
 }
 

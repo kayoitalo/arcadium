@@ -94,3 +94,30 @@ describe("o disco do dia", () => {
     expect(pickAlbum("rock", history, null).key).toBe(rock[0].key);
   });
 });
+
+describe("a crítica do leitor", () => {
+  it("guarda nota inteira de 1 a 5 e o comentário sem espaço sobrando", async () => {
+    const { cleanReview } = await import("../domain/review");
+    expect(cleanReview(4, "  disco de cabeceira  ")).toEqual({ rating: 4, comment: "disco de cabeceira" });
+    expect(cleanReview(5, "   ")).toEqual({ rating: 5, comment: null });
+    expect(cleanReview(0, "x")).toBeNull();
+    expect(cleanReview(6, null)).toBeNull();
+    expect(cleanReview(3.5, null)).toBeNull();
+  });
+  it("só avalia disco que já saiu no jornal, e mandar de novo reescreve", async () => {
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
+    const upsert = vi.fn(async () => ({}));
+    prisma.classicDay = { findFirst: vi.fn(async ({ where }: { where: { albumKey: string } }) => (where.albumKey === "thriller" ? { id: "d1" } : null)) };
+    prisma.classicReview = { upsert };
+    const service = new ClassicsService({} as never, { writeClassicStory: async () => null });
+    expect(await service.review("u1", "rumours", 5, "nunca saiu")).toBe(false);
+    expect(await service.review("u1", "thriller", 9)).toBe(false);
+    expect(upsert).not.toHaveBeenCalled();
+    expect(await service.review("u1", "thriller", 5, " obra-prima ")).toBe(true);
+    expect(upsert).toHaveBeenCalledWith({
+      where: { userId_albumKey: { userId: "u1", albumKey: "thriller" } },
+      create: { userId: "u1", albumKey: "thriller", rating: 5, comment: "obra-prima" },
+      update: { rating: 5, comment: "obra-prima" },
+    });
+  });
+});

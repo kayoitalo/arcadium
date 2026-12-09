@@ -28,6 +28,7 @@ model User {
   discoveryEvents DiscoveryEvent[]
   weeklyJourneys   WeeklyJourney[]
   classicDays      ClassicDay[]
+  classicReviews   ClassicReview[]
 }
 
 /// Jornada dos clássicos: um disco por dia, no fuso da conta. O progresso sai do histórico; aqui ficam a escolha do dia, a edição usada e o fechamento.
@@ -55,6 +56,22 @@ model ClassicDay {
 
   @@unique([userId, dayKey])
   @@index([userId, albumKey])
+}
+
+/// A crítica do leitor: uma nota por disco, editável, com comentário opcional
+model ClassicReview {
+  id        String   @id @default(uuid())
+  userId    String
+  albumKey  String
+  /// De 1 a 5 estrelas
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, albumKey])
 }
 
 model WeeklyJourney {

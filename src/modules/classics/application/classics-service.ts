@@ -12,6 +12,7 @@ import { dayWindow, longDate, windowOf } from "../domain/calendar";
 import { pastHeadline, todayHeadline, type Manchete } from "../domain/manchete";
 import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
 import { readStory, storyPrompt, type ClassicStory } from "../domain/story";
+import { cleanReview, type ClassicReview } from "../domain/review";
 
 /** A edição do catálogo usada pra contar o dia. */
 export interface ClassicEdition {
@@ -31,11 +32,13 @@ export interface ClassicsView {
     story: ClassicStory | null;
     storyStatus: string | null;
     nextGenre: ClassicGenre;
+    /** A nota do leitor pro disco de hoje, se já deu. */
+    review: ClassicReview | null;
   };
   month: { year: number; month: number; today: number; days: Array<{ day: number; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean }> };
   season: { streak: number; complete: number; tacadas: number };
   collections: Array<{ key: string; shelf: CollectionShelf; name: string; pct: number; complete: number; albums: Array<{ key: string; title: string; artworkUrl: string | null; state: AlbumState }> }>;
-  past: Array<{ dayKey: string; day: number; editionNo: number; albumKey: string; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number }>;
+  past: Array<{ dayKey: string; day: number; editionNo: number; albumKey: string; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; rating: number | null }>;
   tomorrow: { genre: ClassicGenre; label: string; title: string; artist: string };
   updatedAt: string;
 }
@@ -88,6 +91,7 @@ export class ClassicsService {
     const today = await this.ensureToday(userId, window.dayKey, window.timezone);
     await this.closePastDays(userId, window.dayKey);
     const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: { dayKey: "asc" } });
+    const reviews = new Map((await prisma.classicReview.findMany({ where: { userId } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
 
     const album = classicByKey(today.albumKey) ?? CLASSICS[0];
     const edition = editionOf(today);
@@ -138,7 +142,7 @@ export class ClassicsService {
     const past = rows.filter((row) => row.id !== today.id).slice(-5).map((row) => {
       const result = resultFrom(row), title = classicByKey(row.albumKey)?.title ?? row.albumKey;
       return { dayKey: row.dayKey, day: Number(row.dayKey.slice(8)), editionNo: editionNo(row), albumKey: row.albumKey, title,
-        artworkUrl: editionOf(row)?.artworkUrl ?? null, headline: pastHeadline(title, result), state: stateOf(result), progress: result ? result.heard / Math.max(1, result.total) : 0 };
+        artworkUrl: editionOf(row)?.artworkUrl ?? null, headline: pastHeadline(title, result), state: stateOf(result), progress: result ? result.heard / Math.max(1, result.total) : 0, rating: reviews.get(row.albumKey)?.rating ?? null };
     });
 
     const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
@@ -150,7 +154,7 @@ export class ClassicsService {
         album: { key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], why: album.why },
         edition, progress, playing, headline,
         story: today.story ? readStory(today.story, edition?.tracks.length ?? 0) : null,
-        storyStatus: today.storyStatus, nextGenre,
+        storyStatus: today.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
       },
       month: { year: window.year, month: window.month, today: window.day, days: month },
       season, collections, past,
@@ -165,6 +169,20 @@ export class ClassicsService {
     const window = dayWindow(new Date(), user?.timezone);
     await this.ensureToday(userId, window.dayKey, window.timezone);
     await prisma.classicDay.update({ where: { userId_dayKey: { userId, dayKey: window.dayKey } }, data: { nextGenre: genre } });
+  }
+
+  /** A crítica do leitor: só pra um disco que já saiu no jornal dele; mandar de novo reescreve. */
+  async review(userId: string, albumKey: string, rating: number, comment?: string | null) {
+    const review = cleanReview(rating, comment);
+    if (!review) return false;
+    const day = await prisma.classicDay.findFirst({ where: { userId, albumKey }, select: { id: true } });
+    if (!day) return false;
+    await prisma.classicReview.upsert({
+      where: { userId_albumKey: { userId, albumKey } },
+      create: { userId, albumKey, ...review },
+      update: review,
+    });
+    return true;
   }
 
   /**

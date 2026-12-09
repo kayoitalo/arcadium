@@ -249,3 +249,22 @@
 @media (prefers-reduced-motion: reduce) {
   .folha *, .folha *::before, .folha *::after { transition-duration: 1ms !important; animation: none !important; }
 }
+
+/* a crítica do leitor */
+.critica { display: grid; gap: 10px; }
+.estrelas { display: flex; align-items: center; gap: 2px; margin: 4px 0 0; }
+.estrelas button, .estrelas > span:not(.notaRotulo) { font: inherit; font-size: 34px; line-height: 1; color: color-mix(in srgb, var(--preto) 22%, transparent); background: none; border: 0; padding: 0 2px; min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; transition: color 120ms, transform 160ms var(--glide); }
+.estrelas button { cursor: pointer; }
+.estrelas button:hover { transform: translateY(-2px) rotate(-6deg); }
+.estrelas button:focus-visible { outline: 3px solid var(--preto); outline-offset: 1px; }
+.estrelas [data-on] { color: var(--preto); text-shadow: 0 0 0 var(--preto), 3px 3px 0 #f3d31b; }
+.notaRotulo { margin-left: 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; font-variation-settings: "wdth" 86, "wght" 760; color: var(--cinza); }
+.comentario { font: inherit; font-size: 17px; line-height: 1.45; color: var(--preto); background: repeating-linear-gradient(transparent 0 calc(1.45em - 1px), color-mix(in srgb, var(--preto) 18%, transparent) calc(1.45em - 1px) 1.45em); border: 0; border-left: 3px solid var(--preto); padding: 0 0 0 12px; resize: vertical; min-height: calc(1.45em * 3); }
+.comentario::placeholder { color: var(--cinza); font-style: italic; }
+.comentario:focus-visible { outline: none; border-left-color: #f3d31b; }
+.criticaPe { display: flex; justify-content: flex-end; align-items: center; gap: 16px; font-size: 13px; color: var(--cinza); }
+.criticaPe .fb:disabled { opacity: .4; cursor: default; }
+.citacao { margin: 0; padding-left: 12px; border-left: 3px solid var(--preto); font-size: 19px; line-height: 1.4; font-style: italic; color: var(--preto); white-space: pre-line; }
+.citacao::before { content: "“"; } .citacao::after { content: "”"; }
+.nota { font-size: 13px; letter-spacing: .08em; margin-top: 7px; color: var(--preto); }
+.nota span { color: color-mix(in srgb, var(--preto) 22%, transparent); }
