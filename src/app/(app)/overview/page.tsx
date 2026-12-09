@@ -9,6 +9,7 @@ import { Resposta } from "@/components/amigo/fala";
 import { Conversa } from "@/components/conversa/conversa";
 import { useFita } from "@/components/amigo/use-fita";
 import { DiaDeHoje } from "@/components/conversa/dia";
+import { ChamadaDoClassico } from "@/components/classicos/chamada";
 import { DiscoveryRecall, useDiscoveryRecall } from "@/components/descobertas/discovery-recall";
 import type { ConversationView } from "@/modules/conversation/domain/conversation.types";
 
@@ -131,7 +132,7 @@ function ConversationBody() {
     <Conversa
       moments={view.moments}
       // a data fica sempre: enquanto o histórico não vem, guarda o lugar; se ele falhar, diz e deixa tentar de novo
-      masthead={<DiaDeHoje dia={dia} failed={settled && failed} onRetry={retry} />}
+      masthead={<><DiaDeHoje dia={dia} failed={settled && failed} onRetry={retry} /><ChamadaDoClassico /></>}
       epilogue={<DiscoveryRecall recall={recall} />}
       // a retomada logo acima já tem "retomar esse caminho" e "ver o que ficou pra depois":
       // no pé, só o caminho genérico quando ela não tem nada a mostrar

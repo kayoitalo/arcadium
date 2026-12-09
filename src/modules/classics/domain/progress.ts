@@ -1,0 +1,96 @@
+import { editionlessTitle, recordingText } from "@/lib/music/recording-match";
+
+/** Uma faixa da edição usada no dia: nome e duração em segundos. */
+export interface ClassicTrack { name: string; durationSec: number }
+
+/** Uma audição do histórico: artista, faixa e quando começou (segundos UTC). */
+export interface Listen { artist: string; track: string; at: number }
+
+export type BreakKind = "pausa" | "ordem";
+
+/** O que o histórico diz do disco do dia. */
+export interface DayProgress {
+  /** Índices ouvidos, em ordem de faixa. */
+  heard: number[];
+  /** O índice da última faixa nova ouvida; -1 sem nada. */
+  last: number;
+  /** As escalas: onde a sequência quebrou e por quê. */
+  breaks: Array<{ at: number; kind: BreakKind }>;
+  /** Ainda na ordem e sem parar (até aqui). */
+  inOrder: boolean;
+  complete: boolean;
+  /** Do começo ao fim, na ordem, sem parar. */
+  tacada: boolean;
+  /** Soma das durações das faixas ouvidas. */
+  heardSec: number;
+  /** A última audição casada, em segundos UTC. */
+  lastAt: number | null;
+}
+
+/** Entre o começo de uma faixa e o da seguinte cabe a duração dela e mais este respiro. */
+export const GAP_SEC = 15 * 60;
+
+const titleKey = (title: string) => recordingText(editionlessTitle(title));
+
+/** "Paul & Linda McCartney" aceita "Paul McCartney"; "Milton Nascimento & Lô Borges" aceita "Milton Nascimento". */
+export function artistMatches(expected: string[], found: string): boolean {
+  const text = recordingText(found);
+  if (!text) return false;
+  return expected.some((name) => {
+    const whole = recordingText(name);
+    if (whole && (whole === text || whole.includes(text) || text.includes(whole))) return true;
+    return name.split(/\s*(?:&|,|\band\b|\be\b|\bx\b)\s*/i).map(recordingText).filter((piece) => piece.length >= 4)
+      .some((piece) => text === piece || text.includes(piece) || piece.includes(text));
+  });
+}
+
+/** A faixa do disco que esta audição tocou; -1 quando não é deste disco. */
+export function trackIndex(tracks: ClassicTrack[], artists: string[], listen: { artist: string; track: string }): number {
+  if (!artistMatches(artists, listen.artist)) return -1;
+  const key = titleKey(listen.track);
+  if (!key) return -1;
+  return tracks.findIndex((track) => titleKey(track.name) === key);
+}
+
+export const emptyProgress = (): DayProgress => ({ heard: [], last: -1, breaks: [], inOrder: true, complete: false, tacada: false, heardSec: 0, lastAt: null });
+
+/**
+ * O progresso do dia a partir das audições: a mesma faixa repetida conta uma
+ * vez; uma faixa fora da vez ou um intervalo grande vira escala; a tacada é
+ * uma corrida da faixa 1 à última, cada uma emendada na anterior.
+ */
+export function dayProgress(tracks: ClassicTrack[], artists: string[], listens: Listen[]): DayProgress {
+  const progress = emptyProgress();
+  if (!tracks.length) return progress;
+  const heard = new Set<number>();
+  const matched = listens
+    .map((listen) => ({ at: listen.at, index: trackIndex(tracks, artists, listen) }))
+    .filter((row) => row.index >= 0)
+    .sort((x, y) => x.at - y.at);
+  let previous: { at: number; index: number } | null = null;
+  let runFrom = -1;
+  for (const row of matched) {
+    if (previous && row.index === previous.index && row.at - previous.at < tracks[row.index].durationSec) continue;
+    const contiguous = previous !== null && row.index === previous.index + 1 && row.at - previous.at <= tracks[previous.index].durationSec + GAP_SEC;
+    const fresh = !heard.has(row.index);
+    if (!progress.complete) {
+      if (!previous && row.index !== 0) progress.breaks.push({ at: row.index, kind: "ordem" });
+      else if (previous && !contiguous && fresh) progress.breaks.push({ at: row.index, kind: row.index === previous.index + 1 ? "pausa" : "ordem" });
+    }
+    runFrom = contiguous && runFrom >= 0 ? runFrom : row.index === 0 ? 0 : -1;
+    if (runFrom === 0 && row.index === tracks.length - 1) progress.tacada = true;
+    if (fresh) { heard.add(row.index); progress.last = row.index; }
+    progress.lastAt = row.at;
+    previous = row;
+    if (heard.size === tracks.length) progress.complete = true;
+  }
+  progress.heard = [...heard].sort((x, y) => x - y);
+  progress.heardSec = progress.heard.reduce((sum, index) => sum + tracks[index].durationSec, 0);
+  progress.inOrder = progress.breaks.length === 0;
+  return progress;
+}
+
+/** O resumo que fica guardado quando o dia acaba: o mínimo pra tabela, o calendário e as edições anteriores. */
+export interface DayResult { heard: number; total: number; last: number; breaks: number; complete: boolean; tacada: boolean }
+export const resultOf = (progress: DayProgress, total: number): DayResult =>
+  ({ heard: progress.heard.length, total, last: progress.last, breaks: progress.breaks.length, complete: progress.complete, tacada: progress.tacada });

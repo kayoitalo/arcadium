@@ -27,6 +27,34 @@ model User {
   editorialMemory EditorialMemory[]
   discoveryEvents DiscoveryEvent[]
   weeklyJourneys   WeeklyJourney[]
+  classicDays      ClassicDay[]
+}
+
+/// Jornada dos clássicos: um disco por dia, no fuso da conta. O progresso sai do histórico; aqui ficam a escolha do dia, a edição usada e o fechamento.
+model ClassicDay {
+  id          String   @id @default(uuid())
+  userId      String
+  /// AAAA-MM-DD no fuso guardado ao lado
+  dayKey      String
+  timezone    String
+  albumKey    String
+  /// O caderno que escolheu o disco do dia (mistura, rock, pop, rap, eletronica, brasil)
+  genre       String
+  /// O caderno pedido pra amanhã
+  nextGenre   String?
+  /// A edição do catálogo usada pra contar: faixas, durações, capa
+  edition     Json?
+  storyStatus String?
+  story       Json?
+  /// O dia fechado: o progresso congelado depois que o dia passou
+  result      Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dayKey])
+  @@index([userId, albumKey])
 }
 
 model WeeklyJourney {

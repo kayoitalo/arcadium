@@ -1,0 +1,39 @@
+import { z } from "zod";
+import type { ClassicAlbum } from "./catalog";
+import type { ClassicTrack } from "./progress";
+
+/**
+ * A matéria do dia, escrita pelo Gemini uma vez por disco do dia. O app dá
+ * o disco, a ordem e as faixas; o modelo só escreve sobre o que é fato
+ * conhecido. As faixas citadas vêm por número e são conferidas aqui.
+ */
+const text = (max: number) => z.string().trim().min(1).max(max);
+export const storySchema = z.object({
+  abre: text(420),
+  secoes: z.array(z.object({ titulo: text(40), texto: text(420) })).min(1).max(3),
+  tres: z.array(z.object({ faixa: z.number().int().min(1), por: text(120) })).max(3),
+  notas: z.array(z.object({ faixa: z.number().int().min(1), nota: text(170) })).max(40),
+});
+export type ClassicStory = z.infer<typeof storySchema>;
+
+export function readStory(value: unknown, trackCount: number): ClassicStory | null {
+  const parsed = storySchema.safeParse(value);
+  if (!parsed.success) return null;
+  const inside = (faixa: number) => faixa <= trackCount;
+  const story = parsed.data;
+  return { ...story, tres: story.tres.filter((row) => inside(row.faixa)), notas: story.notas.filter((row) => inside(row.faixa)) };
+}
+
+export function storyPrompt(album: ClassicAlbum, tracks: ClassicTrack[]): string {
+  const list = tracks.map((track, index) => `${index + 1}. ${track.name}`).join("\n");
+  return [
+    `Tu escreve a matéria de capa de um jornalzinho de um app de música. O disco do dia é "${album.title}", de ${album.artist} (${album.year}).`,
+    "A pessoa vai ouvir o disco inteiro, na ordem. Escreve como um amigo que entende de música e fala com ela de \"tu\", em português do Brasil, frases curtas, sem exagero e sem adjetivo vazio.",
+    "Use só fatos amplamente documentados sobre o disco: quem fez, como foi gravado, o que mudou, como foi recebido. Na dúvida sobre um fato, deixa de fora. Não invente números, datas nem citações.",
+    "Faixas, na ordem da edição:",
+    list,
+    "Devolve só JSON neste formato:",
+    '{"abre": "parágrafo de abertura, até 400 caracteres", "secoes": [{"titulo": "Quem fez", "texto": "..."}, {"titulo": "O que mudou", "texto": "..."}, {"titulo": "O que dizem", "texto": "..."}], "tres": [{"faixa": 4, "por": "o motivo de não perder, até 110 caracteres, começando com \\"pelo\\" ou \\"pela\\""}], "notas": [{"faixa": 1, "nota": "uma coisa pra reparar nessa faixa, até 160 caracteres"}]}',
+    "Em \"tres\", as três faixas que não dá pra perder. Em \"notas\", uma nota por faixa, todas as faixas, pelo número da lista.",
+  ].join("\n");
+}
