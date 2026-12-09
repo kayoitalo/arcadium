@@ -1,0 +1,34 @@
+import { editionlessTitle, recordingText } from "@/lib/music/recording-match";
+import type { ClassicStory } from "../story";
+import type { Materia } from "./tipo";
+import { LOTE_01 } from "./lote-01";
+
+/** Todas as matérias escritas à mão, pela chave do disco na estante. */
+export const MATERIAS: Record<string, Materia> = { ...LOTE_01 };
+
+const chave = (nome: string) => recordingText(editionlessTitle(nome));
+
+/**
+ * A faixa (contando de 1) que um nome da matéria aponta na edição do dia;
+ * 0 quando não acha ou acha mais de uma. Primeiro o nome igual; depois um
+ * nome dentro do outro ("Acknowledgement" em "A Love Supreme, Pt. I – Acknowledgement").
+ */
+export function faixaDe(nome: string, tracks: Array<{ name: string }>): number {
+  const alvo = chave(nome);
+  if (!alvo) return 0;
+  const chaves = tracks.map((track) => chave(track.name));
+  const igual = chaves.indexOf(alvo);
+  if (igual >= 0) return igual + 1;
+  const dentro = chaves.map((k, i) => (` ${k} `.includes(` ${alvo} `) || ` ${alvo} `.includes(` ${k} `) ? i : -1)).filter((i) => i >= 0);
+  return dentro.length === 1 ? dentro[0] + 1 : 0;
+}
+
+/** A matéria do disco no formato da página, com as faixas já numeradas pela edição do dia. */
+export function materiaDoDisco(albumKey: string, tracks: Array<{ name: string }>): ClassicStory | null {
+  const materia = MATERIAS[albumKey];
+  if (!materia || !tracks.length) return null;
+  const tres = materia.tres.map((row) => ({ faixa: faixaDe(row.faixa, tracks), por: row.por })).filter((row) => row.faixa > 0);
+  const notas = Object.entries(materia.notas).map(([nome, nota]) => ({ faixa: faixaDe(nome, tracks), nota }))
+    .filter((row) => row.faixa > 0).sort((x, y) => x.faixa - y.faixa);
+  return { abre: materia.abre, secoes: materia.secoes, tres, notas, curiosidades: materia.curiosidades };
+}

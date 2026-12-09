@@ -13,6 +13,7 @@ import { dayWindow, longDate, windowOf } from "../domain/calendar";
 import { pastHeadline, todayHeadline, type Manchete } from "../domain/manchete";
 import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
 import { readStory, storyPrompt, type ClassicStory } from "../domain/story";
+import { materiaDoDisco } from "../domain/materias";
 import { cleanReview, type ClassicReview } from "../domain/review";
 
 /** A edição do catálogo usada pra contar o dia. */
@@ -31,6 +32,8 @@ export interface ClassicsView {
     playing: { index: number; track: string } | null;
     headline: Manchete;
     story: ClassicStory | null;
+    /** De onde veio a matéria: escrita à mão pro disco, ou apurada pelo Gemini no dia. */
+    storySource: "amigo" | "gemini" | null;
     storyStatus: string | null;
     nextGenre: ClassicGenre;
     /** A nota do leitor pro disco de hoje, se já deu. */
@@ -115,6 +118,10 @@ export class ClassicsService {
       const index = now ? trackIndex(edition.tracks, artists, now) : -1;
       if (index >= 0) playing = { index, track: edition.tracks[index].name };
     }
+    // a matéria escrita à mão vem primeiro; sem ela, a do Gemini guardada no dia
+    const curated = edition ? materiaDoDisco(album.key, edition.tracks) : null;
+    const story = curated ?? (today.story ? readStory(today.story, edition?.tracks.length ?? 0) : null);
+    const storySource: ClassicsView["today"]["storySource"] = curated ? "amigo" : story ? "gemini" : null;
     const title = album.title;
     const headline = edition ? todayHeadline({ title, tracks: edition.tracks, progress, playing: playing?.index ?? -1 })
       : { chapeu: "hoje nas bancas", h: `${album.title} chega *hoje*`, fina: "A edição está saindo da gráfica: a ordem das faixas chega em instantes.", extra: false };
@@ -163,7 +170,7 @@ export class ClassicsService {
         dayKey: window.dayKey, date: longDate(window.dayKey), editionNo: editionNo(today),
         album: { key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], why: album.why },
         edition, progress, playing, headline,
-        story: today.story ? readStory(today.story, edition?.tracks.length ?? 0) : null,
+        story, storySource,
         storyStatus: today.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
       },
       month: { year: window.year, month: window.month, today: window.day, days: month },
@@ -226,6 +233,8 @@ export class ClassicsService {
     const row = await prisma.classicDay.findUnique({ where: { userId_dayKey: { userId, dayKey: window.dayKey } } });
     const edition = row && editionOf(row), album = row && classicByKey(row.albumKey);
     if (!row || !edition || !album || row.story) return;
+    // o disco já tem matéria escrita à mão: não gasta cota
+    if (materiaDoDisco(album.key, edition.tracks)) return;
     // uma falha não condena o dia: tenta de novo depois de um respiro; e uma apuração que morreu no meio (a função caiu) é retomada
     const now = Date.now();
     const reserved = await prisma.classicDay.updateMany({

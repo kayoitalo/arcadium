@@ -22,6 +22,8 @@ export const storySchema = z.object({
   secoes: upTo(3, z.object({ titulo: text(40), texto: text(420) })).pipe(z.array(z.any()).min(1)),
   tres: upTo(3, z.object({ faixa, por: text(120) })).default([]),
   notas: upTo(40, z.object({ faixa, nota: text(170) })).default([]),
+  /** Só as matérias escritas à mão trazem: o Gemini não escreve curiosidades. */
+  curiosidades: z.array(z.string()).optional(),
 });
 export type ClassicStory = z.infer<typeof storySchema>;
 
