@@ -7,6 +7,12 @@
  * Regra de apuração: só fato amplamente documentado. Na dúvida, fica de fora.
  */
 export interface Materia {
+  /**
+   * As manchetes próprias do disco, nas duas pontas do dia: antes do play e
+   * na tacada. Entre asteriscos, o trecho que a caneta grifa. As do meio
+   * (na ordem, parou na faixa tal, quebrou) seguem as do jornal, que contam o andamento.
+   */
+  manchetes: { estreia: string; tacada: string };
   /** O parágrafo de abertura. */
   abre: string;
   /** Duas a quatro seções: quem fez, como foi feito, o que mudou, o que dizem. */
@@ -20,4 +26,4 @@ export interface Materia {
 }
 
 /** Os limites que a página aguenta sem quebrar a diagramação. */
-export const MATERIA_LIMITES = { abre: 640, secoes: 4, titulo: 40, texto: 720, curiosidades: 6, curiosidade: 280, por: 130, nota: 240 } as const;
+export const MATERIA_LIMITES = { estreia: 64, tacada: 28, abre: 640, secoes: 4, titulo: 40, texto: 720, curiosidades: 6, curiosidade: 280, por: 130, nota: 240 } as const;

@@ -3,6 +3,7 @@ import type { Materia } from "./tipo";
 /** Lote 1: os vinte primeiros discos na ordem da mistura, uma volta e meia pelos cadernos. */
 export const LOTE_01: Record<string, Materia> = {
   "dark-side": {
+    manchetes: { estreia: "Um coração começa a bater, e *só para no fim*", tacada: "Do coração ao *coração*" },
     abre: "Dez faixas que não param: o disco começa e termina com um coração batendo, e no meio fala de tempo, dinheiro, guerra e loucura. O Pink Floyd montou tudo como uma peça só, e é assim que ele pede pra ser ouvido. Tu vai perceber que uma faixa entra na outra sem pedir licença.",
     secoes: [
       { titulo: "Quem fez", texto: "Roger Waters escreveu todas as letras, uma primeira vez na banda. Rick Wright trouxe os acordes mais bonitos do disco, Nick Mason montou as colagens de som, David Gilmour cantou e deu a guitarra. No estúdio, em Abbey Road, o engenheiro era um jovem Alan Parsons." },
@@ -36,6 +37,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "black-sabbath": {
+    manchetes: { estreia: "Chuva, sino e as *três notas do diabo*", tacada: "O diabo *não quebrou*" },
     abre: "Chuva, um sino de igreja ao longe e três notas que a música antiga chamava de intervalo do diabo. Assim começa o primeiro disco do Black Sabbath, quatro rapazes de Birmingham que gravaram quase tudo num dia só e, sem querer, inventaram o som do heavy metal.",
     secoes: [
       { titulo: "Quem fez", texto: "Ozzy Osbourne na voz, Tony Iommi na guitarra, Geezer Butler no baixo e Bill Ward na bateria. A banda se chamava Earth até descobrir que já existia outra com o nome. Pegaram o título de um filme de terror com Boris Karloff, que passava num cinema perto do ensaio." },
@@ -65,6 +67,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "thriller": {
+    manchetes: { estreia: "O disco mais vendido da história *chega hoje*", tacada: "Do moonwalk ao *sussurro*" },
     abre: "Nove faixas, sete singles no top 10 americano. Thriller é o disco mais vendido da história, e o mais curioso é o quanto ele muda de cara: tem funk de pista, balada, rock com guitarrista de heavy metal e um conto de terror narrado por um ator de filme B.",
     secoes: [
       { titulo: "Quem fez", texto: "Michael Jackson e Quincy Jones repetiram a dupla de Off the Wall. Rod Temperton escreveu três faixas, incluindo a que dá nome ao disco. Músicos do Toto tocam em boa parte, e o engenheiro Bruce Swedien deixou cada instrumento com espaço próprio." },
@@ -97,6 +100,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "illmatic": {
+    manchetes: { estreia: "Queensbridge em *dez faixas* e menos de 40 minutos", tacada: "O mundo é *teu*" },
     abre: "Nas tinha 20 anos e escrevia sobre a vida em Queensbridge, o maior conjunto habitacional dos Estados Unidos, com a precisão de quem anotava tudo. São dez faixas, menos de 40 minutos, e cinco dos melhores produtores de Nova York no auge. Não sobra nada.",
     secoes: [
       { titulo: "Quem fez", texto: "Os beats são de DJ Premier, Pete Rock, Q-Tip, Large Professor e L.E.S., cada um no seu melhor. O único convidado cantando é AZ, amigo de Nas, num verso só. O resto é Nas sozinho, rimando denso e sem gritar." },
@@ -129,6 +133,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "discovery": {
+    manchetes: { estreia: "Os robôs abrem a pista: *one more time*", tacada: "Harder, better, *tacada*" },
     abre: "Os dois franceses do Daft Punk resolveram fazer um disco sobre a infância: os desenhos que viam, os comerciais, o rádio de quando tinham dez anos. O resultado é house com guitarra de rock, vozes de robô e uma alegria que não pede desculpa. É uma das pistas mais felizes da história.",
     secoes: [
       { titulo: "Quem fez", texto: "Thomas Bangalter e Guy-Manuel de Homem-Christo, em Paris, no próprio estúdio. Convidaram Romanthony, cantor de house de Nova Jersey, e Todd Edwards, mestre em picotar vozes. DJ Sneak ajudou a escrever Digital Love." },
@@ -165,6 +170,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "clube": {
+    manchetes: { estreia: "A esquina mais famosa de *Belo Horizonte*", tacada: "Nada será *como antes*" },
     abre: "Uma turma de amigos de Belo Horizonte, um jovem de vinte anos chamado Lô Borges e um Milton Nascimento já conhecido do Brasil inteiro. Juntos, eles misturaram Beatles, música mineira, jazz, toada e bossa nova num disco duplo de 21 faixas. O nome é uma esquina de verdade.",
     secoes: [
       { titulo: "Quem fez", texto: "Milton e Lô dividiram a assinatura e chamaram a turma. As letras são de Márcio Borges, irmão de Lô, de Fernando Brant e de Ronaldo Bastos. Tocam Beto Guedes, Toninho Horta, Wagner Tiso, Tavito, Robertinho Silva e Novelli. Muito do que veio depois na música mineira sai desse grupo." },
@@ -208,6 +214,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "kind-of-blue": {
+    manchetes: { estreia: "Cinco faixas, *quase nenhum ensaio*", tacada: "Tudo *de primeira*" },
     abre: "Cinco faixas, quase todas tocadas pela primeira vez na hora de gravar. Miles Davis levou só esboços pro estúdio, deixou os músicos improvisarem em cima de escalas em vez de sequências de acordes, e saiu com o disco de jazz mais vendido da história. Se tu nunca ouviu jazz, é por aqui que se começa.",
     secoes: [
       { titulo: "Quem fez", texto: "Miles no trompete, John Coltrane no sax tenor, Cannonball Adderley no sax alto, Bill Evans no piano, Paul Chambers no baixo e Jimmy Cobb na bateria. Em Freddie Freeloader, o piano é de Wynton Kelly. É um time de lendas antes de serem lendas." },
@@ -234,6 +241,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "whats-going-on": {
+    manchetes: { estreia: "Marvin Gaye pergunta: *o que está acontecendo?*", tacada: "*Uma conversa* só" },
     abre: "Marvin Gaye era o galã da Motown, o cantor das baladas românticas. Em 1971, ele entregou um disco sobre guerra, pobreza, polícia, drogas e o planeta, com as faixas emendadas uma na outra como uma conversa só. A gravadora achou que ia dar errado. Deu muito certo.",
     secoes: [
       { titulo: "Quem fez", texto: "Marvin produziu sozinho pela primeira vez. A faixa-título nasceu de Renaldo Obie Benson, dos Four Tops, que viu a polícia atacando manifestantes na Califórnia, com letra completada por Al Cleveland e Marvin. A banda é a dos Funk Brothers, os músicos de estúdio da Motown." },
@@ -264,6 +272,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "exodus": {
+    manchetes: { estreia: "Bob Marley no exílio: *um povo em movimento*", tacada: "Vai *ficar tudo bem*" },
     abre: "Em dezembro de 1976, dois dias antes de um show pela paz em Kingston, Bob Marley foi baleado em casa. Tocou mesmo assim e, logo depois, deixou a Jamaica. Exodus foi gravado em Londres, no exílio: um lado é sobre fé e política, o outro, sobre amor. A revista Time o elegeu o disco do século XX.",
     secoes: [
       { titulo: "Quem fez", texto: "Bob Marley com os Wailers, incluindo os irmãos Barrett na cozinha, Aston no baixo e Carlton na bateria, e as I Threes nos vocais, entre elas Rita Marley. O guitarrista Junior Marvin estreia na banda neste disco." },
@@ -295,6 +304,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "blue": {
+    manchetes: { estreia: "Joni Mitchell, *sem casca nenhuma*", tacada: "Uma caixa *de Joni*" },
     abre: "Joni Mitchell disse que, nessa época, se sentia como um papel de celofane, sem defesa nenhuma. Blue é o disco de alguém sem casca: são dez canções sobre amores que acabaram, viagens e uma filha que ela entregou pra adoção. Só voz, violão, piano e um dulcimer. E muita coragem.",
     secoes: [
       { titulo: "Quem fez", texto: "Joni escreveu tudo, toca violão, piano e o dulcimer dos Apalaches, um instrumento de cordas tocado no colo. James Taylor aparece no violão em algumas faixas, e Stephen Stills toca em Carey. É um disco quase sem banda." },
@@ -326,6 +336,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "revolver": {
+    manchetes: { estreia: "Os Beatles trocam o palco *pelo estúdio*", tacada: "Revolver *descarregado*" },
     abre: "Em 1966 os Beatles estavam cansados de gritaria em estádio e de não conseguirem ouvir o que tocavam. Fecharam-se em Abbey Road e trataram o estúdio como instrumento. Revolver tem fita tocada ao contrário, quarteto de cordas, cítara indiana e um mantra psicodélico no fim. Foi o último disco antes de pararem de fazer turnê.",
     secoes: [
       { titulo: "Quem fez", texto: "John, Paul, George e Ringo, com George Martin produzindo e Geoff Emerick, de 20 anos, como novo engenheiro de som. George Harrison emplacou três músicas pela primeira vez. A capa, desenhada pelo amigo Klaus Voormann, ganhou um Grammy." },
@@ -362,6 +373,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "in-rock": {
+    manchetes: { estreia: "O Monte Rushmore *agora tem volume*", tacada: "Gillan gritou, *tu ficou*" },
     abre: "Na capa, a banda esculpida no Monte Rushmore no lugar dos presidentes americanos. Dentro, o Deep Purple decidindo que, depois de gravar com orquestra, ia ser a banda mais barulhenta da Inglaterra. In Rock é volume, velocidade e um vocalista que grita como sirene.",
     secoes: [
       { titulo: "Quem fez", texto: "É o primeiro disco de estúdio da formação clássica: Ian Gillan na voz, Ritchie Blackmore na guitarra, Jon Lord no órgão Hammond, Roger Glover no baixo e Ian Paice na bateria. Gillan e Glover tinham acabado de chegar." },
@@ -390,6 +402,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "pet-sounds": {
+    manchetes: { estreia: "Brian Wilson fica em casa e *muda o pop*", tacada: "Só Deus *e tu* sabem" },
     abre: "Brian Wilson tinha 23 anos, tinha parado de fazer shows e passava o dia no estúdio enquanto os Beach Boys viajavam. Quando voltaram, encontraram um disco quase pronto, sem surfe e sem carro: só canções sobre crescer, se apaixonar e não caber no mundo. Pet Sounds mudou o que um disco de pop podia ser.",
     secoes: [
       { titulo: "Quem fez", texto: "Brian compôs, arranjou e produziu. As letras foram feitas com Tony Asher, que escrevia jingles de propaganda. A base foi tocada pelos músicos de estúdio de Los Angeles conhecidos como Wrecking Crew, e os Beach Boys entraram depois com as vozes, que são o coração do disco." },
@@ -424,6 +437,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "miseducation": {
+    manchetes: { estreia: "Bate o sinal: *a aula é sobre amor*", tacada: "Aula *assistida*" },
     abre: "Lauryn Hill saiu dos Fugees e fez um disco sozinha que mistura rap, soul, reggae e doo-wop, cantando e rimando com a mesma força. Entre as faixas, uma sala de aula de verdade conversa sobre o amor. É o único disco solo de estúdio dela, e ela não precisou de outro.",
     secoes: [
       { titulo: "Quem fez", texto: "Lauryn escreveu, cantou, rimou e produziu. Tem participação de D'Angelo, Mary J. Blige e Carlos Santana. Parte foi gravada no Tuff Gong, o estúdio de Bob Marley em Kingston, e a família Marley está por perto: o pai do filho dela é Rohan Marley." },
@@ -462,6 +476,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "dummy": {
+    manchetes: { estreia: "Bristol, *em câmera lenta*", tacada: "Bristol *inteira*" },
     abre: "Bristol, começo dos anos 90. Um produtor obcecado por samples velhos, um guitarrista de jazz e uma cantora que mal dava entrevista fizeram um disco que soa como filme de espionagem antigo tocado numa vitrola arranhada. Dummy é melancolia em câmera lenta, e ganhou o Mercury Prize.",
     secoes: [
       { titulo: "Quem fez", texto: "Geoff Barrow nas batidas e samples, Adrian Utley na guitarra e nos teclados, e Beth Gibbons na voz. Barrow tinha trabalhado como assistente de estúdio durante as gravações de Blue Lines, do Massive Attack, outro disco da estante." },
@@ -494,6 +509,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "acabou-chorare": {
+    manchetes: { estreia: "João Gilberto bate à porta e *o samba entra*", tacada: "Acabou o choro, *é festa*" },
     abre: "Uma turma de baianos hippies, vivendo junta num apartamento no Rio, recebe a visita de João Gilberto. Ele escuta, toca, sugere sambas antigos e muda a cabeça da banda. Os Novos Baianos misturam guitarra elétrica, cavaquinho e samba como ninguém tinha feito. Em 2007, a Rolling Stone Brasil escolheu este como o maior disco brasileiro.",
     secoes: [
       { titulo: "Quem fez", texto: "Moraes Moreira compondo e cantando, Baby Consuelo, Paulinho Boca de Cantor e Pepeu Gomes na guitarra, com o poeta Luiz Galvão nas letras. Na banda, ainda tinha Dadi no baixo e Jorginho Gomes, irmão de Pepeu, na percussão e no cavaquinho." },
@@ -522,6 +538,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "love-supreme": {
+    manchetes: { estreia: "Quatro partes e *uma oração*", tacada: "Do gongo *ao salmo*" },
     abre: "Coltrane passou anos preso à heroína e ao álcool. Em 1957 parou, e mais tarde contou no encarte que teve um despertar espiritual. A Love Supreme é o agradecimento: quatro partes, gravadas numa noite só, que vão do reconhecimento até um salmo. Não é preciso ter fé pra sentir o que ele quis dizer.",
     secoes: [
       { titulo: "Quem fez", texto: "O quarteto clássico de John Coltrane: ele no sax tenor, McCoy Tyner no piano, Jimmy Garrison no baixo e Elvin Jones na bateria. Os quatro tocavam juntos havia anos e se conheciam no olhar." },
@@ -547,6 +564,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "songs-in-the-key": {
+    manchetes: { estreia: "Stevie Wonder põe *a vida inteira* num disco", tacada: "A vida *inteira*" },
     abre: "Stevie Wonder tinha 26 anos, tinha acabado de assinar o maior contrato da história da Motown e levou dois anos pra entregar este disco duplo. Tem funk, soul, jazz, balada, música africana, homenagem a Duke Ellington e o choro da filha recém-nascida. É um disco que tenta caber a vida inteira, e quase consegue.",
     secoes: [
       { titulo: "Quem fez", texto: "Stevie escreveu, produziu e toca boa parte dos instrumentos. Tem Herbie Hancock no piano de As, George Benson em Another Star, a harpista Dorothy Ashby em If It's Magic e Michael Sembello, que depois fez Maniac, na guitarra." },
@@ -586,6 +604,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "buena-vista": {
+    manchetes: { estreia: "Havana *reabre o clube*", tacada: "*Chan chan* até o fim" },
     abre: "Era pra ser um disco de músicos cubanos com músicos do Mali. Os africanos não conseguiram viajar, e o produtor resolveu chamar os veteranos do son cubano, alguns já aposentados, pra gravar em Havana em poucos dias. Saiu um dos discos de música cubana mais vendidos da história, e uma turma de senhores de 70, 80 e 90 anos virou estrela mundial.",
     secoes: [
       { titulo: "Quem fez", texto: "Ry Cooder, guitarrista americano, produziu com Nick Gold, do selo World Circuit, e o músico cubano Juan de Marcos González reuniu a turma: Compay Segundo, Ibrahim Ferrer, Rubén González, Omara Portuondo, Eliades Ochoa e outros." },
@@ -621,6 +640,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "highway-61": {
+    manchetes: { estreia: "Dylan liga a guitarra e *o folk vaia*", tacada: "Como é que *se sente*?" },
     abre: "Em julho de 1965, Bob Dylan subiu ao palco do festival folk de Newport com uma guitarra elétrica e foi vaiado. Um mês depois saiu Highway 61 Revisited, com Like a Rolling Stone abrindo, seis minutos de rock com letra de poeta. O folk nunca mais foi o mesmo, e nem o rock.",
     secoes: [
       { titulo: "Quem fez", texto: "Dylan na voz, violão, gaita e piano, com Mike Bloomfield na guitarra e Al Kooper no órgão. Tom Wilson produziu Like a Rolling Stone, e Bob Johnston assumiu o resto do disco." },

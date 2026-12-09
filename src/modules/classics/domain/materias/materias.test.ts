@@ -9,6 +9,10 @@ describe("as matérias escritas à mão", () => {
       const album = classicByKey(key);
       expect(album, key).not.toBeNull();
       expect(materia.abre.length).toBeLessThanOrEqual(L.abre);
+      // a de estreia cabe em duas linhas; a da tacada sai em corpo gigante, então é curtinha; uma parte grifada em cada
+      expect(materia.manchetes.estreia.length, materia.manchetes.estreia).toBeLessThanOrEqual(L.estreia);
+      expect(materia.manchetes.tacada.length, materia.manchetes.tacada).toBeLessThanOrEqual(L.tacada);
+      for (const h of [materia.manchetes.estreia, materia.manchetes.tacada]) expect(h.split("*").length, h).toBe(3);
       expect(materia.secoes.length).toBeGreaterThanOrEqual(2);
       expect(materia.secoes.length).toBeLessThanOrEqual(L.secoes);
       for (const secao of materia.secoes) {

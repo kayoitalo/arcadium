@@ -93,3 +93,20 @@ describe("manchete", () => {
     expect(pastHeadline("Dirt", null)).toBe("Dirt ficou na banca");
   });
 });
+
+describe("as manchetes próprias do disco", () => {
+  const sete: ClassicTrack[] = Array.from({ length: 7 }, (_, i) => ({ name: `F${i}`, durationSec: 300 }));
+  const proprias = { estreia: "Chuva, sino e as *três notas do diabo*", tacada: "O diabo *não quebrou*" };
+  it("trocam a estreia e a tacada; o meio segue contando o andamento", () => {
+    const vazio = dayProgress(sete, ["X"], []);
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: vazio, playing: -1, proprias }).h).toBe(proprias.estreia);
+    let at = t0;
+    const tudo = sete.map((t) => { const row = { artist: "X", track: t.name, at }; at += 300; return row; });
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], tudo), playing: -1, proprias }).h).toBe(proprias.tacada);
+    const tres = dayProgress(sete, ["X"], tudo.slice(0, 3));
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: tres, playing: -1, proprias }).h).toContain("faixa 3");
+  });
+  it("a repescagem vale mais que a estreia própria", () => {
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: true, proprias }).chapeu).toBe("segunda chance");
+  });
+});

@@ -32,3 +32,6 @@ export function materiaDoDisco(albumKey: string, tracks: Array<{ name: string }>
     .filter((row) => row.faixa > 0).sort((x, y) => x.faixa - y.faixa);
   return { abre: materia.abre, secoes: materia.secoes, tres, notas, curiosidades: materia.curiosidades };
 }
+
+/** As manchetes próprias do disco, se ele tem matéria escrita à mão. */
+export const manchetesDoDisco = (albumKey: string): Materia["manchetes"] | null => MATERIAS[albumKey]?.manchetes ?? null;

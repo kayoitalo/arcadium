@@ -13,7 +13,7 @@ import { daysBetween, dayWindow, longDate, windowOf } from "../domain/calendar";
 import { pastHeadline, todayHeadline, type Manchete } from "../domain/manchete";
 import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
 import { readStory, storyPrompt, type ClassicStory } from "../domain/story";
-import { materiaDoDisco } from "../domain/materias";
+import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
 import { cleanReview, type ClassicReview } from "../domain/review";
 
 /** A edição do catálogo usada pra contar o dia. */
@@ -149,7 +149,7 @@ export class ClassicsService {
     const storySource: ClassicsView["today"]["storySource"] = curated ? "amigo" : story ? "gemini" : null;
     const title = album.title;
     const segunda = rows.some((row) => row.id !== today.id && row.albumKey === today.albumKey && row.dayKey < today.dayKey);
-    const headline = edition ? todayHeadline({ title, tracks: edition.tracks, progress, playing: playing?.index ?? -1, segunda })
+    const headline = edition ? todayHeadline({ title, tracks: edition.tracks, progress, playing: playing?.index ?? -1, segunda, proprias: manchetesDoDisco(album.key) })
       : { chapeu: "hoje nas bancas", h: `${album.title} chega *hoje*`, fina: "A edição está saindo da gráfica: a ordem das faixas chega em instantes.", extra: false };
     const todayResult = edition ? resultOf(progress, edition.tracks.length) : null;
 
