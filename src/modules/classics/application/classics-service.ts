@@ -51,6 +51,10 @@ const fraction = (state: AlbumState) => (state === "tacada" || state === "inteir
 export const isGenre = (value: unknown): value is ClassicGenre => typeof value === "string" && (CLASSIC_GENRES as readonly string[]).includes(value);
 
 /** O próximo disco do caderno: o primeiro que ainda não saiu; na mistura, sem repetir o caderno da véspera. Acabou a estante, volta o mais antigo. */
+/** Título de outro disco com o mesmo nome: remixado, ao vivo, tributo, karaokê. */
+const anoDe = (date: string | null) => (date ? Number(date.slice(0, 4)) : null);
+const OUTRO_DISCO = /\b(remix(es|ed)?|reworks?|live|ao vivo|en vivo|tribute|tributo|karaoke|instrumentals?|covers?)\b/i;
+
 export function pickAlbum(genre: ClassicGenre, history: Array<{ albumKey: string; dayKey: string }>, previousGenre: string | null): ClassicAlbum {
   const pool = CLASSICS.filter((album) => genre === "mistura" || album.genre === genre);
   const lastUsed = new Map<string, string>();
@@ -204,19 +208,25 @@ export class ClassicsService {
   /** A edição do disco na Apple: o tamanho original e o título igual primeiro; faixas-bônus no fim ficam de fora. */
   async resolveEdition(album: ClassicAlbum): Promise<ClassicEdition | null> {
     // um single com o nome do disco ("Chega de Saudade") não é o disco
-    const whole = (rows: Awaited<ReturnType<AlbumEditionProvider["searchEditions"]>>) => rows.filter((row) => row.trackCount >= Math.ceil(album.tracks * 0.6));
+    // nem remix, ao vivo ou tributo com o mesmo nome: esses trocam as faixas do disco
+    const outro = (name: string) => OUTRO_DISCO.test(name) && !OUTRO_DISCO.test(album.title);
+    const whole = (rows: Awaited<ReturnType<AlbumEditionProvider["searchEditions"]>>) => rows.filter((row) => row.trackCount >= Math.ceil(album.tracks * 0.6) && !outro(row.albumName));
     let found = whole(await this.catalog.searchEditions(album.artist, album.title, { anyEdition: true }));
     if (!found.length && this.catalog.artistEditions) found = whole(await this.catalog.artistEditions(album.artist, album.title));
     // o tamanho original primeiro (é o sinal mais forte da ordem de faixas do disco), depois o título escrito igual
     const ranked = [...found].sort((x, y) =>
       Math.abs(x.trackCount - album.tracks) - Math.abs(y.trackCount - album.tracks)
+      // "Cartola" de 1974 e "Cartola" de 1976: o ano desempata
+      || Number(anoDe(y.releaseDate) === album.year) - Number(anoDe(x.releaseDate) === album.year)
       || Number(sameRecordingText(y.albumName, album.title)) - Number(sameRecordingText(x.albumName, album.title))
       || (x.explicitness === "cleaned" ? 1 : 0) - (y.explicitness === "cleaned" ? 1 : 0));
     for (const summary of ranked.slice(0, 3)) {
       const edition = await this.catalog.lookupEdition(summary.collectionId);
       if (!edition?.tracks.length) continue;
+      // o nome engana, as faixas não: metade delas remixada é outro disco
+      if (edition.tracks.filter((track) => outro(track.trackName)).length > edition.tracks.length / 2) continue;
       return { collectionId: edition.album.collectionId, albumName: edition.album.albumName, artistName: edition.album.artistName,
-        artworkUrl: edition.album.artworkUrl, sourceUrl: edition.album.sourceUrl, tracks: originalTracks(edition.tracks, album.tracks, !sameRecordingText(edition.album.albumName, album.title)) };
+        artworkUrl: edition.album.artworkUrl, sourceUrl: edition.album.sourceUrl, tracks: originalTracks(edition.tracks, album.tracks, !sameRecordingText(edition.album.albumName, album.title), album.discs ?? 1) };
     }
     return null;
   }
@@ -269,8 +279,8 @@ const BONUS = /\b(bonus|demo|live|ao vivo|remix|mix|version|versão|edit|instrum
  * penduradas no fim. Faixa do meio nunca sai (uma edição que divide uma
  * faixa em duas ainda tem o disco inteiro).
  */
-export function originalTracks(tracks: Array<{ trackName: string; disc: number; durationMs: number | null }>, expected: number, reissue = false): ClassicTrack[] {
-  let kept = tracks.filter((track) => track.disc <= 1);
+export function originalTracks(tracks: Array<{ trackName: string; disc: number; durationMs: number | null }>, expected: number, reissue = false, discs = 1): ClassicTrack[] {
+  let kept = tracks.filter((track) => track.disc <= discs);
   if (!kept.length) kept = tracks;
   while (kept.length > expected && BONUS.test(kept[kept.length - 1].trackName.replace(/^[^([-]*/, ""))) kept = kept.slice(0, -1);
   // numa reedição ("Deluxe", "Expanded") o que passa do original é extra; no título original, só um exagero é

@@ -54,17 +54,20 @@ export function cena(x: CanvasRenderingContext2D, capa: Fonte, tint: string | nu
 /** Pinta em pontinhos, nas cores da fonte. */
 export function pinta(x: CanvasRenderingContext2D, w: number, h: number, fonte: HTMLCanvasElement, k: number, nit: number, papel: string, nitida: HTMLCanvasElement | null) {
   x.fillStyle = papel; x.fillRect(0, 0, w, h);
+  // papel escuro: o ponto mede a luz, não a sombra, e sai mais claro que a cor de origem
+  const noite = escuro(papel);
   if (nit < 1) {
     const FW = fonte.width, FH = fonte.height, d = fonte.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, FW, FH).data, sx = FW / w, sy = FH / h;
     const gp = Math.max(3.6, Math.min(7, w / 84)), R = gp * 0.64 * k, Lp = 0.92;
     for (let row = 0, y = gp * 0.4; y < h + gp; row++, y += gp * 0.87) {
       for (let xx = row % 2 ? gp / 2 : 0; xx < w + gp; xx += gp) {
         const o = (Math.min(FH - 1, (y * sy) | 0) * FW + Math.min(FW - 1, (xx * sx) | 0)) * 4, r = d[o], g = d[o + 1], b = d[o + 2];
-        const ink = (Lp - (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255) / Lp;
+        const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, ink = noite ? (lum - 0.06) / 0.94 : (Lp - lum) / Lp;
         if (ink <= 0.04) continue;
         const rad = R * Math.sqrt(ink);
         if (rad < 0.35) continue;
-        x.fillStyle = `rgb(${(r * 0.8) | 0},${(g * 0.8) | 0},${(b * 0.8) | 0})`; x.beginPath(); x.arc(xx, y, rad, 0, 6.2832); x.fill();
+        const f = noite ? 1.15 : 0.8;
+        x.fillStyle = `rgb(${Math.min(255, r * f + (noite ? 18 : 0)) | 0},${Math.min(255, g * f + (noite ? 18 : 0)) | 0},${Math.min(255, b * f + (noite ? 18 : 0)) | 0})`; x.beginPath(); x.arc(xx, y, rad, 0, 6.2832); x.fill();
       }
     }
   }
@@ -110,10 +113,16 @@ export function carrega(src: string | null): Promise<HTMLImageElement | null> {
 }
 
 // cor: a folha leva um tom da capa
+const escuro = (cor: string) => {
+  const [r, g, b] = cor.startsWith("#") ? [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16)) : (cor.match(/\d+/g)?.map(Number) ?? [235, 230, 218]);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
+};
 const canais = (tint: string) => tint.split(" ").map(Number);
-export function folhaDe(tint: string | null): string {
-  if (!tint) return "#ebe6da";
-  const [r, g, b] = canais(tint), base = [235, 230, 218], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0, t = sat > 0.25 ? 0.17 : 0.07;
+/** O papel do dia, puxado pra cor da capa. À noite o papel é escuro e a tinta, clara. */
+export function folhaDe(tint: string | null, noite = false): string {
+  const base = noite ? [26, 25, 23] : [235, 230, 218];
+  if (!tint) return `rgb(${base.join(",")})`;
+  const [r, g, b] = canais(tint), mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0, t = sat > 0.25 ? (noite ? 0.13 : 0.17) : (noite ? 0.05 : 0.07);
   return `rgb(${base.map((v, i) => Math.round(v + ([r, g, b][i] - v) * t)).join(",")})`;
 }
 export function tintaDe(tint: string | null): string {

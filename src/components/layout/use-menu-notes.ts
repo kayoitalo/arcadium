@@ -40,7 +40,7 @@ export function useMenuNotes(open: boolean): Record<string, string> {
     });
     void json<{ today: { album: { title: string }; edition: { tracks: unknown[] } | null; progress: { heard: number[]; complete: boolean; tacada: boolean } } }>("/api/classics", controller.signal).then((classic) => {
       const today = classic?.today, total = today?.edition?.tracks.length ?? 0;
-      put("/discovery/classicos", !today ? null : today.progress.tacada ? `${today.album.title}, de uma tacada`
+      put("/classicos", !today ? null : today.progress.tacada ? `${today.album.title}, de uma tacada`
         : today.progress.complete ? `${today.album.title}, inteiro` : total && today.progress.heard.length ? `${today.album.title}, ${today.progress.heard.length} de ${total}` : `hoje: ${today.album.title}`);
     });
     void json<{ artists: Array<{ name: string }> }>("/api/portrait", controller.signal).then((portrait) => {

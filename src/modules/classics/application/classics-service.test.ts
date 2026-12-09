@@ -27,6 +27,22 @@ describe("a edição do disco", () => {
     expect(lookupEdition).toHaveBeenCalledWith("10");
     expect(edition?.tracks).toHaveLength(10);
   });
+  it("não aceita o disco de remixes nem o ao vivo com o mesmo nome", async () => {
+    const summary = (collectionId: string, albumName: string, trackCount: number) => ({ provider: "itunes", collectionId, storefront: "BR", artistName: "Emicida", albumName, trackCount, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness: null });
+    const faixas = (sufixo: string) => Array.from({ length: 11 }, (_, i) => ({ ...t(`F${i}${sufixo}`), trackId: String(i), artistName: "Emicida", number: i + 1, previewUrl: null, sourceUrl: null }));
+    const lookupEdition = vi.fn(async (id: string) => ({ album: summary(id, "AmarElo", 11), tracks: faixas(id === "vivo" ? " (Ao Vivo)" : "") }));
+    const catalog = { searchEditions: vi.fn(async () => [summary("remix", "AmarElo (Remixes)", 11), summary("vivo", "AmarElo", 11), summary("estudio", "AmarElo", 11)]), lookupEdition };
+    const edition = await new ClassicsService(catalog as never, { writeClassicStory: async () => null }).resolveEdition(classicByKey("amarelo")!);
+    expect(lookupEdition).not.toHaveBeenCalledWith("remix");
+    expect(edition?.collectionId).toBe("estudio");
+  });
+});
+
+describe("a estante", () => {
+  it("na mistura, dá uma volta pelos cadernos antes de repetir um", () => {
+    const primeiros = CLASSICS.slice(0, 9).map((album) => album.genre);
+    expect(new Set(primeiros).size).toBe(9);
+  });
 });
 
 describe("o disco do dia", () => {

@@ -1,6 +1,6 @@
-import { Jornal } from "@/components/classicos/jornal";
+import { redirect } from "next/navigation";
 
-/** A jornada dos clássicos: um disco por dia, ouvido do começo ao fim, contado num jornal. */
-export default function ClassicsPage() {
-  return <Jornal />;
+/** O endereço antigo, de quando o jornal morava dentro de descobrir. */
+export default function OldClassicsPage() {
+  redirect("/classicos");
 }

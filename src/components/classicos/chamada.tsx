@@ -21,7 +21,7 @@ export function ChamadaDoClassico() {
   if (!view) return null;
   const { today } = view, capa = coverProxyUrl(today.edition?.artworkUrl);
   return (
-    <Link href="/discovery/classicos" className={styles.chamada} aria-label={`O Clássico de hoje: ${today.headline.h.replace(/\*/g, "")}. Ler o jornal.`}>
+    <Link href="/classicos" className={styles.chamada} aria-label={`O Clássico de hoje: ${today.headline.h.replace(/\*/g, "")}. Ler o jornal.`}>
       {capa ? <img src={capa} alt="" className={styles.capa} width={52} height={52} /> : <span className={styles.capa} aria-hidden="true" />}
       <span className={styles.texto}>
         <span className={styles.chapeu}>O Clássico · {today.headline.chapeu}</span>
