@@ -20,6 +20,8 @@ import styles from "./jornal.module.css";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const dois = (n: number) => String(n).padStart(2, "0");
+/** O título dos destaques: três na maioria dos discos, menos quando o disco tem uma ou duas faixas. */
+const naoPerde = (n: number) => (n === 1 ? "A que tu não pode perder" : n === 2 ? "As duas que tu não pode perder" : "As três que tu não pode perder");
 const reduzido = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const familia = () => (typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily : "sans-serif");
 
@@ -385,7 +387,7 @@ function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando,
                     <figcaption>{today.album.title}, {today.album.artist}, {today.album.year}.{today.edition?.sourceUrl && <> <a href={today.edition.sourceUrl} target="_blank" rel="noreferrer">Abrir no Apple Music</a></>}</figcaption>
                   </figure>
                   {today.story && today.story.tres.length > 0 && (
-                    <aside className={styles.naoperde} aria-label="As três que tu não pode perder"><h3>As três que tu não pode perder</h3><ol>
+                    <aside className={styles.naoperde} aria-label={naoPerde(today.story.tres.length)}><h3>{naoPerde(today.story.tres.length)}</h3><ol>
                       {today.story.tres.map((t) => <li key={t.faixa}><span className={styles.nn}>{dois(t.faixa)}</span><p><button type="button" className={styles.cita} onClick={(e) => cita(t.faixa - 1, e.currentTarget)}>{tracks[t.faixa - 1]?.name}</button>, {t.por.replace(/\.$/, "")}.</p></li>)}
                     </ol></aside>
                   )}

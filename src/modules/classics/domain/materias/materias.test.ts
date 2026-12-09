@@ -21,7 +21,8 @@ describe("as matérias escritas à mão", () => {
       }
       expect(materia.curiosidades.length).toBeLessThanOrEqual(L.curiosidades);
       for (const c of materia.curiosidades) expect(c.length, c).toBeLessThanOrEqual(L.curiosidade);
-      expect(materia.tres).toHaveLength(3);
+      // três destaques, ou todas as faixas quando o disco tem menos de três
+      expect(materia.tres).toHaveLength(Math.min(3, album!.tracks * (album!.discs ?? 1)));
       for (const t of materia.tres) {
         expect(t.por.length).toBeLessThanOrEqual(L.por);
         expect(t.por).toMatch(/^pel[oa]s? /);
