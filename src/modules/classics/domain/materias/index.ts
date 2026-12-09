@@ -9,9 +9,10 @@ import { LOTE_05 } from "./lote-05";
 import { LOTE_06 } from "./lote-06";
 import { LOTE_07 } from "./lote-07";
 import { LOTE_08 } from "./lote-08";
+import { LOTE_09 } from "./lote-09";
 
 /** Todas as matérias escritas à mão, pela chave do disco na estante. */
-export const MATERIAS: Record<string, Materia> = { ...LOTE_01, ...LOTE_02, ...LOTE_03, ...LOTE_04, ...LOTE_05, ...LOTE_06, ...LOTE_07, ...LOTE_08 };
+export const MATERIAS: Record<string, Materia> = { ...LOTE_01, ...LOTE_02, ...LOTE_03, ...LOTE_04, ...LOTE_05, ...LOTE_06, ...LOTE_07, ...LOTE_08, ...LOTE_09 };
 
 const chave = (nome: string) => recordingText(editionlessTitle(nome));
 
