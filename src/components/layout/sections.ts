@@ -9,6 +9,8 @@ export const SECTIONS: Section[] = [
   { href: "/taste-evolution", label: "o que mudou" },
   { href: "/portrait", label: "teu retrato" },
   { href: "/year", label: "teu ano" },
+  // antes de "descobrir": a tela mora dentro da descoberta, e a primeira que casar com o endereço é a atual
+  { href: "/discovery/classicos", label: "o clássico" },
   { href: "/discovery", label: "descobrir" },
   { href: "/history", label: "tudo que tocou" },
   { href: "/settings", label: "ajustes" },
