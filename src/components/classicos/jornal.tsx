@@ -16,13 +16,12 @@ import { Conta } from "./conta";
 import { FotoDoDia, capaTipografica, carrega, cenaParada, folhaDe, imprime, pinta, tintaDe, type Fonte } from "./foto";
 import styles from "./jornal.module.css";
 
-const POLL_MS = 30_000;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const dois = (n: number) => String(n).padStart(2, "0");
 const reduzido = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const familia = () => (typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily : "sans-serif");
 
-/** A aba dos clássicos: busca o jornal do dia e pergunta de novo enquanto a aba está à vista. */
+/** A aba dos clássicos: busca o jornal do dia uma vez, a cada entrada na aba ou recarga da página; sem ficar perguntando de novo. */
 export function Jornal() {
   const [view, setView] = useState<ClassicsView | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -38,14 +37,7 @@ export function Jornal() {
     } catch (error) { setErro((error as Error).message); return false; }
   }, []);
 
-  useEffect(() => {
-    let alive = true, timer = 0;
-    const ask = async () => { if (document.visibilityState === "visible") await carregar(); if (alive) timer = window.setTimeout(ask, POLL_MS); };
-    void ask();
-    const back = () => { if (document.visibilityState === "visible") { window.clearTimeout(timer); void ask(); } };
-    document.addEventListener("visibilitychange", back);
-    return () => { alive = false; window.clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
-  }, [carregar]);
+  useEffect(() => { void carregar(); }, [carregar]);
 
   // a matéria do dia: pedida uma vez por visita, quando a edição já tem as faixas; se falhou ou travou antes, o servidor decide se já dá pra tentar de novo
   useEffect(() => {
@@ -357,7 +349,7 @@ function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando,
             <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{today.progress.heard.length === 0 && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear}>{sorteando ? "sorteando…" : "outro disco"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
           </div>
           <div className={`${styles.ticker} ${styles.imprime}`} style={{ animationDelay: "200ms" }} aria-hidden="true">
-            {/* a pergunta de 30 em 30s falhou: a folha na tela é a da última vez que deu certo, e isso tem que estar escrito */}
+            {/* o último pedido falhou: a folha na tela é a da última vez que deu certo, e isso tem que estar escrito */}
             <span className={`${styles.vivo} ${styles.caps}`} data-ao={(vivo && !semSinal) || undefined}>{semSinal ? `sem sinal desde ${new Date(view.updatedAt).toTimeString().slice(0, 5)}` : vivo ? "ao vivo" : `atualizado às ${new Date(view.updatedAt).toTimeString().slice(0, 5)}`}</span>
             <div className={styles.corre}><div ref={trilhoRef} className={styles.trilho}>{[0, 1].map((g) => <div key={g}>{linhasTicker.map((l, i) => <span key={i} ref={i === 0 && g === 0 ? vivoTxtRef : undefined}>{l}</span>)}</div>)}</div></div>
           </div>

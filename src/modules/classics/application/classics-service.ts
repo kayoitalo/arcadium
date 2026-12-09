@@ -75,14 +75,14 @@ export function sortear(genre: ClassicGenre, used: Set<string>, random: () => nu
   return pool.length ? pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] : null;
 }
 
-/** Audições ao vivo do provedor, por conta: o sync de hora em hora atrasa o jornal; isto lê o dia direto, no máximo a cada 45s. */
+/** Audições ao vivo do provedor, por conta: o sync de hora em hora atrasa o jornal; isto lê o dia direto a cada entrada na aba. O respiro curto só junta as leituras da mesma visita (o jornal e o pedido da matéria). */
 /** Depois de uma falha, a matéria pode ser pedida de novo; uma apuração parada há tanto tempo morreu. */
 const STORY_RETRY_MS = 10 * 60_000;
 const STORY_STALE_MS = 2 * 60_000;
 /** Um dia que acabou há menos que isso fecha com a leitura do provedor junto; mais velho, o banco já tem tudo. */
 const CLOSE_WITH_LIVE_MS = 3 * 86_400_000;
 const liveCache = new Map<string, { at: number; key: string; listens: Listen[] }>();
-const LIVE_MS = 45_000;
+const LIVE_MS = 10_000;
 
 export class ClassicsService {
   constructor(
