@@ -2,9 +2,10 @@ import { editionlessTitle, recordingText } from "@/lib/music/recording-match";
 import type { ClassicStory } from "../story";
 import type { Materia } from "./tipo";
 import { LOTE_01 } from "./lote-01";
+import { LOTE_02 } from "./lote-02";
 
 /** Todas as matérias escritas à mão, pela chave do disco na estante. */
-export const MATERIAS: Record<string, Materia> = { ...LOTE_01 };
+export const MATERIAS: Record<string, Materia> = { ...LOTE_01, ...LOTE_02 };
 
 const chave = (nome: string) => recordingText(editionlessTitle(nome));
 
