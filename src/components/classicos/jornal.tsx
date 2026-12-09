@@ -37,7 +37,13 @@ export function Jornal() {
     } catch (error) { setErro((error as Error).message); return false; }
   }, []);
 
-  useEffect(() => { void carregar(); }, [carregar]);
+  // uma vez por entrada na aba; se a primeira não vem (rede, servidor acordando), tenta mais duas, com respiro crescente
+  useEffect(() => {
+    let alive = true, timer = 0;
+    const tenta = async (vez: number) => { if (!(await carregar()) && alive && vez < 3) timer = window.setTimeout(() => void tenta(vez + 1), 2_000 * vez); };
+    void tenta(1);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [carregar]);
 
   // a matéria do dia: pedida uma vez por visita, quando a edição já tem as faixas; se falhou ou travou antes, o servidor decide se já dá pra tentar de novo
   useEffect(() => {
@@ -72,7 +78,7 @@ export function Jornal() {
   }, []);
 
   if (!view) return <Rotativa erro={erro} noite={noite} />;
-  return <Folha view={view} semSinal={erro !== null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onAvaliar={avaliar} />;
+  return <Folha view={view} semSinal={erro !== null || view.liveDown} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onAvaliar={avaliar} />;
 }
 
 const EDICAO_KEY = "arcadium:classicos:edicao";

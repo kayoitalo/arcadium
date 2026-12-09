@@ -15,11 +15,13 @@ export function clip(value: string, max: number): string {
 }
 const text = (max: number) => z.string().trim().min(1).transform((value) => clip(value, max));
 const faixa = z.coerce.number().int().min(1);
+/** Corta a lista antes de validar: uma linha a mais, e ruim, não derruba as que ficam. */
+const upTo = <T extends z.ZodTypeAny>(max: number, row: T) => z.preprocess((value) => (Array.isArray(value) ? value.slice(0, max) : value), z.array(row));
 export const storySchema = z.object({
   abre: text(420),
-  secoes: z.array(z.object({ titulo: text(40), texto: text(420) })).min(1).transform((rows) => rows.slice(0, 3)),
-  tres: z.array(z.object({ faixa, por: text(120) })).default([]).transform((rows) => rows.slice(0, 3)),
-  notas: z.array(z.object({ faixa, nota: text(170) })).default([]).transform((rows) => rows.slice(0, 40)),
+  secoes: upTo(3, z.object({ titulo: text(40), texto: text(420) })).pipe(z.array(z.any()).min(1)),
+  tres: upTo(3, z.object({ faixa, por: text(120) })).default([]),
+  notas: upTo(40, z.object({ faixa, nota: text(170) })).default([]),
 });
 export type ClassicStory = z.infer<typeof storySchema>;
 

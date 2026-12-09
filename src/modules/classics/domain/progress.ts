@@ -45,7 +45,7 @@ export function artistMatches(expected: string[], found: string): boolean {
 }
 
 /** O que, num subtítulo, muda a música: aí ele continua valendo pra casar. */
-const CHANGES_THE_MUSIC = /\b(live|ao vivo|demo|acoustic|ac[uú]stic[oa]|remix|mix|instrumental|edit(?!ion)|cover|versão|vivo|reprise|take|outtake|mono)\b/i;
+const CHANGES_THE_MUSIC = /(?<![\p{L}\p{N}])(live|ao vivo|demo|acoustic|ac[uú]stic[oa]|remix|mix|instrumental|edit(?!ion)|cover|vers[aã]o|version|vivo|reprise|take|outtake|mono|part|parte|pt|movement|mvt)(?![\p{L}\p{N}])/iu;
 const SUBTITLE = /\s*(?:[([][^()[\]]*[)\]]|\s[-–—]\s+.+)\s*$/;
 
 /**
@@ -69,7 +69,7 @@ export function trackIndex(tracks: ClassicTrack[], artists: string[], listen: { 
   if (exact >= 0) return exact;
   // o nome curto de um lado e o longo do outro: só quando aponta pra uma faixa só
   const base = baseKey(listen.track);
-  const whole = keys.indexOf(base);
+  const whole = keys.filter((other) => other === base).length === 1 ? keys.indexOf(base) : -1;
   if (whole >= 0) return whole;
   const found = tracks.map((track, index) => (baseKey(track.name) === base || baseKey(track.name) === key ? index : -1)).filter((index) => index >= 0);
   return found.length === 1 ? found[0] : -1;

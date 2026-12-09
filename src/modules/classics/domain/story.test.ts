@@ -18,6 +18,10 @@ describe("a matéria do dia", () => {
     expect(story!.secoes).toHaveLength(3);
     expect(story!.tres).toEqual([{ faixa: 2, por: "pelo riff" }]);
   });
+  it("uma linha a mais e ruim, além do limite, não derruba as que ficam", () => {
+    const tres = [{ faixa: 1, por: "pelo riff" }, { faixa: 2, por: "pela voz" }, { faixa: 3, por: "pelo baixo" }, { faixa: 4, por: "" }];
+    expect(readStory({ ...base, tres }, 7)?.tres).toHaveLength(3);
+  });
   it("sem abertura não é matéria", () => {
     expect(readStory({ ...base, abre: "" }, 7)).toBeNull();
   });

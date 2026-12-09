@@ -38,6 +38,8 @@ describe("casamento de faixa", () => {
     expect(trackIndex(floyd, ["Pink Floyd"], { artist: "Pink Floyd", track: "Time (Live)" })).toBe(-1);
     const dupla: ClassicTrack[] = [{ name: "Song (Part 1)", durationSec: 100 }, { name: "Song (Part 2)", durationSec: 100 }];
     expect(trackIndex(dupla, ["X"], { artist: "X", track: "Song" })).toBe(-1);
+    expect(trackIndex([{ name: "Song", durationSec: 100 }], ["X"], { artist: "X", track: "Song (Part 2)" })).toBe(-1);
+    expect(trackIndex([{ name: "Canção", durationSec: 100 }], ["X"], { artist: "X", track: "Canção (Versão)" })).toBe(-1);
   });
   it("artista em dupla casa com cada um", () => {
     expect(artistMatches(["Paul & Linda McCartney"], "Paul McCartney")).toBe(true);
