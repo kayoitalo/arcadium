@@ -72,10 +72,13 @@ export function Jornal() {
 
   // a 2ª edição: o disco de amanhã puxado pra hoje; o servidor só roda se o de hoje fechou
   const [puxando, setPuxando] = useState(false);
+  // qual das edições de hoje está aberta na folha; sem escolha, a mais nova
+  const [vendo, setVendo] = useState<number | null>(null);
   const segunda = useCallback(async () => {
     setPuxando(true);
     await carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SEGUNDA" }) });
     pediuMateria.current = false;
+    setVendo(null);
     setPuxando(false);
     window.scrollTo({ top: 0, behavior: reduzido() ? "auto" : "smooth" });
   }, [carregar]);
@@ -91,8 +94,16 @@ export function Jornal() {
     setNoite((atual) => { window.localStorage.setItem(EDICAO_KEY, atual ? "dia" : "noite"); return !atual; });
   }, []);
 
-  if (!view) return <Rotativa erro={erro} noite={noite} />;
-  return <Folha view={view} semSinal={erro !== null || view.liveDown} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} />;
+  // a folha mostra a edição escolhida; a outra fica nas abas e na pilha
+  const mostrada = useMemo(() => (view?.outra && vendo === view.outra.slot ? { ...view, today: view.outra, outra: view.today } : view), [view, vendo]);
+  const ver = useCallback((slot: number) => {
+    setVendo(slot);
+    document.getElementById("classicos-edicoes")?.scrollIntoView({ block: "nearest", behavior: reduzido() ? "auto" : "smooth" });
+  }, []);
+
+  if (!mostrada) return <Rotativa erro={erro} noite={noite} />;
+  // uma folha por edição: trocar de disco reimprime a página, sem herdar a festa da tacada da outra
+  return <Folha key={`${mostrada.today.dayKey}-${mostrada.today.slot}`} view={mostrada} onVer={ver} semSinal={erro !== null || mostrada.liveDown} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} />;
 }
 
 const EDICAO_KEY = "arcadium:classicos:edicao";
@@ -142,7 +153,7 @@ function usePrevisao(view: ClassicsView) {
 const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma tacada" : s === "inteiro" ? "inteiro" : s ? `${s.heard} de ${s.total}` : total ? "ainda não" : "");
 const frac = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 
-function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar }: { view: ClassicsView; semSinal: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
+function Folha({ view, onVer, semSinal, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar }: { view: ClassicsView; onVer: (slot: number) => void; semSinal: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
   const { today } = view;
   const tracks = useMemo(() => today.edition?.tracks ?? [], [today.edition]);
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
@@ -382,6 +393,8 @@ function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando,
             <span className={`${styles.vivo} ${styles.caps}`} data-ao={(vivo && !semSinal) || undefined}>{semSinal ? `sem sinal desde ${new Date(view.updatedAt).toTimeString().slice(0, 5)}` : vivo ? "ao vivo" : `atualizado às ${new Date(view.updatedAt).toTimeString().slice(0, 5)}`}</span>
             <div className={styles.corre}><div ref={trilhoRef} className={styles.trilho}>{[0, 1].map((g) => <div key={g}>{linhasTicker.map((l, i) => <span key={i} ref={i === 0 && g === 0 ? vivoTxtRef : undefined}>{l}</span>)}</div>)}</div></div>
           </div>
+
+          {view.outra && <Edicoes view={view} onVer={onVer} />}
 
           <div className={styles.grade}>
             <article ref={leadRef} className={`${styles.lead} ${styles.imprime}`} style={{ animationDelay: "260ms" }}>
@@ -639,10 +652,35 @@ function Critica({ albumKey, title, review, onSalvar }: { albumKey: string; titl
   </form>;
 }
 
+/** O estado de uma edição de hoje, do jeito que a pilha e as abas contam. */
+const estadoHoje = (e: ClassicsView["today"]): AlbumState => {
+  const n = e.edition?.tracks.length ?? 0, heard = e.progress.heard.length;
+  return e.progress.tacada ? "tacada" : e.progress.complete ? "inteiro" : heard ? { heard, total: n } : null;
+};
+
+/** As duas edições de hoje, lado a lado: a aberta fica impressa em negativo; a outra, um clique. */
+function Edicoes({ view, onVer }: { view: ClassicsView; onVer: (slot: number) => void }) {
+  const edicoes = [view.today, ...(view.outra ? [view.outra] : [])].sort((x, y) => x.slot - y.slot);
+  return <nav id="classicos-edicoes" className={`${styles.edicoes} ${styles.imprime}`} style={{ animationDelay: "230ms" }} aria-label="Edições de hoje">
+    {edicoes.map((e) => { const aberta = e.slot === view.today.slot, estado = estadoTexto(estadoHoje(e), e.edition?.tracks.length ?? 1); return (
+      <button key={e.slot} type="button" aria-pressed={aberta} onClick={() => { if (!aberta) onVer(e.slot); }}>
+        <b>{e.slot > 0 ? "2ª edição" : "1ª edição"} · nº {e.editionNo}</b>
+        <span>{e.album.title}</span>
+        <small>{e.album.artist}{estado ? ` · ${estado}` : ""}</small>
+      </button>); })}
+  </nav>;
+}
+
 function Pilha({ view, hojeQ, noite }: { view: ClassicsView; hojeQ: number; noite: boolean }) {
   const { today } = view;
   const [arquivo, setArquivo] = useState(false);
-  const itens = [...view.past.map((p) => ({ ...p, hoje: false })), { dayKey: today.dayKey, slot: today.slot, day: Number(today.dayKey.slice(8)), editionNo: today.editionNo, albumKey: today.album.key, title: today.album.title, artworkUrl: today.edition?.artworkUrl ?? null, headline: today.headline.h.replace(/\*/g, ""), state: null as AlbumState, progress: hojeQ, hoje: true, rating: today.review?.rating ?? null }];
+  // as edições de hoje entram na ordem em que saíram; a aberta na folha ganha o contorno
+  const deHoje = [today, ...(view.outra ? [view.outra] : [])].sort((x, y) => x.slot - y.slot).map((e) => {
+    const aberta = e.slot === today.slot, total = (e.edition?.tracks ?? []).reduce((s, t) => s + t.durationSec, 0);
+    return { dayKey: e.dayKey, slot: e.slot, day: Number(e.dayKey.slice(8)), editionNo: e.editionNo, albumKey: e.album.key, title: e.album.title, artworkUrl: e.edition?.artworkUrl ?? null,
+      headline: e.headline.h.replace(/\*/g, ""), state: aberta ? null : estadoHoje(e), progress: aberta ? hojeQ : e.progress.heardSec / Math.max(1, total), hoje: aberta, rating: e.review?.rating ?? null };
+  });
+  const itens = [...view.past.map((p) => ({ ...p, hoje: false })), ...deHoje];
   return <section className={styles.secao}>
     <div className={styles.secaoTopo}>
       <h2>Edições anteriores</h2>

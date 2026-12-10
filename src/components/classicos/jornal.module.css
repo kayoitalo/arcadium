@@ -235,6 +235,17 @@
 /* a 2ª edição: o convite pra puxar o disco de amanhã, quando o de hoje fechou */
 .segunda { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; font-size: 14px; color: var(--cinza); }
 
+/* as duas edições de hoje: a aberta em negativo, a outra a um clique */
+.edicoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; border: 2px solid var(--preto); }
+.edicoes button { font: inherit; text-align: left; color: var(--preto); background: transparent; border: 0; padding: 8px 14px; min-height: 56px; cursor: pointer; display: grid; gap: 2px; min-width: 0; transition: background 120ms, color 120ms; }
+.edicoes button + button { border-left: 2px solid var(--preto); }
+.edicoes button:hover { background: color-mix(in srgb, var(--preto) 8%, transparent); }
+.edicoes button[aria-pressed="true"] { background: var(--preto); color: var(--folha); cursor: default; }
+.edicoes button:focus-visible { outline: 3px solid var(--preto); outline-offset: 2px; }
+.edicoes b { font-weight: inherit; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-variation-settings: "wdth" 100, "wght" 760; }
+.edicoes span { font-size: clamp(15px, 1.6vw, 20px); line-height: 1.05; text-transform: uppercase; font-variation-settings: "wdth" 70, "wght" 880; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edicoes small { font-size: 12.5px; opacity: .78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* o arquivo: todas as manchetes, só pra ler */
 .secaoTopo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; }
 .arquivo { list-style: none; margin: 18px 0 14px; padding: 0; columns: 2 320px; column-gap: 34px; column-rule: 1px solid color-mix(in srgb, var(--preto) 20%, transparent); }

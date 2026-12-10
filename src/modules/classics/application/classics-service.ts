@@ -43,6 +43,8 @@ export interface ClassicsView {
     /** A nota do leitor pro disco de hoje, se já deu. */
     review: ClassicReview | null;
   };
+  /** A outra edição do dia: com a 2ª na folha, a 1ª, pra alternar entre os dois discos. */
+  outra: ClassicsView["today"] | null;
   month: { year: number; month: number; today: number; days: Array<{ day: number; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean; segunda: boolean }> };
   season: { streak: number; complete: number; tacadas: number };
   collections: Array<{ key: string; shelf: CollectionShelf; name: string; pct: number; complete: number; albums: Array<{ key: string; title: string; artworkUrl: string | null; state: AlbumState }> }>;
@@ -156,32 +158,48 @@ export class ClassicsService {
     const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
     const reviews = new Map((await prisma.classicReview.findMany({ where: { userId } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
 
-    const album = classicByKey(today.albumKey) ?? CLASSICS[0];
-    const edition = editionOf(today);
-    const artists = edition ? [album.artist, edition.artistName] : [album.artist];
-    let progress = emptyProgress();
-    let playing: ClassicsView["today"]["playing"] = null;
-    let liveDown = false;
-    if (edition) {
-      const { listens, liveOk } = await this.dayListens(userId, window.start, window.end);
-      liveDown = !liveOk;
-      progress = dayProgress(edition.tracks, artists, listens);
-      const now = await loadNowPlaying(userId).catch(() => null);
-      const index = now ? trackIndex(edition.tracks, artists, now) : -1;
-      if (index >= 0) playing = { index, track: edition.tracks[index].name };
+    const editionNo = (row: Row) => rows.findIndex((other) => other.id === row.id) + 1;
+    const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
+    // com a 2ª edição na folha, a 1ª continua à mão: o leitor alterna entre as duas
+    const primeira = today.slot > 0 ? rows.find((row) => row.dayKey === today.dayKey && row.slot === 0) ?? null : null;
+
+    // as audições do dia e o que toca agora, lidos uma vez pras duas edições
+    let listens: Listen[] = [], liveDown = false;
+    let tocando: Awaited<ReturnType<typeof loadNowPlaying>> | null = null;
+    if (editionOf(today) || (primeira && editionOf(primeira))) {
+      const read = await this.dayListens(userId, window.start, window.end);
+      listens = read.listens; liveDown = !read.liveOk;
+      tocando = await loadNowPlaying(userId).catch(() => null);
     }
-    // a matéria escrita à mão vem primeiro; sem ela, a do Gemini guardada no dia
-    const curated = edition ? materiaDoDisco(album.key, edition.tracks) : null;
-    const story = curated ?? (today.story ? readStory(today.story, edition?.tracks.length ?? 0) : null);
-    const storySource: ClassicsView["today"]["storySource"] = curated ? "amigo" : story ? "gemini" : null;
-    const title = album.title;
-    const segunda = rows.some((row) => row.id !== today.id && row.albumKey === today.albumKey && row.dayKey < today.dayKey);
-    const headline = edition ? todayHeadline({ title, tracks: edition.tracks, progress, playing: playing?.index ?? -1, segunda, proprias: manchetesDoDisco(album.key), edicao2: today.slot > 0 })
-      : { chapeu: today.slot > 0 ? "2ª edição" : "hoje nas bancas", h: `${album.title} chega *hoje*`, fina: "A edição está saindo da gráfica: a ordem das faixas chega em instantes.", extra: false };
-    const todayResult = edition ? resultOf(progress, edition.tracks.length) : null;
+
+    const montar = (row: Row): ClassicsView["today"] => {
+      const album = classicByKey(row.albumKey) ?? CLASSICS[0];
+      const edition = editionOf(row);
+      const artists = edition ? [album.artist, edition.artistName] : [album.artist];
+      const progress = edition ? dayProgress(edition.tracks, artists, listens) : emptyProgress();
+      const index = edition && tocando ? trackIndex(edition.tracks, artists, tocando) : -1;
+      const playing = edition && index >= 0 ? { index, track: edition.tracks[index].name } : null;
+      // a matéria escrita à mão vem primeiro; sem ela, a do Gemini guardada no dia
+      const curated = edition ? materiaDoDisco(album.key, edition.tracks) : null;
+      const story = curated ?? (row.story ? readStory(row.story, edition?.tracks.length ?? 0) : null);
+      const storySource: ClassicsView["today"]["storySource"] = curated ? "amigo" : story ? "gemini" : null;
+      const segunda = rows.some((other) => other.id !== row.id && other.albumKey === row.albumKey && other.dayKey < row.dayKey);
+      const headline = edition ? todayHeadline({ title: album.title, tracks: edition.tracks, progress, playing: playing?.index ?? -1, segunda, proprias: manchetesDoDisco(album.key), edicao2: row.slot > 0 })
+        : { chapeu: row.slot > 0 ? "2ª edição" : "hoje nas bancas", h: `${album.title} chega *hoje*`, fina: "A edição está saindo da gráfica: a ordem das faixas chega em instantes.", extra: false };
+      return {
+        dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: editionNo(row),
+        slot: row.slot, podeSegunda: Boolean(edition) && row.id === today.id && row.slot < MAX_SLOT && progress.complete,
+        album: { key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], genreKey: album.genre, why: album.why },
+        edition, progress, playing, headline,
+        story, storySource,
+        storyStatus: row.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
+      };
+    };
+    const atual = montar(today);
+    const album = classicByKey(today.albumKey) ?? CLASSICS[0];
+    const todayResult = atual.edition ? resultOf(atual.progress, atual.edition.tracks.length) : null;
 
     const resultFor = (row: Row) => (row.id === today.id ? todayResult : resultFrom(row));
-    const editionNo = (row: Row) => rows.findIndex((other) => other.id === row.id) + 1;
 
     const monthPrefix = window.dayKey.slice(0, 7);
     // o calendário mostra o disco do dia; a 2ª edição vira uma marca no quadradinho
@@ -207,24 +225,18 @@ export class ClassicsService {
         complete: albums.filter((item) => item.state === "tacada" || item.state === "inteiro").length };
     }).sort((x, y) => y.pct - x.pct || y.complete - x.complete);
 
-    const past = rows.filter((row) => row.id !== today.id).slice(-5).map((row) => {
+    // as edições de hoje vão pra pilha pela folha, que sabe qual delas está aberta
+    const past = rows.filter((row) => row.dayKey !== window.dayKey).slice(-5).map((row) => {
       const result = resultFrom(row), title = classicByKey(row.albumKey)?.title ?? row.albumKey;
       return { dayKey: row.dayKey, slot: row.slot, day: Number(row.dayKey.slice(8)), editionNo: editionNo(row), albumKey: row.albumKey, title,
         artworkUrl: editionOf(row)?.artworkUrl ?? null, headline: pastHeadline(title, result), state: stateOf(result), progress: result ? result.heard / Math.max(1, result.total) : 0, rating: reviews.get(row.albumKey)?.rating ?? null };
     });
 
-    const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
     const next = proximoDisco(historyOf(rows), nextGenre, album.genre, window.dayKey);
 
     return {
-      today: {
-        dayKey: window.dayKey, date: longDate(window.dayKey), editionNo: editionNo(today),
-        slot: today.slot, podeSegunda: Boolean(edition) && today.slot < MAX_SLOT && progress.complete,
-        album: { key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], genreKey: album.genre, why: album.why },
-        edition, progress, playing, headline,
-        story, storySource,
-        storyStatus: today.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
-      },
+      today: atual,
+      outra: primeira ? montar(primeira) : null,
       month: { year: window.year, month: window.month, today: window.day, days: month },
       season, collections, past,
       tomorrow: { genre: nextGenre, label: GENRE_LABEL[nextGenre], title: next.title, artist: next.artist },
