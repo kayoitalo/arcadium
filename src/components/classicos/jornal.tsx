@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
 import { privateFetch } from "@/lib/http/private-fetch";
-import type { AlbumState, ClassicsView } from "@/modules/classics/application/classics-service";
+import type { AlbumState, ArchiveEntry, ClassicsView } from "@/modules/classics/application/classics-service";
 import { CLASSIC_GENRES, COLLECTION_SHELVES, GENRE_LABEL, SHELF_LABEL, type ClassicGenre, type CollectionShelf } from "@/modules/classics/domain/catalog";
 import { PenLayer } from "@/components/amigo/fala";
 import { band, circle } from "@/components/amigo/gestures";
@@ -70,6 +70,16 @@ export function Jornal() {
     setSorteando(false);
   }, [carregar]);
 
+  // a 2ª edição: o disco de amanhã puxado pra hoje; o servidor só roda se o de hoje fechou
+  const [puxando, setPuxando] = useState(false);
+  const segunda = useCallback(async () => {
+    setPuxando(true);
+    await carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SEGUNDA" }) });
+    pediuMateria.current = false;
+    setPuxando(false);
+    window.scrollTo({ top: 0, behavior: reduzido() ? "auto" : "smooth" });
+  }, [carregar]);
+
   // a crítica do leitor: nota e comentário pro disco de hoje
   const avaliar = useCallback((albumKey: string, rating: number, comment: string) =>
     carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "REVIEW", albumKey, rating, comment: comment.trim() || null }) }), [carregar]);
@@ -82,7 +92,7 @@ export function Jornal() {
   }, []);
 
   if (!view) return <Rotativa erro={erro} noite={noite} />;
-  return <Folha view={view} semSinal={erro !== null || view.liveDown} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onAvaliar={avaliar} />;
+  return <Folha view={view} semSinal={erro !== null || view.liveDown} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} />;
 }
 
 const EDICAO_KEY = "arcadium:classicos:edicao";
@@ -132,7 +142,7 @@ function usePrevisao(view: ClassicsView) {
 const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma tacada" : s === "inteiro" ? "inteiro" : s ? `${s.heard} de ${s.total}` : total ? "ainda não" : "");
 const frac = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 
-function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando, onAvaliar }: { view: ClassicsView; semSinal: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
+function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar }: { view: ClassicsView; semSinal: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
   const { today } = view;
   const tracks = useMemo(() => today.edition?.tracks ?? [], [today.edition]);
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
@@ -365,7 +375,7 @@ function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando,
             </div>
           </header>
           <div className={`${styles.datas} ${styles.caps} ${styles.imprime}`} style={{ animationDelay: "160ms" }}>
-            <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{today.progress.heard.length === 0 && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear}>{sorteando ? "sorteando…" : "outro disco"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
+            <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.slot > 0 && "2ª edição · "}{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{today.progress.heard.length === 0 && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear}>{sorteando ? "sorteando…" : "outro disco"}</button>}{today.podeSegunda && <button type="button" className={styles.edicao2} disabled={puxando} onClick={onSegunda} title="Puxa pra hoje o disco de amanhã">{puxando ? "rodando…" : "2ª edição"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
           </div>
           <div className={`${styles.ticker} ${styles.imprime}`} style={{ animationDelay: "200ms" }} aria-hidden="true">
             {/* o último pedido falhou: a folha na tela é a da última vez que deu certo, e isso tem que estar escrito */}
@@ -449,7 +459,7 @@ function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando,
                   <div><b>{view.season.tacadas}</b><span>de uma tacada</span></div>
                 </div>
               </section>
-              <section><h2>{MESES[view.month.month - 1]} em capas</h2><Calendario view={view} papel={papel} hojeRef={dia7Ref} q={feitoSeg() / Math.max(1, total)} /></section>
+              <section><h2>{MESES[view.month.month - 1]} em capas</h2><Calendario view={view} papel={papel} hojeRef={dia7Ref} q={today.slot > 0 ? 1 : feitoSeg() / Math.max(1, total)} /></section>
               <button type="button" className={styles.fb} onClick={virar}>virar cartão</button>
             </aside>
           </div>
@@ -458,7 +468,10 @@ function Folha({ view, semSinal, onGenre, noite, onEdicao, onSortear, sorteando,
           <Pilha view={view} noite={noite} hojeQ={today.progress.heardSec / Math.max(1, total)} />
 
           <div className={styles.bancas}>
-            <p>Amanhã nas bancas: {view.tomorrow.title}, {view.tomorrow.artist}</p>
+            <div>
+              <p>Amanhã nas bancas: {view.tomorrow.title}, {view.tomorrow.artist}</p>
+              {today.podeSegunda && <div className={styles.segunda}><span>{today.album.title} fechou. Não quer esperar até amanhã?</span><button type="button" className={styles.fb} disabled={puxando} onClick={onSegunda}>{puxando ? "rodando…" : "rodar a 2ª edição"}</button></div>}
+            </div>
             <div className={styles.grupo} role="group" aria-label="Caderno de amanhã">
               <span className={styles.caps} style={{ color: "var(--cinza)" }}>caderno de amanhã</span>
               {CLASSIC_GENRES.map((g) => <button key={g} type="button" className={styles.fb} aria-pressed={view.today.nextGenre === g} onClick={() => onGenre(g)}>{GENRE_LABEL[g]}</button>)}
@@ -532,9 +545,9 @@ function Calendario({ view, papel, hojeRef, q }: { view: ClassicsView; papel: st
       const capa = coverProxyUrl(item.artworkUrl), cheio = item.state === "tacada" || item.state === "inteiro";
       return <div key={d} ref={ehHoje ? hojeRef : undefined} className={styles.dia} data-c data-meio={!cheio && !ehHoje ? true : undefined} data-hoje={ehHoje || undefined}
         style={{ backgroundImage: capa ? `url("${capa}")` : undefined, backgroundColor: capa ? undefined : "#2a2824", "--q": `${Math.round(q * 100)}%`, "--folha": papel } as CSSProperties}
-        title={`${d}: ${item.title}${item.state ? ` (${estadoTexto(item.state)})` : ""}`}>
+        title={`${d}: ${item.title}${item.state ? ` (${estadoTexto(item.state)})` : ""}${item.segunda ? ", e a 2ª edição" : ""}`}>
         <span className={styles.dn}>{d}</span><b>{item.title}</b>
-        {item.state && typeof item.state === "object" && <i className={styles.q}>{item.state.heard}/{item.state.total}</i>}
+        {item.state && typeof item.state === "object" ? <i className={styles.q}>{item.state.heard}/{item.state.total}</i> : item.segunda && <i className={styles.q}>+1</i>}
         {item.state === "tacada" && !ehHoje && <svg viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true"><path d={roda(20, 20, 18.5, 18.5, d)} fill="none" stroke="#f3d31b" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}
       </div>;
     })}
@@ -628,14 +641,52 @@ function Critica({ albumKey, title, review, onSalvar }: { albumKey: string; titl
 
 function Pilha({ view, hojeQ, noite }: { view: ClassicsView; hojeQ: number; noite: boolean }) {
   const { today } = view;
-  const itens = [...view.past.map((p) => ({ ...p, hoje: false })), { dayKey: today.dayKey, day: Number(today.dayKey.slice(8)), editionNo: today.editionNo, albumKey: today.album.key, title: today.album.title, artworkUrl: today.edition?.artworkUrl ?? null, headline: today.headline.h.replace(/\*/g, ""), state: null as AlbumState, progress: hojeQ, hoje: true, rating: today.review?.rating ?? null }];
+  const [arquivo, setArquivo] = useState(false);
+  const itens = [...view.past.map((p) => ({ ...p, hoje: false })), { dayKey: today.dayKey, slot: today.slot, day: Number(today.dayKey.slice(8)), editionNo: today.editionNo, albumKey: today.album.key, title: today.album.title, artworkUrl: today.edition?.artworkUrl ?? null, headline: today.headline.h.replace(/\*/g, ""), state: null as AlbumState, progress: hojeQ, hoje: true, rating: today.review?.rating ?? null }];
   return <section className={styles.secao}>
-    <h2>Edições anteriores</h2>
-    <div className={styles.pilha}>{itens.map((e, i) => <Edicao key={e.dayKey} item={e} noite={noite} r={((i * 5) % 7) - 3} />)}</div>
+    <div className={styles.secaoTopo}>
+      <h2>Edições anteriores</h2>
+      {itens.length > 1 && <button type="button" className={styles.edicao2} aria-expanded={arquivo} aria-controls="classicos-arquivo" onClick={() => setArquivo((a) => !a)}>{arquivo ? "fechar o arquivo" : "todas as manchetes"}</button>}
+    </div>
+    <div className={styles.pilha}>{itens.map((e, i) => <Edicao key={`${e.dayKey}-${e.slot}`} item={e} rotulo={`${e.dayKey === today.dayKey ? "hoje" : `${dois(e.day)}/${e.dayKey.slice(5, 7)}`}${e.slot > 0 ? " · 2ª ed." : ""}`} noite={noite} r={((i * 5) % 7) - 3} />)}</div>
+    {arquivo && <Arquivo />}
   </section>;
 }
 
-function Edicao({ item, r, noite }: { noite: boolean;  item: { dayKey: string; day: number; editionNo: number; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; hoje: boolean; rating: number | null }; r: number }) {
+/** O arquivo: as manchetes de todas as edições que já passaram, da mais nova pra mais velha. Só pra ler. */
+const ARQUIVO_PAGINA = 30;
+function Arquivo() {
+  const [edicoes, setEdicoes] = useState<ArchiveEntry[] | null>(null);
+  const [erro, setErro] = useState(false);
+  const [mostra, setMostra] = useState(ARQUIVO_PAGINA);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const response = await privateFetch("/api/classics?arquivo=1", { cache: "no-store" });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.edicoes) throw new Error("arquivo");
+        if (alive) setEdicoes(payload.edicoes as ArchiveEntry[]);
+      } catch { if (alive) setErro(true); }
+    })();
+    return () => { alive = false; };
+  }, []);
+  if (erro) return <p id="classicos-arquivo" className={styles.aviso}>O arquivo não abriu agora. Tenta de novo em instantes.</p>;
+  if (!edicoes) return <p id="classicos-arquivo" className={styles.aviso} role="status">procurando no arquivo…</p>;
+  if (!edicoes.length) return <p id="classicos-arquivo" className={styles.aviso}>O arquivo ainda está vazio: a edição de hoje entra aqui amanhã.</p>;
+  return <div id="classicos-arquivo">
+    <ol className={styles.arquivo} aria-label="Todas as manchetes">{edicoes.slice(0, mostra).map((e) => (
+      <li key={`${e.dayKey}-${e.slot}`}>
+        <span className={styles.arqData}>{e.dayKey.slice(8)}/{e.dayKey.slice(5, 7)}/{e.dayKey.slice(0, 4)} · nº {e.editionNo}{e.slot > 0 ? " · 2ª edição" : ""}</span>
+        <span className={styles.arqChapeu}>{e.chapeu}</span>
+        <p className={styles.arqH}>{e.h.split("*").map((parte, j) => (j % 2 ? <mark key={j}>{parte}</mark> : <span key={j}>{parte}</span>))}</p>
+        <span className={styles.arqDisco}>{e.title}{e.artist ? `, ${e.artist}` : ""}{e.rating ? <span className={styles.arqNota} role="img" aria-label={`${e.rating} de 5 estrelas`}> · {"★".repeat(e.rating)}</span> : null}</span>
+      </li>))}</ol>
+    {edicoes.length > mostra && <button type="button" className={styles.fb} onClick={() => setMostra((m) => m + ARQUIVO_PAGINA)}>mais antigas ({edicoes.length - mostra})</button>}
+  </div>;
+}
+
+function Edicao({ item, rotulo, r, noite }: { noite: boolean; rotulo: string; item: { dayKey: string; day: number; editionNo: number; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; hoje: boolean; rating: number | null }; r: number }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const [papel, setPapel] = useState("#ebe6da");
   useEffect(() => {
@@ -651,7 +702,7 @@ function Edicao({ item, r, noite }: { noite: boolean;  item: { dayKey: string; d
   }, [item.artworkUrl, item.title, item.progress, noite]);
   return <article className={`${styles.edicao} ${item.hoje ? styles.edicaoHoje : ""}`} style={{ "--r": `${r}deg`, "--fm": papel } as CSSProperties}>
     <div className={styles.mh}>O Clássico</div>
-    <div className={styles.dt}>{item.hoje ? "hoje" : `${dois(item.day)}/${item.dayKey.slice(5, 7)}`} · nº {item.editionNo}</div>
+    <div className={styles.dt}>{rotulo} · nº {item.editionNo}</div>
     <div className={styles.hd}>{item.headline}</div>
     <canvas ref={cv} role="img" aria-label={`Foto de ${item.title}`} />
     <div className={styles.ln} /><div className={styles.ln} /><div className={styles.ln} />

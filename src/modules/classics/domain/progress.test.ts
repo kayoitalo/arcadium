@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { artistMatches, dayProgress, trackIndex, type ClassicTrack, type Listen } from "./progress";
-import { pastHeadline, todayHeadline } from "./manchete";
+import { pastHeadline, pastManchete, todayHeadline } from "./manchete";
 
 const tracks: ClassicTrack[] = [
   { name: "Wanna Be Startin' Somethin'", durationSec: 363 },
@@ -108,5 +108,27 @@ describe("as manchetes próprias do disco", () => {
   });
   it("a repescagem vale mais que a estreia própria", () => {
     expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: true, proprias }).chapeu).toBe("segunda chance");
+  });
+});
+
+describe("a 2ª edição e o arquivo", () => {
+  const sete: ClassicTrack[] = Array.from({ length: 7 }, (_, i) => ({ name: `F${i}`, durationSec: 300 }));
+  const proprias = { estreia: "Chuva, sino e as *três notas do diabo*", tacada: "O diabo *não quebrou*" };
+  it("antes do play, o chapéu diz que é a 2ª edição; tocando, conta o andamento como sempre", () => {
+    const vazio = dayProgress(sete, ["X"], []);
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: vazio, playing: -1, proprias, edicao2: true })).toMatchObject({ chapeu: "2ª edição", h: proprias.estreia });
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: vazio, playing: -1, edicao2: true }).chapeu).toBe("2ª edição");
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: vazio, playing: 0, edicao2: true }).chapeu).toBe("ao vivo");
+  });
+  it("o arquivo conta como o dia terminou, com o grifo e a tacada própria do disco", () => {
+    const fim = (over: Partial<{ heard: number; total: number; breaks: number; complete: boolean; tacada: boolean }>) => ({ heard: 7, total: 7, last: 6, breaks: 0, complete: true, tacada: false, ...over });
+    expect(pastManchete("Black Sabbath", fim({ tacada: true }), proprias)).toEqual({ chapeu: "edição extra", h: proprias.tacada });
+    expect(pastManchete("Black Sabbath", fim({ tacada: true }), null).h).toBe("Black Sabbath de uma *tacada*");
+    expect(pastManchete("Black Sabbath", fim({ breaks: 2 }), proprias)).toEqual({ chapeu: "fechou", h: "Black Sabbath inteiro, *aos pedaços*" });
+    expect(pastManchete("RAM", fim({ heard: 7, total: 12, complete: false }))).toEqual({ chapeu: "pela metade", h: "RAM para em *7 de 12*" });
+    expect(pastManchete("Dirt", fim({ heard: 0, complete: false }))).toEqual({ chapeu: "ficou na banca", h: "Dirt *ficou na banca*" });
+    expect(pastManchete("Dirt", null).chapeu).toBe("na gráfica");
+    // toda manchete do arquivo tem exatamente um grifo
+    for (const m of [pastManchete("A", null), pastManchete("A", fim({})), pastManchete("A", fim({ heard: 0 })), pastManchete("A", fim({ complete: false, heard: 3 }))]) expect(m.h.split("*")).toHaveLength(3);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
-const { ClassicsService, originalTracks, pickAlbum, sortear, repescagens, REPESCAGEM_DIAS } = await import("./classics-service");
+const { ClassicsService, originalTracks, pickAlbum, proximoDisco, sequencia, sortear, repescagens, REPESCAGEM_DIAS } = await import("./classics-service");
 const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
 
 const t = (trackName: string, disc = 1) => ({ trackName, disc, durationMs: 200_000 });
@@ -141,5 +141,60 @@ describe("a crítica do leitor", () => {
       create: { userId: "u1", albumKey: "thriller", rating: 5, comment: "obra-prima" },
       update: { rating: 5, comment: "obra-prima" },
     });
+  });
+});
+
+describe("a sequência", () => {
+  it("conta dias seguidos com algum disco começado, e a 2ª edição no mesmo dia não vale dois", () => {
+    const dias = [
+      { dayKey: "2026-12-07", heard: 3 },
+      { dayKey: "2026-12-08", heard: 10 }, { dayKey: "2026-12-08", heard: 2 },
+      { dayKey: "2026-12-09", heard: 0 }, { dayKey: "2026-12-09", heard: 4 },
+    ];
+    expect(sequencia(dias, "2026-12-09")).toBe(3);
+    // hoje ainda sem nada não quebra
+    expect(sequencia([...dias, { dayKey: "2026-12-10", heard: 0 }], "2026-12-10")).toBe(3);
+    expect(sequencia([{ dayKey: "2026-12-08", heard: 1 }], "2026-12-10")).toBe(0);
+  });
+});
+
+describe("a 2ª edição", () => {
+  const dia = "2026-12-10", agora = new Date(`${dia}T15:00:00Z`);
+  const album = CLASSICS[0];
+  const edition = { collectionId: "1", albumName: album.title, artistName: album.artist, artworkUrl: null, sourceUrl: null, tracks: [{ name: "Faixa A", durationSec: 200 }, { name: "Faixa B", durationSec: 200 }] };
+  const linha = (over: Record<string, unknown> = {}) => ({ id: "d0", userId: "u1", dayKey: dia, slot: 0, timezone: "UTC", albumKey: album.key, genre: "mistura", nextGenre: null, edition, storyStatus: null, story: null, result: null, createdAt: agora, updatedAt: agora, ...over });
+  const monta = async (rows: Array<ReturnType<typeof linha>>, ouvidas: string[]) => {
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
+    const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => linha({ id: "d1", ...data }));
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    prisma.user = { findUnique: async () => ({ timezone: "UTC" }) };
+    prisma.classicDay = { findUnique: async () => rows.find((row) => row.slot === 0) ?? null, findFirst: async () => rows.at(-1) ?? null, findMany: async () => rows, create, updateMany };
+    prisma.listeningEvent = { findMany: async () => ouvidas.map((track, i) => ({ rawArtistName: album.artist, rawTrackName: track, playedAt: new Date(Date.parse(`${dia}T10:00:00Z`) + i * 200_000) })) };
+    prisma.providerConnection = { findUnique: async () => null };
+    return { create, updateMany, service: new ClassicsService({} as never, { writeClassicStory: async () => null }) };
+  };
+
+  it("só roda depois que o disco do dia fechou", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const { create, service } = await monta([linha()], ["Faixa A"]);
+    expect(await service.segundaEdicao("u1", agora)).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+  it("fechou: puxa o disco que a folha anunciava pra amanhã e fecha a conta da 1ª", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const { create, updateMany, service } = await monta([linha()], ["Faixa A", "Faixa B"]);
+    expect(await service.segundaEdicao("u1", agora)).toBe(true);
+    const amanha = proximoDisco([{ albumKey: album.key, dayKey: dia, heard: null }], "mistura", album.genre, dia);
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ dayKey: dia, slot: 1, albumKey: amanha.key, genre: "mistura" }) });
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: "d0" }), data: { result: expect.objectContaining({ heard: 2, complete: true }) } }));
+    vi.unstubAllEnvs();
+  });
+  it("uma por dia", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const { create, service } = await monta([linha({ result: { heard: 2, total: 2, last: 1, breaks: 0, complete: true, tacada: true } }), linha({ id: "d1", slot: 1 })], ["Faixa A", "Faixa B"]);
+    expect(await service.segundaEdicao("u1", agora)).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 });

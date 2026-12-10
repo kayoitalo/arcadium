@@ -37,6 +37,8 @@ model ClassicDay {
   userId      String
   /// AAAA-MM-DD no fuso guardado ao lado
   dayKey      String
+  /// 0 é o disco do dia; 1 é a 2ª edição, o disco de amanhã puxado pra hoje depois que o do dia fechou
+  slot        Int      @default(0)
   timezone    String
   albumKey    String
   /// O caderno que escolheu o disco do dia (mistura, rock, pop, rap, eletronica, brasil)
@@ -54,7 +56,7 @@ model ClassicDay {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, dayKey])
+  @@unique([userId, dayKey, slot])
   @@index([userId, albumKey])
 }
 

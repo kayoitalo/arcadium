@@ -12,21 +12,24 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("GENRE"), genre: z.enum(CLASSIC_GENRES) }).strict(),
   z.object({ action: z.literal("STORY") }).strict(),
   z.object({ action: z.literal("SHUFFLE") }).strict(),
+  z.object({ action: z.literal("SEGUNDA") }).strict(),
   z.object({ action: z.literal("REVIEW"), albumKey: z.string().min(1).max(80), rating: z.number().int().min(1).max(5), comment: z.string().max(REVIEW_MAX_CHARS).nullish() }).strict(),
 ]);
 
-/** O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores. */
+/** O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores. Com `?arquivo=1`, só as manchetes de todas as edições que já passaram. */
 export async function GET(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   try {
-    return NextResponse.json(await new ClassicsService().view(access.userId), { headers });
+    const service = new ClassicsService();
+    if (new URL(request.url).searchParams.get("arquivo") === "1") return NextResponse.json({ edicoes: await service.archive(access.userId) }, { headers });
+    return NextResponse.json(await service.view(access.userId), { headers });
   } catch (error) {
     console.error("Classics API error:", error);
     return NextResponse.json({ error: "O jornal não saiu agora. Tenta de novo em instantes." }, { status: 500, headers });
   }
 }
 
-/** Escolher o caderno de amanhã, sortear outro disco pra hoje (antes de começar), dar nota a um disco, ou pedir a matéria do dia ao Gemini (uma vez por dia). */
+/** Escolher o caderno de amanhã, sortear outro disco pra hoje (antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou), dar nota a um disco, ou pedir a matéria do dia ao Gemini (uma vez por dia). */
 export async function POST(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = body.safeParse(await request.json().catch(() => null));
@@ -35,6 +38,7 @@ export async function POST(request: Request) {
     const service = new ClassicsService();
     if (parsed.data.action === "GENRE") await service.chooseGenre(access.userId, parsed.data.genre);
     else if (parsed.data.action === "SHUFFLE") await service.shuffle(access.userId);
+    else if (parsed.data.action === "SEGUNDA") await service.segundaEdicao(access.userId);
     else if (parsed.data.action === "REVIEW") {
       if (!await service.review(access.userId, parsed.data.albumKey, parsed.data.rating, parsed.data.comment)) return NextResponse.json({ error: "Esse disco ainda não saiu no teu jornal." }, { status: 400, headers });
     }
