@@ -127,6 +127,16 @@ export function sequencia(days: Array<{ dayKey: string; heard: number }>, todayK
   return streak;
 }
 
+/**
+ * As audições de um dia com duas edições: a 1ª conta até a 2ª sair, e é assim
+ * que o placar dela fica congelado; a 2ª conta depois da faixa que fechou a 1ª,
+ * pra valer quem já começou o disco de amanhã antes de apertar o botão.
+ */
+export function partirAudicoes(listens: Listen[], segundaSaiu: number, primeiraFechou: number | null): { primeira: Listen[]; segunda: Listen[] } {
+  const inicio = primeiraFechou ?? segundaSaiu;
+  return { primeira: listens.filter((listen) => listen.at < segundaSaiu), segunda: listens.filter((listen) => listen.at > inicio) };
+}
+
 /** Um disco que ainda não saiu, ao acaso; no caderno pedido, ou em qualquer um na mistura. */
 export function sortear(genre: ClassicGenre, used: Set<string>, random: () => number = Math.random): ClassicAlbum | null {
   const pool = CLASSICS.filter((album) => !used.has(album.key) && (genre === "mistura" || album.genre === genre));
@@ -172,11 +182,14 @@ export class ClassicsService {
       tocando = await loadNowPlaying(userId).catch(() => null);
     }
 
+    // com duas edições, cada uma conta as suas audições: a 1ª não muda depois de congelada
+    const partes = primeira ? partir(primeira, today, listens) : null;
     const montar = (row: Row): ClassicsView["today"] => {
       const album = classicByKey(row.albumKey) ?? CLASSICS[0];
       const edition = editionOf(row);
       const artists = edition ? [album.artist, edition.artistName] : [album.artist];
-      const progress = edition ? dayProgress(edition.tracks, artists, listens) : emptyProgress();
+      const ouvidas = !partes ? listens : row.slot > 0 ? partes.segunda : partes.primeira;
+      const progress = edition ? dayProgress(edition.tracks, artists, ouvidas) : emptyProgress();
       const index = edition && tocando ? trackIndex(edition.tracks, artists, tocando) : -1;
       const playing = edition && index >= 0 ? { index, track: edition.tracks[index].name } : null;
       // a matéria escrita à mão vem primeiro; sem ela, a do Gemini guardada no dia
@@ -272,12 +285,16 @@ export class ClassicsService {
     const next = proximoDisco(historyOf(rows), nextGenre, album.genre, window.dayKey);
     let row: Row;
     try {
-      row = await prisma.classicDay.create({ data: { userId, dayKey: window.dayKey, slot: today.slot + 1, timezone: window.timezone, albumKey: next.key, genre: nextGenre, nextGenre: today.nextGenre } });
-    } catch {
-      // duas abas pedindo junto: vale a que gravou primeiro
-      return false;
+      // a 2ª edição e o placar congelado da 1ª entram juntos: um não fica gravado sem o outro
+      [row] = await prisma.$transaction([
+        prisma.classicDay.create({ data: { userId, dayKey: window.dayKey, slot: today.slot + 1, timezone: window.timezone, albumKey: next.key, genre: nextGenre, nextGenre: today.nextGenre } }),
+        prisma.classicDay.updateMany({ where: { id: today.id, result: { equals: Prisma.DbNull } }, data: { result: resultOf(progress, edition.tracks.length) as unknown as Prisma.InputJsonValue } }),
+      ]);
+    } catch (error) {
+      // duas abas pedindo junto: vale a que gravou primeiro; qualquer outra falha sobe
+      if ((error as { code?: string }).code === "P2002") return false;
+      throw error;
     }
-    await prisma.classicDay.updateMany({ where: { id: today.id, result: { equals: Prisma.DbNull } }, data: { result: resultOf(progress, edition.tracks.length) as unknown as Prisma.InputJsonValue } });
     // sem catálogo agora, a próxima leitura da folha tenta de novo
     await this.ensureEdition(row).catch(() => null);
     return true;
@@ -287,6 +304,8 @@ export class ClassicsService {
   async archive(userId: string, now = new Date()): Promise<ArchiveEntry[]> {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
     const window = dayWindow(now, user?.timezone);
+    // aberto depois da meia-noite, antes da folha: o dia de ontem ainda precisa fechar a conta
+    await this.closePastDays(userId, window.dayKey);
     const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
     const ratings = new Map((await prisma.classicReview.findMany({ where: { userId }, select: { albumKey: true, rating: true } })).map((review) => [review.albumKey, review.rating]));
     // a edição que está na folha agora ainda não é passado
@@ -398,12 +417,18 @@ export class ClassicsService {
     return this.ensureEdition(row);
   }
 
-  /** A edição do catálogo pro disco da linha, uma vez; sem catálogo, fica pra próxima visita. */
+  /**
+   * A edição do catálogo pro disco da linha, uma vez; sem catálogo, fica pra
+   * próxima visita. Só grava se a linha ainda é do mesmo disco: um "outro disco"
+   * no meio da busca não herda as faixas do anterior.
+   */
   private async ensureEdition(row: Row): Promise<Row> {
     if (row.edition) return row;
     const album = classicByKey(row.albumKey);
     const edition = album ? await this.resolveEdition(album).catch(() => null) : null;
-    return edition ? prisma.classicDay.update({ where: { id: row.id }, data: { edition: edition as unknown as Prisma.InputJsonValue } }) : row;
+    if (!edition) return row;
+    const saved = await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey, edition: { equals: Prisma.DbNull } }, data: { edition: edition as unknown as Prisma.InputJsonValue } });
+    return saved.count ? { ...row, edition: edition as unknown as Row["edition"] } : (await prisma.classicDay.findUnique({ where: { id: row.id } })) ?? row;
   }
 
   /** A edição do disco na Apple: o tamanho original e o título igual primeiro; faixas-bônus no fim ficam de fora. */
@@ -444,8 +469,13 @@ export class ClassicsService {
         // o sync é de hora em hora: o fim de um dia recente ainda pode não estar no banco, então lê o provedor também.
         // Sem resposta dele, espera a próxima visita em vez de congelar o dia pela metade.
         const recent = Date.now() - end.getTime() < CLOSE_WITH_LIVE_MS;
-        const listens = recent ? await this.closingListens(userId, start, end).catch(() => null) : await this.storedListens(userId, start, end);
+        let listens = recent ? await this.closingListens(userId, start, end).catch(() => null) : await this.storedListens(userId, start, end);
         if (!listens) continue;
+        // a 2ª edição conta só o que veio depois da faixa que fechou a 1ª
+        if (row.slot > 0) {
+          const primeira = await prisma.classicDay.findUnique({ where: { userId_dayKey_slot: { userId, dayKey: row.dayKey, slot: 0 } } });
+          if (primeira) listens = partir(primeira, row, listens).segunda;
+        }
         result = resultOf(dayProgress(edition.tracks, [album.artist, edition.artistName], listens), edition.tracks.length);
       }
       // duas visitas fechando o mesmo dia: vale a primeira, a outra não sobrescreve
@@ -512,6 +542,14 @@ export function originalTracks(tracks: Array<{ trackName: string; disc: number; 
   // numa reedição ("Deluxe", "Expanded") o que passa do original é extra; no título original, só um exagero é
   if (kept.length > (reissue ? expected : expected + 2)) kept = kept.slice(0, expected);
   return kept.map((track) => ({ name: track.trackName, durationSec: Math.round((track.durationMs ?? 240_000) / 1000) }));
+}
+
+/** Onde as duas edições de um dia se separam: a 2ª saiu quando a linha foi criada; a 1ª fechou na faixa que completou o disco. */
+function partir(primeira: Row, segunda: Row, listens: Listen[]) {
+  const saiu = Math.floor(segunda.createdAt.getTime() / 1000);
+  const edition = editionOf(primeira), album = classicByKey(primeira.albumKey);
+  const fechou = edition && album ? dayProgress(edition.tracks, [album.artist, edition.artistName], listens.filter((listen) => listen.at < saiu)).completeAt : null;
+  return partirAudicoes(listens, saiu, fechou);
 }
 
 function historyOf(rows: Row[]): PickHistory[] {

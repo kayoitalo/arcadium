@@ -120,6 +120,19 @@ describe("a 2ª edição e o arquivo", () => {
     expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: vazio, playing: -1, edicao2: true }).chapeu).toBe("2ª edição");
     expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: vazio, playing: 0, edicao2: true }).chapeu).toBe("ao vivo");
   });
+  it("a 2ª edição que veio da repescagem segue sendo a 2ª edição, e a manchete conta que voltou", () => {
+    const m = todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: true, proprias, edicao2: true });
+    expect(m.chapeu).toBe("2ª edição");
+    expect(m.h).toContain("volta às bancas");
+  });
+  it("o progresso guarda a audição que fechou o disco, não a última", () => {
+    let at = t0;
+    const tudo = sete.map((t) => { const row = { artist: "X", track: t.name, at }; at += 300; return row; });
+    const fechou = tudo[6].at;
+    const p = dayProgress(sete, ["X"], [...tudo, { artist: "X", track: "F0", at: fechou + 900 }]);
+    expect(p.completeAt).toBe(fechou);
+    expect(p.lastAt).toBe(fechou + 900);
+  });
   it("o arquivo conta como o dia terminou, com o grifo e a tacada própria do disco", () => {
     const fim = (over: Partial<{ heard: number; total: number; breaks: number; complete: boolean; tacada: boolean }>) => ({ heard: 7, total: 7, last: 6, breaks: 0, complete: true, tacada: false, ...over });
     expect(pastManchete("Black Sabbath", fim({ tacada: true }), proprias)).toEqual({ chapeu: "edição extra", h: proprias.tacada });

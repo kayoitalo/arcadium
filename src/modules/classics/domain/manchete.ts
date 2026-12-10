@@ -37,7 +37,7 @@ export function todayHeadline(input: { title: string; tracks: ClassicTrack[]; pr
     const left = total - progress.heardSec;
     return { chapeu: "intervalo", h: `${title} para na *faixa ${heard}*, por enquanto`, fina: `Faltam ${plural(n - heard, "faixa", "faixas")}, uns ${minutes(left)} minutos.`, extra: false };
   }
-  if (segunda) return { chapeu: "segunda chance", h: `${title} volta às bancas: *${minutes(total)} minutos* sem parar`, fina: `Ficou na banca da outra vez. ${plural(n, "faixa", "faixas")}, do começo ao fim.`, extra: false };
+  if (segunda) return { chapeu: edicao2 ? "2ª edição" : "segunda chance", h: `${title} volta às bancas: *${minutes(total)} minutos* sem parar`, fina: `Ficou na banca da outra vez. ${plural(n, "faixa", "faixas")}, do começo ao fim.`, extra: false };
   if (proprias) return { chapeu: nasBancas, h: proprias.estreia, fina: `${plural(n, "faixa", "faixas")}, ${minutes(total)} minutos, do começo ao fim.`, extra: false };
   return { chapeu: nasBancas, h: `${title} chega hoje e desafia: *${minutes(total)} minutos* sem parar`, fina: `${plural(n, "faixa", "faixas")}, do começo ao fim.`, extra: false };
 }

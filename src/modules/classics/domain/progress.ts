@@ -25,6 +25,8 @@ export interface DayProgress {
   heardSec: number;
   /** A última audição casada, em segundos UTC. */
   lastAt: number | null;
+  /** A audição que fechou o disco (a última faixa que faltava), em segundos UTC. */
+  completeAt: number | null;
 }
 
 /** Entre o começo de uma faixa e o da seguinte cabe a duração dela e mais este respiro. */
@@ -75,7 +77,7 @@ export function trackIndex(tracks: ClassicTrack[], artists: string[], listen: { 
   return found.length === 1 ? found[0] : -1;
 }
 
-export const emptyProgress = (): DayProgress => ({ heard: [], last: -1, breaks: [], inOrder: true, complete: false, tacada: false, heardSec: 0, lastAt: null });
+export const emptyProgress = (): DayProgress => ({ heard: [], last: -1, breaks: [], inOrder: true, complete: false, tacada: false, heardSec: 0, lastAt: null, completeAt: null });
 
 /**
  * O progresso do dia a partir das audições: a mesma faixa repetida conta uma
@@ -105,7 +107,7 @@ export function dayProgress(tracks: ClassicTrack[], artists: string[], listens: 
     if (fresh) { heard.add(row.index); progress.last = row.index; }
     progress.lastAt = row.at;
     previous = row;
-    if (heard.size === tracks.length) progress.complete = true;
+    if (heard.size === tracks.length && !progress.complete) { progress.complete = true; progress.completeAt = row.at; }
   }
   progress.heard = [...heard].sort((x, y) => x - y);
   progress.heardSec = progress.heard.reduce((sum, index) => sum + tracks[index].durationSec, 0);
