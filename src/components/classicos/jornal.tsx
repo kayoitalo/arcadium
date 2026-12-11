@@ -108,48 +108,59 @@ export function Jornal() {
   // o calendário em outro mês: buscado quando o leitor volta no tempo; o mês de hoje vem com a folha
   const [mes, setMes] = useState<ClassicMonth | null>(null);
   const [virando, setVirando] = useState(false);
+  const [naoVirou, setNaoVirou] = useState<string | null>(null);
+  // o mês que o leitor pediu por último: resposta de um pedido anterior chega tarde e não vale mais
+  const mesPedido = useRef("");
   const irMes = useCallback(async (chave: string) => {
-    if (!view || chave === view.month.hoje.slice(0, 7)) { setMes(null); return; }
-    setVirando(true);
+    setNaoVirou(null);
+    if (!view || chave === view.month.hoje.slice(0, 7)) { mesPedido.current = ""; setMes(null); setVirando(false); return; }
+    mesPedido.current = chave; setVirando(true);
     try {
       const response = await privateFetch(`/api/classics?mes=${chave}`, { cache: "no-store" });
       const payload = await response.json().catch(() => null);
+      if (mesPedido.current !== chave) return;
       if (response.ok && payload?.month) setMes(payload.month as ClassicMonth);
-    } finally { setVirando(false); }
+      else setNaoVirou(chave);
+    } catch { if (mesPedido.current === chave) setNaoVirou(chave); }
+    finally { if (mesPedido.current === chave) setVirando(false); }
   }, [view]);
 
   // uma edição que passou, aberta pelo calendário ou pela pilha: a folha daquele dia, só pra ler
   const [antiga, setAntiga] = useState<{ dayKey: string; edicoes: Array<ClassicsView["today"]>; slot: number } | null>(null);
   const [abrindo, setAbrindo] = useState<string | null>(null);
   const [naoAbriu, setNaoAbriu] = useState<string | null>(null);
-  const pedido = useRef("");
+  // cada pedido de edição tem o seu número: só a resposta do último clique abre a folha
+  const pedido = useRef(0);
   const topo = () => window.scrollTo({ top: 0, behavior: reduzido() ? "auto" : "smooth" });
-  const voltarHoje = useCallback(() => { pedido.current = ""; setAntiga(null); setNaoAbriu(null); setMes(null); topo(); }, []);
+  const voltarHoje = useCallback(() => {
+    pedido.current++; mesPedido.current = "";
+    setAntiga(null); setAbrindo(null); setNaoAbriu(null); setNaoVirou(null); setMes(null); setVirando(false); topo();
+  }, []);
   const abrir = useCallback(async (dayKey: string, slot?: number) => {
     if (!view) return;
     setNaoAbriu(null);
     if (dayKey >= view.month.hoje) {
       // hoje é a folha de sempre: com a pilha, dá pra escolher qual das duas edições
-      pedido.current = "";
+      pedido.current++; setAbrindo(null);
       if (slot !== undefined && view.outra) setVendo(slot);
       if (antiga) { setAntiga(null); topo(); }
       return;
     }
-    if (antiga?.dayKey === dayKey) { if (slot !== undefined) setAntiga({ ...antiga, slot }); topo(); return; }
-    pedido.current = dayKey; setAbrindo(dayKey);
+    if (antiga?.dayKey === dayKey) { pedido.current++; setAbrindo(null); if (slot !== undefined) setAntiga({ ...antiga, slot }); topo(); return; }
+    const este = ++pedido.current; setAbrindo(dayKey);
     try {
       const response = await privateFetch(`/api/classics?dia=${dayKey}`, { cache: "no-store" });
       const payload = await response.json().catch(() => null);
       const edicoes = (response.ok ? payload?.edicoes : null) as Array<ClassicsView["today"]> | null;
-      if (pedido.current !== dayKey) return;
+      if (pedido.current !== este) return;
       if (!edicoes?.length) { setNaoAbriu(dayKey); return; }
       // pelo calendário, abre no disco do quadradinho, a 1ª; a 2ª fica na aba
       setAntiga({ dayKey, edicoes, slot: slot ?? edicoes[0].slot });
       // aberta pela pilha, uma edição do mês passado leva o calendário junto
       if (dayKey.slice(0, 7) !== chaveDoMes(mes ?? view.month)) void irMes(dayKey.slice(0, 7));
       topo();
-    } catch { if (pedido.current === dayKey) setNaoAbriu(dayKey); }
-    finally { if (pedido.current === dayKey) setAbrindo(null); }
+    } catch { if (pedido.current === este) setNaoAbriu(dayKey); }
+    finally { if (pedido.current === este) setAbrindo(null); }
   }, [view, antiga, mes, irMes]);
 
   // a folha mostra a edição escolhida; a outra fica nas abas e na pilha
@@ -171,11 +182,11 @@ export function Jornal() {
   const leitura = antiga !== null;
   // uma folha por edição: trocar de disco reimprime a página, sem herdar a festa da tacada da outra
   return <Folha key={`${leitura ? "arq" : "hoje"}-${mostrada.today.dayKey}-${mostrada.today.slot}`} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar}
-    cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu }} />;
+    cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu, naoVirou }} />;
 }
 
 /** O que o calendário e a pilha fazem: abrir uma edição que passou, virar o mês e voltar pra hoje. */
-interface Navega { onAbrir: (dayKey: string, slot?: number) => void; onMes: (chave: string) => void; onHoje: () => void; abrindo: string | null; virando: boolean; naoAbriu: string | null }
+interface Navega { onAbrir: (dayKey: string, slot?: number) => void; onMes: (chave: string) => void; onHoje: () => void; abrindo: string | null; virando: boolean; naoAbriu: string | null; naoVirou: string | null }
 
 const EDICAO_KEY = "arcadium:classicos:edicao";
 const FOLHA_KEY = "arcadium:classicos:folha";
@@ -725,6 +736,7 @@ function Calendario({ month, papel, marcaRef, aberto, q, cal }: { month: Classic
         </button>;
       })}
     </div>
+    {cal.naoVirou && <p className={styles.aviso} role="status">{MESES[Number(cal.naoVirou.slice(5, 7)) - 1]} de {cal.naoVirou.slice(0, 4)} não abriu agora. Tenta de novo em instantes.</p>}
     {cal.naoAbriu && <p className={styles.aviso} role="status">A edição de {dois(Number(cal.naoAbriu.slice(8)))}/{cal.naoAbriu.slice(5, 7)} não abriu agora. Tenta de novo em instantes.</p>}
   </>;
 }

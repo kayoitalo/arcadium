@@ -68,7 +68,12 @@ export interface ClassicMonth {
 /** Um mês no formato AAAA-MM. */
 export const isMonthKey = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 /** Um dia no formato AAAA-MM-DD. */
-export const isDayKey = (value: string) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`));
+export const isDayKey = (value: string) => {
+  if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)) return false;
+  // a data tem que existir: 31 de fevereiro não vira 3 de março
+  const date = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 type Row = Awaited<ReturnType<typeof prisma.classicDay.findMany>>[number];
 
@@ -163,6 +168,15 @@ const STORY_STALE_MS = 2 * 60_000;
 const CLOSE_WITH_LIVE_MS = 3 * 86_400_000;
 const liveCache = new Map<string, { at: number; key: string; listens: Listen[] }>();
 const LIVE_MS = 10_000;
+/** Quanto a folha espera o provedor responder antes de seguir com o banco. */
+const LIVE_PRAZO_MS = 12_000;
+
+/** A promessa, ou um erro se ela passar do prazo. */
+function comPrazo<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const prazo = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("O provedor não respondeu a tempo")), ms); });
+  return Promise.race([promise, prazo]).finally(() => clearTimeout(timer));
+}
 
 export class ClassicsService {
   constructor(
@@ -222,7 +236,7 @@ export class ClassicsService {
 
     const resultFor = (row: Row) => (row.id === today.id ? todayResult : resultFrom(row));
 
-    const month = monthOf(rows, window.dayKey.slice(0, 7), window.dayKey, resultFor);
+    const month = monthOf(rows, window.dayKey.slice(0, 7), window.dayKey, resultFor, rows[0]?.dayKey ?? null);
 
     const streak = sequencia(rows.map((row) => ({ dayKey: row.dayKey, heard: resultFor(row)?.heard ?? 0 })), window.dayKey);
     const results = rows.map(resultFor);
@@ -308,8 +322,10 @@ export class ClassicsService {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
     const window = dayWindow(now, user?.timezone);
     await this.closePastDays(userId, window.dayKey);
-    const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
-    return monthOf(rows, monthKey, window.dayKey, resultFrom);
+    // só o mês pedido sai do banco; da história inteira basta saber onde ela começa
+    const rows = await prisma.classicDay.findMany({ where: { userId, dayKey: { gte: `${monthKey}-01`, lte: `${monthKey}-31` } }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
+    const primeira = await prisma.classicDay.findFirst({ where: { userId }, orderBy: { dayKey: "asc" }, select: { dayKey: true } });
+    return monthOf(rows, monthKey, window.dayKey, resultFrom, primeira?.dayKey ?? null);
   }
 
   /**
@@ -323,10 +339,11 @@ export class ClassicsService {
     const window = dayWindow(now, user?.timezone);
     if (dayKey >= window.dayKey) return [];
     await this.closePastDays(userId, window.dayKey);
-    const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
-    const doDia = rows.filter((row) => row.dayKey === dayKey);
+    // só as linhas do dia saem do banco; o número da edição é quantas vieram antes
+    const doDia = await prisma.classicDay.findMany({ where: { userId, dayKey }, orderBy: { slot: "asc" } });
     if (!doDia.length) return [];
-    const reviews = new Map((await prisma.classicReview.findMany({ where: { userId } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
+    const antes = await prisma.classicDay.count({ where: { userId, dayKey: { lt: dayKey } } });
+    const reviews = new Map((await prisma.classicReview.findMany({ where: { userId, albumKey: { in: doDia.map((row) => row.albumKey) } } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
 
     // o histórico do dia: recente, com o provedor junto (o sync atrasa); sem resposta dele, o que o banco tem
     const { start, end } = windowOf(dayKey, doDia[0].timezone);
@@ -335,16 +352,17 @@ export class ClassicsService {
     const primeira = doDia.find((row) => row.slot === 0), segunda = doDia.find((row) => row.slot > 0);
     const partes = primeira && segunda ? partir(primeira, segunda, listens) : null;
 
-    return doDia.map((row) => {
+    return doDia.map((row, index) => {
       const album = classicByKey(row.albumKey) ?? CLASSICS[0];
       const edition = editionOf(row);
       const ouvidas = !partes ? listens : row.slot > 0 ? partes.segunda : partes.primeira;
       const progress = edition ? dayProgress(edition.tracks, [album.artist, edition.artistName], ouvidas) : emptyProgress();
-      const result = resultFrom(row) ?? (edition ? resultOf(progress, edition.tracks.length) : null);
+      // sem placar guardado, o dia ainda não fechou a conta: a manchete diz isso, em vez de dar como final o que o banco tem até agora
+      const result = resultFrom(row);
       const { story, storySource } = storyOf(row, album, edition);
       const nextGenre: ClassicGenre = isGenre(row.nextGenre) ? row.nextGenre : "mistura";
       return {
-        dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: rows.findIndex((other) => other.id === row.id) + 1,
+        dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: antes + index + 1,
         slot: row.slot, podeSegunda: false,
         album: albumOf(album), edition, progress, playing: null,
         headline: pastManchete(album.title, result, manchetesDoDisco(album.key), edition?.tracks ?? []),
@@ -549,7 +567,8 @@ export class ClassicsService {
     }
     // até o fim do dia pedido: num dia que já passou, o que veio depois não empurra as audições dele pra fora da página
     const to = Math.min(Math.floor(end.getTime() / 1000), Math.floor(Date.now() / 1000) + 60);
-    const page = await historyProvider(source.provider).fetchListens({ username, from: Math.floor(start.getTime() / 1000) - 1, to, limit: 1000 });
+    // um provedor travado não segura a folha até a rota cair: passado o prazo, vale o que o banco tem
+    const page = await comPrazo(historyProvider(source.provider).fetchListens({ username, from: Math.floor(start.getTime() / 1000) - 1, to, limit: 1000 }), LIVE_PRAZO_MS);
     const listens = page.items.map((item) => ({ artist: item.rawArtistName, track: item.rawTrackName, at: item.playedAtUtcSeconds }));
     liveCache.set(userId, { at: Date.now(), key, listens });
     while (liveCache.size > 50) liveCache.delete(liveCache.keys().next().value!);
@@ -597,7 +616,7 @@ function shiftDay(dayKey: string, delta: number) {
 }
 
 /** O calendário de um mês: o disco do dia em cada quadradinho; a 2ª edição vira uma marca nele. */
-function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (row: Row) => DayResult | null): ClassicMonth {
+function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (row: Row) => DayResult | null, primeiroDia: string | null): ClassicMonth {
   const [year, month] = monthKey.split("-").map(Number);
   const days = rows.filter((row) => row.slot === 0 && row.dayKey.startsWith(`${monthKey}-`)).map((row) => ({
     day: Number(row.dayKey.slice(8)), dayKey: row.dayKey, albumKey: row.albumKey, title: classicByKey(row.albumKey)?.title ?? row.albumKey,
@@ -605,7 +624,7 @@ function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (ro
     segunda: rows.some((other) => other.dayKey === row.dayKey && other.slot > 0),
   }));
   const today = todayKey.startsWith(`${monthKey}-`) ? Number(todayKey.slice(8)) : monthKey < todayKey ? 32 : 0;
-  return { year, month, today, hoje: todayKey, primeiro: (rows[0]?.dayKey ?? todayKey).slice(0, 7), days };
+  return { year, month, today, hoje: todayKey, primeiro: (primeiroDia ?? todayKey).slice(0, 7), days };
 }
 
 /** A matéria da edição: a escrita à mão vem primeiro; sem ela, a do Gemini guardada no dia. */

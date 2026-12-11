@@ -138,7 +138,7 @@ describe("a 2ª edição e as edições que passaram", () => {
     expect(pastManchete("Black Sabbath", fim({ breaks: 1 }), null)).toMatchObject({ h: "Black Sabbath inteiro, *aos pedaços*", fina: "7 de 7, com 1 quebra." });
     expect(pastManchete("RAM", fim({ heard: 7, total: 12, complete: false, breaks: 1 }))).toMatchObject({ chapeu: "pela metade", h: "RAM para em *7 de 12*", fina: "7 faixas ouvidas de 12, com 1 quebra." });
     expect(pastManchete("Dirt", fim({ heard: 0, total: 13, complete: false }))).toMatchObject({ chapeu: "ficou na banca", h: "Dirt *ficou na banca*", fina: "Nenhuma das 13 faixas tocou nesse dia." });
-    expect(pastManchete("Dirt", null).chapeu).toBe("na gráfica");
+    expect(pastManchete("Dirt", null)).toEqual({ chapeu: "na gráfica", h: "Dirt *ainda fechando* a conta", fina: "O placar desse dia ainda está sendo contado.", extra: false });
     // toda manchete de uma edição que passou tem exatamente um grifo
     for (const m of [pastManchete("A", null), pastManchete("A", fim({})), pastManchete("A", fim({ heard: 0 })), pastManchete("A", fim({ complete: false, heard: 3 }))]) expect(m.h.split("*")).toHaveLength(3);
   });

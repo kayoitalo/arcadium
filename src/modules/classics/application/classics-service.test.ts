@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
-const { ClassicsService, originalTracks, partirAudicoes, pickAlbum, proximoDisco, sequencia, sortear, repescagens, REPESCAGEM_DIAS } = await import("./classics-service");
+const { ClassicsService, isDayKey, originalTracks, partirAudicoes, pickAlbum, proximoDisco, sequencia, sortear, repescagens, REPESCAGEM_DIAS } = await import("./classics-service");
 const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
+const { manchetesDoDisco } = await import("../domain/materias");
 
 const t = (trackName: string, disc = 1) => ({ trackName, disc, durationMs: 200_000 });
 
@@ -233,13 +234,30 @@ describe("voltar numa edição que passou", () => {
   const monta = async (rows: Array<ReturnType<typeof linha>>, ouvidas: Array<{ artist: string; track: string; at: string }>) => {
     const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
     prisma.user = { findUnique: async () => ({ timezone: "UTC" }) };
-    prisma.classicDay = { findUnique: async ({ where }: { where: { userId_dayKey_slot: { dayKey: string; slot: number } } }) => rows.find((row) => row.dayKey === where.userId_dayKey_slot.dayKey && row.slot === where.userId_dayKey_slot.slot) ?? null, findMany: async () => rows, updateMany: async () => ({ count: 0 }) };
+    // o banco de mentira respeita o filtro de data: o serviço tem que pedir só o mês ou o dia que precisa
+    type Filtro = { dayKey?: string | { lt?: string; gte?: string; lte?: string } };
+    const passa = (row: ReturnType<typeof linha>, where: Filtro = {}) => {
+      const f = where.dayKey;
+      if (f === undefined) return true;
+      if (typeof f === "string") return row.dayKey === f;
+      return (!f.lt || row.dayKey < f.lt) && (!f.gte || row.dayKey >= f.gte) && (!f.lte || row.dayKey <= f.lte);
+    };
+    const ordem = [...rows].sort((x, y) => x.dayKey.localeCompare(y.dayKey) || x.slot - y.slot);
+    pedidos.length = 0;
+    prisma.classicDay = {
+      findUnique: async ({ where }: { where: { userId_dayKey_slot: { dayKey: string; slot: number } } }) => rows.find((row) => row.dayKey === where.userId_dayKey_slot.dayKey && row.slot === where.userId_dayKey_slot.slot) ?? null,
+      findMany: async ({ where }: { where?: Filtro } = {}) => { pedidos.push(where ?? {}); return ordem.filter((row) => passa(row, where)); },
+      findFirst: async ({ where }: { where?: Filtro } = {}) => ordem.find((row) => passa(row, where)) ?? null,
+      count: async ({ where }: { where?: Filtro } = {}) => ordem.filter((row) => passa(row, where)).length,
+      updateMany: async () => ({ count: 0 }),
+    };
     prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: 4, comment: "voltaria" }] };
     prisma.listeningEvent = { findMany: async () => ouvidas.map((o) => ({ rawArtistName: o.artist, rawTrackName: o.track, playedAt: new Date(o.at) })) };
     prisma.providerConnection = { findUnique: async () => null };
     return new ClassicsService({} as never, { writeClassicStory: async () => null });
   };
   const fechou = { heard: 3, total: 3, last: 2, breaks: 1, complete: true, tacada: false };
+  const pedidos: Array<Record<string, unknown>> = [];
 
   it("abre a folha como o dia terminou: a manchete do placar guardado, as faixas ouvidas e a crítica, sem nada ao vivo", async () => {
     vi.stubEnv("LISTENBRAINZ_USERNAME", "");
@@ -250,9 +268,18 @@ describe("voltar numa edição que passou", () => {
     const [edicaoDeOntem, ...resto] = await service.day("u1", ontem, agora);
     expect(resto).toHaveLength(0);
     expect(edicaoDeOntem).toMatchObject({ dayKey: ontem, slot: 0, editionNo: 1, podeSegunda: false, playing: null, review: { rating: 4, comment: "voltaria" } });
-    expect(edicaoDeOntem.headline).toMatchObject({ chapeu: "fechou", fina: "3 de 3, com 1 quebra.", extra: false });
+    expect(edicaoDeOntem.headline).toEqual({ chapeu: "fechou", h: manchetesDoDisco(album.key)!.estreia, fina: "3 de 3, com 1 quebra.", extra: false });
     expect(edicaoDeOntem.progress.heard).toEqual([0, 1, 2]);
     expect(edicaoDeOntem.progress.breaks).toHaveLength(1);
+    vi.unstubAllEnvs();
+  });
+  it("um dia que ainda não fechou a conta não mostra o placar parcial como final", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const service = await monta([linha({ result: null })], [{ artist: album.artist, track: "Faixa A", at: `${ontem}T10:00:00Z` }]);
+    const [aberta] = await service.day("u1", ontem, agora);
+    expect(aberta.headline).toMatchObject({ chapeu: "na gráfica", extra: false });
+    // o que já foi contado aparece na tira, sem virar manchete
+    expect(aberta.progress.heard).toEqual([0]);
     vi.unstubAllEnvs();
   });
   it("hoje não é arquivo, e dia sem edição volta vazio", async () => {
@@ -274,6 +301,8 @@ describe("voltar numa edição que passou", () => {
     ]);
     const [primeira, segunda] = await service.day("u1", ontem, agora);
     expect(primeira).toMatchObject({ slot: 0, editionNo: 1, headline: { chapeu: "edição extra", extra: true } });
+    // a 1ª conta só o que tocou antes da 2ª sair
+    expect(primeira.progress.heard).toEqual([0, 1, 2]);
     expect(segunda).toMatchObject({ slot: 1, editionNo: 2, album: { key: outro.key }, headline: { chapeu: "pela metade" } });
     expect(segunda.progress.heard).toEqual([0]);
     vi.unstubAllEnvs();
@@ -281,15 +310,30 @@ describe("voltar numa edição que passou", () => {
   it("o calendário de outro mês traz os dias, a 2ª edição marcada e até onde dá pra voltar", async () => {
     vi.stubEnv("LISTENBRAINZ_USERNAME", "");
     const service = await monta([
+      linha({ id: "o1", dayKey: "2026-10-14", result: fechou }),
       linha({ id: "n1", dayKey: "2026-11-29", result: fechou }), linha({ id: "n2", dayKey: "2026-11-30", result: { ...fechou, heard: 0, complete: false } }),
       linha({ id: "n3", dayKey: "2026-11-30", slot: 1, albumKey: outro.key }), linha({ result: fechou }),
     ], []);
     const nov = await service.month("u1", "2026-11", agora);
-    expect(nov).toMatchObject({ year: 2026, month: 11, today: 32, hoje: "2026-12-10", primeiro: "2026-11" });
+    // dá pra voltar até outubro, o mês da primeira edição, e não só até o mês pedido
+    expect(nov).toMatchObject({ year: 2026, month: 11, today: 32, hoje: "2026-12-10", primeiro: "2026-10" });
+    // o banco só foi lido no mês de novembro
+    expect(pedidos).toContainEqual(expect.objectContaining({ dayKey: { gte: "2026-11-01", lte: "2026-11-31" } }));
     expect(nov.days).toEqual([
       expect.objectContaining({ day: 29, dayKey: "2026-11-29", state: "inteiro", segunda: false }),
       expect.objectContaining({ day: 30, dayKey: "2026-11-30", state: null, segunda: true }),
     ]);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("a data pedida ao calendário", () => {
+  it("só aceita dia que existe", () => {
+    expect(isDayKey("2026-12-09")).toBe(true);
+    expect(isDayKey("2028-02-29")).toBe(true);
+    expect(isDayKey("2026-02-31")).toBe(false);
+    expect(isDayKey("2027-02-29")).toBe(false);
+    expect(isDayKey("2026-04-31")).toBe(false);
+    expect(isDayKey("2026-13-01")).toBe(false);
   });
 });
