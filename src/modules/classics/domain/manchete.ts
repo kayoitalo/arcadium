@@ -22,7 +22,8 @@ export function todayHeadline(input: { title: string; tracks: ClassicTrack[]; pr
   if (progress.tacada) return { chapeu: "edição extra", h: proprias?.tacada ?? "De uma *tacada!*", fina: `${plural(n, "faixa", "faixas")}, ${minutes(total)} minutos, sem parar.`, extra: true };
   if (progress.complete) {
     const q = progress.breaks.length;
-    return { chapeu: "fechou", h: `${title} inteiro, *aos pedaços*`, fina: `${n} de ${n}, com ${plural(q, "quebra", "quebras")}.`, extra: false };
+    // a manchete escrita pro disco continua valendo: o chapéu e a linha fina contam que fechou
+    return { chapeu: "fechou", h: proprias?.estreia ?? `${title} inteiro, *aos pedaços*`, fina: `${n} de ${n}, com ${plural(q, "quebra", "quebras")}.`, extra: false };
   }
   if (!progress.inOrder) {
     const chapeu = playingName ? "ao vivo" : "última hora";
@@ -42,23 +43,17 @@ export function todayHeadline(input: { title: string; tracks: ClassicTrack[]; pr
   return { chapeu: nasBancas, h: `${title} chega hoje e desafia: *${minutes(total)} minutos* sem parar`, fina: `${plural(n, "faixa", "faixas")}, do começo ao fim.`, extra: false };
 }
 
-/** A manchete de um dia que já passou, como ficou na edição anterior. */
-export function pastHeadline(title: string, result: DayResult | null): string {
-  if (!result || result.heard === 0) return `${title} ficou na banca`;
-  if (result.tacada) return `${title} de uma tacada`;
-  if (result.complete) return `${title} fecha, aos pedaços`;
-  return `${title} para em ${result.heard} de ${result.total}`;
-}
-
 /**
- * A manchete de uma edição que já passou, pro arquivo: chapéu e manchete com o
- * grifo, contando como o dia terminou. A tacada usa a manchete escrita pro
- * disco, quando ele tem. `null` é um dia que ainda não fechou a conta.
+ * A primeira página de uma edição que já passou, pra quem volta nela pelo
+ * calendário: chapéu, manchete com o grifo e linha fina, contando como o dia
+ * terminou. A estreia e a tacada usam as manchetes escritas pro disco, quando
+ * ele tem. `null` é um dia que ainda não fechou a conta.
  */
-export function pastManchete(title: string, result: DayResult | null, proprias?: { estreia: string; tacada: string } | null): { chapeu: string; h: string } {
-  if (!result) return { chapeu: "na gráfica", h: `${title} *ainda fechando* a conta` };
-  if (result.heard === 0) return { chapeu: "ficou na banca", h: `${title} *ficou na banca*` };
-  if (result.tacada) return { chapeu: "edição extra", h: proprias?.tacada ?? `${title} de uma *tacada*` };
-  if (result.complete) return { chapeu: "fechou", h: `${title} inteiro, *aos pedaços*` };
-  return { chapeu: "pela metade", h: `${title} para em *${result.heard} de ${result.total}*` };
+export function pastManchete(title: string, result: DayResult | null, proprias?: { estreia: string; tacada: string } | null, tracks: ClassicTrack[] = []): Manchete {
+  const n = result?.total || tracks.length, total = tracks.reduce((sum, track) => sum + track.durationSec, 0);
+  if (!result) return { chapeu: "na gráfica", h: `${title} *ainda fechando* a conta`, fina: "O placar desse dia ainda está sendo contado.", extra: false };
+  if (result.heard === 0) return { chapeu: "ficou na banca", h: `${title} *ficou na banca*`, fina: `Nenhuma das ${plural(n, "faixa", "faixas")} tocou nesse dia.`, extra: false };
+  if (result.tacada) return { chapeu: "edição extra", h: proprias?.tacada ?? `${title} de uma *tacada*`, fina: `${plural(n, "faixa", "faixas")}${total ? `, ${minutes(total)} minutos` : ""}, sem parar.`, extra: true };
+  if (result.complete) return { chapeu: "fechou", h: proprias?.estreia ?? `${title} inteiro, *aos pedaços*`, fina: `${n} de ${n}, com ${plural(result.breaks, "quebra", "quebras")}.`, extra: false };
+  return { chapeu: "pela metade", h: `${title} para em *${result.heard} de ${result.total}*`, fina: `${plural(result.heard, "faixa ouvida", "faixas ouvidas")} de ${n}${result.breaks ? `, com ${plural(result.breaks, "quebra", "quebras")}` : ""}.`, extra: false };
 }

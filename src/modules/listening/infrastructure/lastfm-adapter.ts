@@ -118,10 +118,12 @@ export class LastFmHistoryProvider implements ListeningHistoryProvider {
     while (attempt < maxRetries) {
       attempt++;
       try {
+        // cada tentativa tem prazo, como no ListenBrainz: um Last.fm mudo não segura a rota até ela cair
         response = await fetch(url, {
           headers: {
             "User-Agent": this.userAgent,
           },
+          signal: AbortSignal.timeout(20_000),
         });
 
         if (response.ok) {

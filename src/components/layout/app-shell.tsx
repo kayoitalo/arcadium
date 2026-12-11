@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SECTIONS, sectionFor } from "@/components/layout/sections";
+import { ESCUTA, SECTIONS, sectionFor } from "@/components/layout/sections";
 import styles from "./app-shell.module.css";
 import { LogoutButton } from "./logout-button";
 import { useReducedMotion } from "framer-motion";
@@ -12,9 +12,11 @@ import { useMenuNotes } from "./use-menu-notes";
 
 /**
  * O cabeçalho do app: o nome e as telas, em texto. A tela atual é a que
- * está sublinhada — sem cor, porque cor aqui é só do amigo. No celular a
- * fileira de telas vira um botão com o nome da tela atual, e as telas
- * abrem num caderno por cima: a conversa fica com a tela.
+ * está sublinhada — sem cor, porque cor aqui é só do amigo. Na barra ficam
+ * três telas e "tua escuta", que abre as telas de números numa folha
+ * pendurada; ajustes vai pro canto, com o Sair. No celular a fileira de
+ * telas vira um botão com o nome da tela atual, e as telas abrem num
+ * caderno por cima: a conversa fica com a tela.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -26,7 +28,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const notes = useMenuNotes(open);
+  const [escuta, setEscuta] = useState(false);
+  const escutaRef = useRef<HTMLDivElement>(null);
+  const notes = useMenuNotes(open || escuta);
+  const naEscuta = current.group === "escuta";
+  const principais = SECTIONS.filter((section) => !section.group);
+  const deEscuta = SECTIONS.filter((section) => section.group === "escuta");
+  const daConta = SECTIONS.filter((section) => section.group === "conta");
 
   useEffect(() => {
     const bar = barRef.current;
@@ -38,8 +46,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   }, []);
 
-  // trocou de tela, o caderno fecha
-  useEffect(() => { setOpen(false); }, [pathname]);
+  // trocou de tela, o caderno e a folha de "tua escuta" fecham
+  useEffect(() => { setOpen(false); setEscuta(false); }, [pathname]);
+
+  // a folha de "tua escuta" aberta: clique fora ou Esc fecha, e o foco volta pro botão
+  useEffect(() => {
+    if (!escuta) return;
+    const fora = (event: PointerEvent) => { if (!escutaRef.current?.contains(event.target as Node)) setEscuta(false); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setEscuta(false);
+      escutaRef.current?.querySelector<HTMLElement>("button")?.focus();
+    };
+    document.addEventListener("pointerdown", fora);
+    window.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", onKey); };
+  }, [escuta]);
 
   // aberto: a página atrás não rola, Esc fecha e o foco volta pro botão
   useEffect(() => {
@@ -64,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           arcadium
         </Link>
         <nav ref={navRef} className={styles.nav} aria-label="Telas">
-          {SECTIONS.map((section) => (
+          {principais.map((section) => (
             <Link
               key={section.href}
               href={section.href}
@@ -76,10 +98,37 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className={styles.linkTexto}>{section.label}</span>
             </Link>
           ))}
+          {/* os teus números numa entrada só: numa tela deles, o botão leva o nome dela e o sublinhado da caneta */}
+          <div ref={escutaRef} className={styles.escuta}>
+            <button type="button" className={styles.link} data-href={naEscuta ? current.href : "#escuta"} data-label={naEscuta ? current.label : ESCUTA}
+              aria-expanded={escuta} aria-controls="arcadium-escuta" aria-current={naEscuta ? "page" : undefined} onClick={() => setEscuta((value) => !value)}>
+              <span className={styles.linkTexto}>{naEscuta ? current.label : ESCUTA}<span className={styles.seta} aria-hidden="true">▾</span></span>
+            </button>
+            {escuta && (
+              <div id="arcadium-escuta" className={styles.folhaEscuta}>
+                <p className={styles.folhaTitulo}>{ESCUTA}</p>
+                <ul>
+                  {deEscuta.map((section, index) => (
+                    <li key={section.href} style={{ animationDelay: `${index * 40}ms` }}>
+                      <Link href={section.href} aria-current={section.href === current.href ? "page" : undefined} onClick={() => setEscuta(false)}>
+                        <span className={styles.folhaNome}>{section.label}</span>
+                        {notes[section.href] && <span className={styles.folhaNota}>{notes[section.href]}</span>}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
           {/* o sublinhado é a caneta, em tinta: viaja da tela de antes até a nova */}
           <NavPen nav={navRef} current={current.href} reduced={reduced} />
         </nav>
-        <div className={styles.logout}><LogoutButton /></div>
+        <div className={styles.logout}>
+          {daConta.map((section) => (
+            <Link key={section.href} href={section.href} className={styles.conta} aria-current={section.href === current.href ? "page" : undefined}>{section.label}</Link>
+          ))}
+          <LogoutButton />
+        </div>
         <button ref={toggleRef} type="button" className={styles.menuToggle} aria-expanded={open} aria-controls="arcadium-caderno"
           onClick={() => setOpen((value) => !value)}>
           {open ? "fechar" : current.label} <span aria-hidden="true">{open ? "↑" : "↓"}</span>
@@ -90,7 +139,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* o sumário do caderno: cada tela com uma linha do que ela guarda agora */}
           <ul>
             {SECTIONS.map((section, index) => (
-              <li key={section.href} style={{ animationDelay: `${index * 45}ms` }}>
+              <li key={section.href} style={{ animationDelay: `${index * 45}ms` }} data-grupo={section.group}
+                data-abre={section.group && SECTIONS[index - 1]?.group !== section.group ? (section.group === "escuta" ? ESCUTA : "conta") : undefined}>
                 <Link href={section.href} aria-current={section.href === current.href ? "page" : undefined} onClick={() => setOpen(false)}>
                   <span className={styles.cadernoNome}>{section.label}</span>
                   {notes[section.href] && <span className={styles.cadernoNota}>{notes[section.href]}</span>}

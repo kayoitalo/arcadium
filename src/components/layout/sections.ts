@@ -2,17 +2,25 @@
 export interface Section {
   href: string;
   label: string;
+  /**
+   * "escuta": os teus números, que dividem uma entrada só na barra.
+   * "conta": fica no canto, junto do Sair.
+   */
+  group?: "escuta" | "conta";
 }
+
+/** O nome da entrada que junta as telas de números. */
+export const ESCUTA = "tua escuta";
 
 export const SECTIONS: Section[] = [
   { href: "/overview", label: "conversa" },
-  { href: "/taste-evolution", label: "o que mudou" },
-  { href: "/portrait", label: "teu retrato" },
-  { href: "/year", label: "teu ano" },
   { href: "/classicos", label: "o clássico" },
   { href: "/discovery", label: "descobrir" },
-  { href: "/history", label: "tudo que tocou" },
-  { href: "/settings", label: "ajustes" },
+  { href: "/taste-evolution", label: "o que mudou", group: "escuta" },
+  { href: "/portrait", label: "teu retrato", group: "escuta" },
+  { href: "/year", label: "teu ano", group: "escuta" },
+  { href: "/history", label: "tudo que tocou", group: "escuta" },
+  { href: "/settings", label: "ajustes", group: "conta" },
 ];
 
 export function sectionFor(pathname: string): Section {
