@@ -751,6 +751,8 @@ export function Conversa({
             <Resposta onClick={() => go(0)} hint="↵">
               de novo
             </Resposta>
+            {/* acabou a conversa, o disco do dia continua: a banca é o próximo passo */}
+            <Resposta href="/classicos" primary>o disco de hoje, no clássico</Resposta>
             {endReplies ?? <Resposta href="/discovery">seguir descobrindo</Resposta>}
             {/* a retrospectiva mora no fim do fio: é ele contando o ano, depois de contar a semana */}
             <Resposta href="/year">teu ano, em capítulos</Resposta>

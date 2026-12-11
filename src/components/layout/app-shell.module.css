@@ -33,7 +33,8 @@
   /* oito telas: o respiro aperta um pouco pra "ajustes" caber até o caderno assumir, em 920px */
   gap: clamp(12px, 1.6vw, 28px);
   margin-left: auto;
-  overflow-x: auto;
+  /* quatro entradas cabem: sem rolagem, a folha de "tua escuta" pode pendurar pra fora */
+  overflow: visible;
   scrollbar-width: thin;
   scrollbar-color: var(--fio-2) transparent;
   padding-bottom: 4px;
@@ -73,7 +74,22 @@
 
 .logout {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
+
+/* ajustes mora no canto, com o Sair: a mesma letra miúda, sublinhado em tinta quando é a tela */
+.conta {
+  font-size: 14px;
+  color: var(--tinta-3);
+  text-decoration: none;
+  padding: 10px 0;
+  border-bottom: 1.5px solid transparent;
+  transition: color var(--t-rapido), border-color var(--t-rapido);
+}
+.conta:hover { color: var(--tinta); }
+.conta[aria-current="page"] { color: var(--tinta); border-color: var(--tinta); }
 
 /* o botão do caderno e o próprio caderno só existem no celular */
 .menuToggle {
@@ -201,3 +217,37 @@
 @keyframes cadernoLinha { from { opacity: 0; transform: translateY(6px); font-variation-settings: "wdth" 125, "wght" 300; } }
 @media (prefers-reduced-motion: reduce) { .caderno li { animation: none; } .link { transition: none; } }
 
+
+/* "tua escuta": a entrada que junta as telas de números, e a folha que ela pendura */
+.escuta { position: relative; flex-shrink: 0; }
+button.link { font-family: inherit; background: none; border-width: 0 0 1.5px; border-style: solid; border-color: transparent; cursor: pointer; }
+.seta { display: inline-block; margin-left: 5px; font-size: 10px; transition: transform var(--t-rapido) var(--glide); }
+button.link[aria-expanded="true"] .seta { transform: rotate(180deg); }
+.folhaEscuta {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -18px;
+  z-index: 30;
+  width: min(340px, 80vw);
+  padding: 14px 18px 10px;
+  background: var(--papel);
+  border: 1px solid var(--fio-2);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .28);
+  transform-origin: 85% 0;
+  animation: penduraIn var(--t-medio) var(--glide) both;
+}
+.folhaTitulo { margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tinta-3); }
+.folhaEscuta ul { margin: 0; padding: 0; list-style: none; }
+.folhaEscuta li { border-top: 1px solid var(--fio); animation: cadernoLinha var(--t-medio) var(--glide) both; }
+.folhaEscuta a { display: block; padding: 10px 0; color: var(--tinta-2); text-decoration: none; }
+.folhaEscuta a:hover, .folhaEscuta a:focus-visible { color: var(--tinta); }
+.folhaNome { display: block; font-size: 22px; line-height: 1.05; font-variation-settings: "wdth" 72, "wght" 800; letter-spacing: -0.02em; transition: font-variation-settings var(--t-rapido) var(--glide); }
+.folhaEscuta a:hover .folhaNome { font-variation-settings: "wdth" 64, "wght" 860; }
+.folhaEscuta a[aria-current="page"] .folhaNome { color: var(--tinta); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.folhaNota { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.35; color: var(--tinta-3); }
+@keyframes penduraIn { from { opacity: 0; transform: translateY(-6px) rotate(-1.2deg) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .folhaEscuta, .folhaEscuta li { animation: none; } .seta { transition: none; } }
+
+/* no caderno do celular, os grupos ganham um título miúdo em cima da primeira tela deles */
+.caderno li[data-abre]::before { content: attr(data-abre); display: block; margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--fio); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tinta-3); font-variation-settings: "wdth" 100, "wght" 560; }
+.caderno li[data-grupo="conta"] a { font-size: clamp(26px, 8vw, 34px); }
