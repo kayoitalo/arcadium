@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
-import { ClassicsService } from "@/modules/classics/application/classics-service";
+import { ClassicsService, isDayKey, isMonthKey } from "@/modules/classics/application/classics-service";
 import { CLASSIC_GENRES } from "@/modules/classics/domain/catalog";
 import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
 
@@ -16,12 +16,18 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("REVIEW"), albumKey: z.string().min(1).max(80), rating: z.number().int().min(1).max(5), comment: z.string().max(REVIEW_MAX_CHARS).nullish() }).strict(),
 ]);
 
-/** O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores. Com `?arquivo=1`, só as manchetes de todas as edições que já passaram. */
+/**
+ * O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores.
+ * Com `?mes=AAAA-MM`, outro mês do calendário; com `?dia=AAAA-MM-DD`, as edições daquele dia, pra ler de novo.
+ */
 export async function GET(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
+  const params = new URL(request.url).searchParams, mes = params.get("mes"), dia = params.get("dia");
+  if ((mes !== null && !isMonthKey(mes)) || (dia !== null && !isDayKey(dia))) return NextResponse.json({ error: "Data fora do calendário." }, { status: 400, headers });
   try {
     const service = new ClassicsService();
-    if (new URL(request.url).searchParams.get("arquivo") === "1") return NextResponse.json({ edicoes: await service.archive(access.userId) }, { headers });
+    if (mes) return NextResponse.json({ month: await service.month(access.userId, mes) }, { headers });
+    if (dia) return NextResponse.json({ edicoes: await service.day(access.userId, dia) }, { headers });
     return NextResponse.json(await service.view(access.userId), { headers });
   } catch (error) {
     console.error("Classics API error:", error);

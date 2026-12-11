@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { artistMatches, dayProgress, trackIndex, type ClassicTrack, type Listen } from "./progress";
-import { pastHeadline, pastManchete, todayHeadline } from "./manchete";
+import { pastManchete, todayHeadline } from "./manchete";
 
 const tracks: ClassicTrack[] = [
   { name: "Wanna Be Startin' Somethin'", durationSec: 363 },
@@ -88,10 +88,6 @@ describe("manchete", () => {
   it("tacada é edição extra", () => {
     expect(todayHeadline({ ...base, progress: dayProgress(tracks, artists, emenda([0, 1, 2])), playing: -1 }).extra).toBe(true);
   });
-  it("edições anteriores", () => {
-    expect(pastHeadline("RAM", { heard: 7, total: 12, last: 6, breaks: 0, complete: false, tacada: false })).toBe("RAM para em 7 de 12");
-    expect(pastHeadline("Dirt", null)).toBe("Dirt ficou na banca");
-  });
 });
 
 describe("as manchetes próprias do disco", () => {
@@ -111,7 +107,7 @@ describe("as manchetes próprias do disco", () => {
   });
 });
 
-describe("a 2ª edição e o arquivo", () => {
+describe("a 2ª edição e as edições que passaram", () => {
   const sete: ClassicTrack[] = Array.from({ length: 7 }, (_, i) => ({ name: `F${i}`, durationSec: 300 }));
   const proprias = { estreia: "Chuva, sino e as *três notas do diabo*", tacada: "O diabo *não quebrou*" };
   it("antes do play, o chapéu diz que é a 2ª edição; tocando, conta o andamento como sempre", () => {
@@ -133,15 +129,25 @@ describe("a 2ª edição e o arquivo", () => {
     expect(p.completeAt).toBe(fechou);
     expect(p.lastAt).toBe(fechou + 900);
   });
-  it("o arquivo conta como o dia terminou, com o grifo e a tacada própria do disco", () => {
+  it("a edição que passou conta como o dia terminou, com o grifo e as manchetes do disco", () => {
     const fim = (over: Partial<{ heard: number; total: number; breaks: number; complete: boolean; tacada: boolean }>) => ({ heard: 7, total: 7, last: 6, breaks: 0, complete: true, tacada: false, ...over });
-    expect(pastManchete("Black Sabbath", fim({ tacada: true }), proprias)).toEqual({ chapeu: "edição extra", h: proprias.tacada });
+    expect(pastManchete("Black Sabbath", fim({ tacada: true }), proprias, sete)).toEqual({ chapeu: "edição extra", h: proprias.tacada, fina: "7 faixas, 35 minutos, sem parar.", extra: true });
     expect(pastManchete("Black Sabbath", fim({ tacada: true }), null).h).toBe("Black Sabbath de uma *tacada*");
-    expect(pastManchete("Black Sabbath", fim({ breaks: 2 }), proprias)).toEqual({ chapeu: "fechou", h: "Black Sabbath inteiro, *aos pedaços*" });
-    expect(pastManchete("RAM", fim({ heard: 7, total: 12, complete: false }))).toEqual({ chapeu: "pela metade", h: "RAM para em *7 de 12*" });
-    expect(pastManchete("Dirt", fim({ heard: 0, complete: false }))).toEqual({ chapeu: "ficou na banca", h: "Dirt *ficou na banca*" });
+    // fechou aos pedaços: a manchete é a do disco, o chapéu e a linha fina contam o placar
+    expect(pastManchete("Black Sabbath", fim({ breaks: 2 }), proprias)).toMatchObject({ chapeu: "fechou", h: proprias.estreia, fina: "7 de 7, com 2 quebras.", extra: false });
+    expect(pastManchete("Black Sabbath", fim({ breaks: 1 }), null)).toMatchObject({ h: "Black Sabbath inteiro, *aos pedaços*", fina: "7 de 7, com 1 quebra." });
+    expect(pastManchete("RAM", fim({ heard: 7, total: 12, complete: false, breaks: 1 }))).toMatchObject({ chapeu: "pela metade", h: "RAM para em *7 de 12*", fina: "7 faixas ouvidas de 12, com 1 quebra." });
+    expect(pastManchete("Dirt", fim({ heard: 0, total: 13, complete: false }))).toMatchObject({ chapeu: "ficou na banca", h: "Dirt *ficou na banca*", fina: "Nenhuma das 13 faixas tocou nesse dia." });
     expect(pastManchete("Dirt", null).chapeu).toBe("na gráfica");
-    // toda manchete do arquivo tem exatamente um grifo
+    // toda manchete de uma edição que passou tem exatamente um grifo
     for (const m of [pastManchete("A", null), pastManchete("A", fim({})), pastManchete("A", fim({ heard: 0 })), pastManchete("A", fim({ complete: false, heard: 3 }))]) expect(m.h.split("*")).toHaveLength(3);
+  });
+  it("o disco que fecha aos pedaços leva a manchete escrita pra ele", () => {
+    let at = t0;
+    const pulado = sete.map((t, i) => { const row = { artist: "X", track: t.name, at }; at += i === 3 ? 300 + 3600 : 300; return row; });
+    const p = dayProgress(sete, ["X"], pulado);
+    expect(p.complete && !p.tacada).toBe(true);
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1, proprias })).toMatchObject({ chapeu: "fechou", h: proprias.estreia });
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1 }).h).toBe("Black Sabbath inteiro, *aos pedaços*");
   });
 });

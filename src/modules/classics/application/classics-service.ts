@@ -10,7 +10,7 @@ import { loadNowPlaying } from "@/modules/listening/application/now-playing";
 import type { AlbumEditionProvider } from "@/modules/recommendations/domain/album-journey";
 import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre, type CollectionShelf } from "../domain/catalog";
 import { daysBetween, dayWindow, longDate, windowOf } from "../domain/calendar";
-import { pastHeadline, pastManchete, todayHeadline, type Manchete } from "../domain/manchete";
+import { pastManchete, todayHeadline, type Manchete } from "../domain/manchete";
 import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
 import { readStory, storyPrompt, type ClassicStory } from "../domain/story";
 import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
@@ -45,7 +45,7 @@ export interface ClassicsView {
   };
   /** A outra edição do dia: com a 2ª na folha, a 1ª, pra alternar entre os dois discos. */
   outra: ClassicsView["today"] | null;
-  month: { year: number; month: number; today: number; days: Array<{ day: number; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean; segunda: boolean }> };
+  month: ClassicMonth;
   season: { streak: number; complete: number; tacadas: number };
   collections: Array<{ key: string; shelf: CollectionShelf; name: string; pct: number; complete: number; albums: Array<{ key: string; title: string; artworkUrl: string | null; state: AlbumState }> }>;
   past: Array<{ dayKey: string; slot: number; day: number; editionNo: number; albumKey: string; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; rating: number | null }>;
@@ -55,8 +55,20 @@ export interface ClassicsView {
   liveDown: boolean;
 }
 
-/** Uma edição no arquivo: como a manchete ficou quando o dia fechou. */
-export interface ArchiveEntry { dayKey: string; slot: number; editionNo: number; albumKey: string; title: string; artist: string; chapeu: string; h: string; rating: number | null }
+/**
+ * Um mês do calendário: o disco de cada dia, e a 2ª edição como marca.
+ * `hoje` é o dia de hoje do leitor; `primeiro`, o mês da primeira edição,
+ * até onde dá pra voltar.
+ */
+export interface ClassicMonth {
+  year: number; month: number; today: number; hoje: string; primeiro: string;
+  days: Array<{ day: number; dayKey: string; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean; segunda: boolean }>;
+}
+
+/** Um mês no formato AAAA-MM. */
+export const isMonthKey = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+/** Um dia no formato AAAA-MM-DD. */
+export const isDayKey = (value: string) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`));
 
 type Row = Awaited<ReturnType<typeof prisma.classicDay.findMany>>[number];
 
@@ -192,18 +204,14 @@ export class ClassicsService {
       const progress = edition ? dayProgress(edition.tracks, artists, ouvidas) : emptyProgress();
       const index = edition && tocando ? trackIndex(edition.tracks, artists, tocando) : -1;
       const playing = edition && index >= 0 ? { index, track: edition.tracks[index].name } : null;
-      // a matéria escrita à mão vem primeiro; sem ela, a do Gemini guardada no dia
-      const curated = edition ? materiaDoDisco(album.key, edition.tracks) : null;
-      const story = curated ?? (row.story ? readStory(row.story, edition?.tracks.length ?? 0) : null);
-      const storySource: ClassicsView["today"]["storySource"] = curated ? "amigo" : story ? "gemini" : null;
+      const { story, storySource } = storyOf(row, album, edition);
       const segunda = rows.some((other) => other.id !== row.id && other.albumKey === row.albumKey && other.dayKey < row.dayKey);
       const headline = edition ? todayHeadline({ title: album.title, tracks: edition.tracks, progress, playing: playing?.index ?? -1, segunda, proprias: manchetesDoDisco(album.key), edicao2: row.slot > 0 })
         : { chapeu: row.slot > 0 ? "2ª edição" : "hoje nas bancas", h: `${album.title} chega *hoje*`, fina: "A edição está saindo da gráfica: a ordem das faixas chega em instantes.", extra: false };
       return {
         dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: editionNo(row),
         slot: row.slot, podeSegunda: Boolean(edition) && row.id === today.id && row.slot < MAX_SLOT && progress.complete,
-        album: { key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], genreKey: album.genre, why: album.why },
-        edition, progress, playing, headline,
+        album: albumOf(album), edition, progress, playing, headline,
         story, storySource,
         storyStatus: row.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
       };
@@ -214,13 +222,7 @@ export class ClassicsService {
 
     const resultFor = (row: Row) => (row.id === today.id ? todayResult : resultFrom(row));
 
-    const monthPrefix = window.dayKey.slice(0, 7);
-    // o calendário mostra o disco do dia; a 2ª edição vira uma marca no quadradinho
-    const month = rows.filter((row) => row.slot === 0 && row.dayKey.startsWith(monthPrefix)).map((row) => ({
-      day: Number(row.dayKey.slice(8)), albumKey: row.albumKey, title: classicByKey(row.albumKey)?.title ?? row.albumKey,
-      artworkUrl: editionOf(row)?.artworkUrl ?? null, state: stateOf(resultFor(row)), today: row.dayKey === window.dayKey,
-      segunda: rows.some((other) => other.dayKey === row.dayKey && other.slot > 0),
-    }));
+    const month = monthOf(rows, window.dayKey.slice(0, 7), window.dayKey, resultFor);
 
     const streak = sequencia(rows.map((row) => ({ dayKey: row.dayKey, heard: resultFor(row)?.heard ?? 0 })), window.dayKey);
     const results = rows.map(resultFor);
@@ -241,8 +243,9 @@ export class ClassicsService {
     // as edições de hoje vão pra pilha pela folha, que sabe qual delas está aberta
     const past = rows.filter((row) => row.dayKey !== window.dayKey).slice(-5).map((row) => {
       const result = resultFrom(row), title = classicByKey(row.albumKey)?.title ?? row.albumKey;
+      const manchete = pastManchete(title, result, manchetesDoDisco(row.albumKey)).h.replace(/\*/g, "");
       return { dayKey: row.dayKey, slot: row.slot, day: Number(row.dayKey.slice(8)), editionNo: editionNo(row), albumKey: row.albumKey, title,
-        artworkUrl: editionOf(row)?.artworkUrl ?? null, headline: pastHeadline(title, result), state: stateOf(result), progress: result ? result.heard / Math.max(1, result.total) : 0, rating: reviews.get(row.albumKey)?.rating ?? null };
+        artworkUrl: editionOf(row)?.artworkUrl ?? null, headline: manchete, state: stateOf(result), progress: result ? result.heard / Math.max(1, result.total) : 0, rating: reviews.get(row.albumKey)?.rating ?? null };
     });
 
     const next = proximoDisco(historyOf(rows), nextGenre, album.genre, window.dayKey);
@@ -250,7 +253,7 @@ export class ClassicsService {
     return {
       today: atual,
       outra: primeira ? montar(primeira) : null,
-      month: { year: window.year, month: window.month, today: window.day, days: month },
+      month,
       season, collections, past,
       tomorrow: { genre: nextGenre, label: GENRE_LABEL[nextGenre], title: next.title, artist: next.artist },
       updatedAt: new Date().toISOString(),
@@ -300,20 +303,53 @@ export class ClassicsService {
     return true;
   }
 
-  /** O arquivo: a manchete de cada edição que já passou, da mais nova pra mais velha. Só leitura. */
-  async archive(userId: string, now = new Date()): Promise<ArchiveEntry[]> {
+  /** Outro mês do calendário, pra voltar nas edições antigas. Hoje, se cair nele, conta o que o banco já fechou. */
+  async month(userId: string, monthKey: string, now = new Date()): Promise<ClassicMonth> {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
     const window = dayWindow(now, user?.timezone);
-    // aberto depois da meia-noite, antes da folha: o dia de ontem ainda precisa fechar a conta
     await this.closePastDays(userId, window.dayKey);
     const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
-    const ratings = new Map((await prisma.classicReview.findMany({ where: { userId }, select: { albumKey: true, rating: true } })).map((review) => [review.albumKey, review.rating]));
-    // a edição que está na folha agora ainda não é passado
-    const current = rows.filter((row) => row.dayKey === window.dayKey).at(-1);
-    return rows.map((row, index) => ({ row, editionNo: index + 1 })).filter(({ row }) => row.id !== current?.id).reverse().map(({ row, editionNo }) => {
-      const album = classicByKey(row.albumKey), title = album?.title ?? row.albumKey;
-      const { chapeu, h } = pastManchete(title, resultFrom(row), manchetesDoDisco(row.albumKey));
-      return { dayKey: row.dayKey, slot: row.slot, editionNo, albumKey: row.albumKey, title, artist: album?.artist ?? "", chapeu, h, rating: ratings.get(row.albumKey) ?? null };
+    return monthOf(rows, monthKey, window.dayKey, resultFrom);
+  }
+
+  /**
+   * Uma edição que já passou, inteira, pra ler de novo: a primeira página
+   * como o dia terminou, a matéria, o boletim, o placar e a crítica. As faixas
+   * ouvidas são contadas de novo pelo histórico daquele dia; a manchete segue
+   * o placar que ficou guardado. Hoje não entra: hoje é a folha.
+   */
+  async day(userId: string, dayKey: string, now = new Date()): Promise<Array<ClassicsView["today"]>> {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const window = dayWindow(now, user?.timezone);
+    if (dayKey >= window.dayKey) return [];
+    await this.closePastDays(userId, window.dayKey);
+    const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
+    const doDia = rows.filter((row) => row.dayKey === dayKey);
+    if (!doDia.length) return [];
+    const reviews = new Map((await prisma.classicReview.findMany({ where: { userId } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
+
+    // o histórico do dia: recente, com o provedor junto (o sync atrasa); sem resposta dele, o que o banco tem
+    const { start, end } = windowOf(dayKey, doDia[0].timezone);
+    const recent = Date.now() - end.getTime() < CLOSE_WITH_LIVE_MS;
+    const listens = recent ? await this.closingListens(userId, start, end).catch(() => this.storedListens(userId, start, end)) : await this.storedListens(userId, start, end);
+    const primeira = doDia.find((row) => row.slot === 0), segunda = doDia.find((row) => row.slot > 0);
+    const partes = primeira && segunda ? partir(primeira, segunda, listens) : null;
+
+    return doDia.map((row) => {
+      const album = classicByKey(row.albumKey) ?? CLASSICS[0];
+      const edition = editionOf(row);
+      const ouvidas = !partes ? listens : row.slot > 0 ? partes.segunda : partes.primeira;
+      const progress = edition ? dayProgress(edition.tracks, [album.artist, edition.artistName], ouvidas) : emptyProgress();
+      const result = resultFrom(row) ?? (edition ? resultOf(progress, edition.tracks.length) : null);
+      const { story, storySource } = storyOf(row, album, edition);
+      const nextGenre: ClassicGenre = isGenre(row.nextGenre) ? row.nextGenre : "mistura";
+      return {
+        dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: rows.findIndex((other) => other.id === row.id) + 1,
+        slot: row.slot, podeSegunda: false,
+        album: albumOf(album), edition, progress, playing: null,
+        headline: pastManchete(album.title, result, manchetesDoDisco(album.key), edition?.tracks ?? []),
+        story, storySource, storyStatus: row.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
+      };
     });
   }
 
@@ -559,3 +595,25 @@ function historyOf(rows: Row[]): PickHistory[] {
 function shiftDay(dayKey: string, delta: number) {
   return new Date(Date.parse(`${dayKey}T12:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
 }
+
+/** O calendário de um mês: o disco do dia em cada quadradinho; a 2ª edição vira uma marca nele. */
+function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (row: Row) => DayResult | null): ClassicMonth {
+  const [year, month] = monthKey.split("-").map(Number);
+  const days = rows.filter((row) => row.slot === 0 && row.dayKey.startsWith(`${monthKey}-`)).map((row) => ({
+    day: Number(row.dayKey.slice(8)), dayKey: row.dayKey, albumKey: row.albumKey, title: classicByKey(row.albumKey)?.title ?? row.albumKey,
+    artworkUrl: editionOf(row)?.artworkUrl ?? null, state: stateOf(resultFor(row)), today: row.dayKey === todayKey,
+    segunda: rows.some((other) => other.dayKey === row.dayKey && other.slot > 0),
+  }));
+  const today = todayKey.startsWith(`${monthKey}-`) ? Number(todayKey.slice(8)) : monthKey < todayKey ? 32 : 0;
+  return { year, month, today, hoje: todayKey, primeiro: (rows[0]?.dayKey ?? todayKey).slice(0, 7), days };
+}
+
+/** A matéria da edição: a escrita à mão vem primeiro; sem ela, a do Gemini guardada no dia. */
+function storyOf(row: Row, album: ClassicAlbum, edition: ClassicEdition | null): { story: ClassicStory | null; storySource: ClassicsView["today"]["storySource"] } {
+  const curated = edition ? materiaDoDisco(album.key, edition.tracks) : null;
+  const story = curated ?? (row.story ? readStory(row.story, edition?.tracks.length ?? 0) : null);
+  return { story, storySource: curated ? "amigo" : story ? "gemini" : null };
+}
+
+const albumOf = (album: ClassicAlbum): ClassicsView["today"]["album"] =>
+  ({ key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], genreKey: album.genre, why: album.why });
