@@ -29,7 +29,7 @@ export async function GET(request: Request) {
         startsAt: true, endsAt: true, status: true, selectorVersion: true, personalized: true, createdAt: true } })
       : cursor.section === 8 ? await prisma.weeklyJourneyEntry.findMany({ ...page, where: { createdAt: { lte: until }, ...(cursor.after ? { id: { gt: cursor.after } } : {}),
         journey: { userId: access.userId } }, select: { id: true, journeyId: true, position: true, snapshot: true, exposedAt: true, sessionId: true, createdAt: true } })
-      : await prisma.classicDay.findMany({ ...page, where: own, select: { id: true, dayKey: true, timezone: true, albumKey: true, genre: true, nextGenre: true, edition: true, story: true, result: true, createdAt: true } });
+      : await prisma.classicDay.findMany({ ...page, where: own, select: { id: true, dayKey: true, slot: true, timezone: true, albumKey: true, genre: true, nextGenre: true, edition: true, story: true, result: true, createdAt: true } });
     const records = rows.slice(0, 100).map((row) => {
       if (cursor.section === 8 && "snapshot" in row) {
         const { snapshot, ...record } = row;
