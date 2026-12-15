@@ -180,7 +180,11 @@
 .fx[data-foco] .fxT small { display: block; }
 .cl { font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; border: 1.5px solid var(--preto); padding: 0 4px; margin-left: 6px; vertical-align: .25em; font-variation-settings: "wdth" 90, "wght" 760; white-space: nowrap; }
 .fxD { font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.fxS { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza); }
+/* o status vai na mesma linha da duração: o boletim de 21 faixas não dobra de altura */
+.fxS { margin-right: 6px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza); }
+/* faixa com nota do amigo: um sinal discreto no número; a nota abre ao passar o mouse (ou com a faixa no ar) */
+.fx[data-nota] .fxN::after { content: "+"; margin-left: 1px; color: var(--preto); font-variation-settings: "wdth" 90, "wght" 800; }
+.fx[data-nota][data-foco] .fxN::after { content: none; }
 .fx[data-ok] .fxS, .fx[data-ao] .fxS { color: var(--preto); font-variation-settings: "wdth" 90, "wght" 760; }
 .fx[data-ao]::after { content: ""; position: absolute; left: 32px; bottom: -1px; height: 2px; width: calc((100% - 32px) * var(--p, 0)); background: var(--preto); }
 /* o placar do letreiro: algarismo gigante que corre até o valor, com o total vazado */
@@ -249,7 +253,8 @@
 .grupo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .aviso { font-size: 12.5px; color: var(--cinza); margin: 8px 0 0; }
 /* a 2ª edição: o convite pra puxar o disco de amanhã, quando o de hoje fechou */
-.segunda { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; font-size: 14px; color: var(--cinza); }
+.segunda { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; align-items: center; border: 2px solid var(--preto); padding: 10px 14px; font-size: 14px; color: var(--preto); }
+.segunda b { font-weight: inherit; text-transform: uppercase; letter-spacing: .06em; font-variation-settings: "wdth" 90, "wght" 800; }
 
 /* as duas edições de hoje: a aberta em negativo, a outra a um clique */
 .edicoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; border: 2px solid var(--preto); }

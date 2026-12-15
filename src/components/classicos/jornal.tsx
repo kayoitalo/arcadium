@@ -408,6 +408,8 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
 
   // ── o relógio de cada quadro: minutos do placar, teleprompter, a tira, o letreiro e a foto ──
   const relogioRef = useRef<HTMLSpanElement>(null), olRef = useRef<HTMLOListElement>(null), trilhoRef = useRef<HTMLDivElement>(null);
+  // o letreiro para com o mouse em cima, pra dar pra ler
+  const letreiroParado = useRef(false);
   const vivoTxtRef = useRef<HTMLSpanElement>(null), segTempoRef = useRef<HTMLSpanElement>(null);
   const fotoCv = useRef<HTMLCanvasElement>(null);
   const [minutos, setMinutos] = useState(Math.floor(today.progress.heardSec / 60));
@@ -442,7 +444,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
       if (vivoTxtRef.current && d.playingIndex >= 0 && d.tracks[d.playingIndex]) { const t = d.tracks[d.playingIndex]; vivoTxtRef.current.textContent = `No ar: ${dois(d.playingIndex + 1)} ${t.name} · ${mmss(t.durationSec * pos)} de ${mmss(t.durationSec)}`; }
       // letreiro
       const tr = trilhoRef.current;
-      if (tr && !reduz) { const larg = (tr.firstElementChild as HTMLElement | null)?.offsetWidth || 1; off -= dt * 0.055; if (off <= -larg) off += larg; tr.style.transform = `translateX(${off.toFixed(1)}px)`; }
+      if (tr && !reduz && !letreiroParado.current) { const larg = (tr.firstElementChild as HTMLElement | null)?.offsetWidth || 1; off -= dt * 0.055; if (off <= -larg) off += larg; tr.style.transform = `translateX(${off.toFixed(1)}px)`; }
       // foto: o disco sai da capa e gira quando toca; mais tinta conforme ouve; nítida no fim
       const foto = fotoRef.current, cv = fotoCv.current;
       if (foto && cv) {
@@ -515,7 +517,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
           <div className={`${styles.ticker} ${styles.imprime}`} style={{ animationDelay: "200ms" }} aria-hidden="true">
             {/* o último pedido falhou: a folha na tela é a da última vez que deu certo, e isso tem que estar escrito */}
             <span className={`${styles.vivo} ${styles.caps}`} data-ao={(vivo && !semSinal) || undefined}>{leitura ? "do arquivo" : atualizando ? "atualizando…" : semSinal ? `sem sinal desde ${new Date(view.updatedAt).toTimeString().slice(0, 5)}` : vivo ? "ao vivo" : `atualizado às ${new Date(view.updatedAt).toTimeString().slice(0, 5)}`}</span>
-            <div className={styles.corre}><div ref={trilhoRef} className={styles.trilho}>{[0, 1].map((g) => <div key={g}>{linhasTicker.map((l, i) => <span key={i} ref={i === 0 && g === 0 ? vivoTxtRef : undefined}>{l}</span>)}</div>)}</div></div>
+            <div className={styles.corre} onMouseEnter={() => { letreiroParado.current = true; }} onMouseLeave={() => { letreiroParado.current = false; }}><div ref={trilhoRef} className={styles.trilho}>{[0, 1].map((g) => <div key={g}>{linhasTicker.map((l, i) => <span key={i} ref={i === 0 && g === 0 ? vivoTxtRef : undefined}>{l}</span>)}</div>)}</div></div>
           </div>
 
           {view.outra && <Edicoes view={view} onVer={onVer} rotulo={leitura ? `Edições de ${today.date}` : "Edições de hoje"} />}
@@ -582,10 +584,10 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
                 <div className={styles.prompter} id="classicos-prompter" data-solto={!vivo || undefined}><ol ref={olRef} aria-label={`Faixas de ${today.album.title}`}>
                   {tracks.map((t, i) => { const ao = i === playingIndex, ok = heardSet.has(i); return (
                     <li key={i} ref={(el) => { lisRef.current[i] = el; }} className={styles.fx} data-foco={i === foco || undefined}
-                      onMouseEnter={vivo ? undefined : () => setMira(i)} onMouseLeave={vivo ? undefined : () => setMira(null)} data-ao={ao || undefined} data-ok={ok || undefined}>
+                      onMouseEnter={vivo ? undefined : () => setMira(i)} onMouseLeave={vivo ? undefined : () => setMira(null)} data-ao={ao || undefined} data-ok={ok || undefined} data-nota={notas.has(i) || undefined}>
                       <span className={styles.fxN}>{dois(i + 1)}</span>
                       <span className={styles.fxT}><b>{t.name}</b>{tres.has(i) && <span className={styles.cl}>não perde</span>}{notas.get(i) && <small>{notas.get(i)}</small>}</span>
-                      <span className={styles.fxD}>{mmss(t.durationSec)}<span className={styles.fxS}>{ao ? "no ar" : ok ? "✓ ouvida" : "—"}</span></span>
+                      <span className={styles.fxD}>{ao ? <span className={styles.fxS}>no ar</span> : ok && <span className={styles.fxS} role="img" aria-label="ouvida">✓</span>}{mmss(t.durationSec)}</span>
                     </li>); })}
                 </ol></div>
               </section>
@@ -614,14 +616,13 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
           <Pilha view={view} noite={noite} hojeQ={today.progress.heardSec / Math.max(1, total)} onVer={onVer} onAbrir={cal.onAbrir} />
 
           <div className={styles.bancas}>
-            <div>
-              <p>Amanhã nas bancas: {view.tomorrow.title}, {view.tomorrow.artist}</p>
-              {today.podeSegunda && <div className={styles.segunda}><span>{today.album.title} fechou. Não quer esperar até amanhã?</span><button type="button" className={styles.fb} disabled={puxando} onClick={onSegunda}>{puxando ? "rodando…" : "rodar a 2ª edição"}</button></div>}
-            </div>
+            <p>Amanhã nas bancas: {view.tomorrow.title}, {view.tomorrow.artist}</p>
             <div className={styles.grupo} role="group" aria-label="Caderno de amanhã">
               <span className={styles.caps} style={{ color: "var(--cinza)" }}>caderno de amanhã</span>
               {CLASSIC_GENRES.map((g) => <button key={g} type="button" className={styles.fb} aria-pressed={view.today.nextGenre === g} onClick={() => onGenre(g)}>{GENRE_LABEL[g]}</button>)}
             </div>
+            {/* a 2ª edição é de hoje: fica numa caixa à parte do amanhã, e diz qual disco ela puxa */}
+            {today.podeSegunda && <div className={styles.segunda}><span><b>2ª edição de hoje.</b> {today.album.title} fechou: {view.tomorrow.title} não precisa esperar até amanhã.</span><button type="button" className={styles.fb} disabled={puxando} onClick={onSegunda}>{puxando ? "rodando…" : `rodar ${view.tomorrow.title} hoje`}</button></div>}
           </div>
           </>}
         </div>
@@ -752,12 +753,18 @@ function Tabela({ view, onTroca }: { view: ClassicsView; onTroca: () => void }) 
   const [prateleira, setPrateleira] = useState<Prateleira>(comecadas.length ? "andamento" : "recortes");
   const linhas = prateleira === "andamento" ? comecadas : view.collections.filter((c) => c.shelf === prateleira);
   const posAntes = ordem.current;
+  // só desliza quando a ordem muda de verdade, e mede cada linha contra a própria tabela: medida contra a janela,
+  // qualquer redesenho no meio de uma rolagem (o mouse passando numa faixa) parecia troca de posição e a tabela inteira tremia
+  const sequencia = linhas.map((c) => c.key).join("|");
   useLayoutEffect(() => {
     const tb = tbody.current; if (!tb) return;
-    const agora = new Map([...tb.children].map((tr) => [(tr as HTMLElement).dataset.n ?? "", tr.getBoundingClientRect().top]));
+    const base = tb.getBoundingClientRect().top;
+    const agora = new Map([...tb.children].map((tr) => [(tr as HTMLElement).dataset.n ?? "", tr.getBoundingClientRect().top - base]));
     if (antes.current && !reduzido()) for (const tr of tb.children) { const n = (tr as HTMLElement).dataset.n ?? "", a = antes.current.get(n), b = agora.get(n); if (a != null && b != null && Math.abs(a - b) > 1) tr.animate([{ transform: `translateY(${a - b}px)` }, { transform: "none" }], { duration: 650, easing: "cubic-bezier(.22,1,.36,1)" }); }
-    antes.current = agora; ordem.current = new Map(linhas.map((c, i) => [c.key, i]));
-  }, [linhas]);
+    antes.current = agora;
+  }, [sequencia]);
+  // a posição de antes, pro "▲" de quem subiu: vale até o próximo redesenho, como sempre foi
+  useLayoutEffect(() => { ordem.current = new Map(linhas.map((c, i) => [c.key, i])); });
   const trocar = (p: Prateleira) => { antes.current = null; ordem.current = null; setPrateleira(p); onTroca(); };
   const tique = <svg viewBox="0 0 18 11" aria-hidden="true"><path d="M2 6 L7 10 L16 2" fill="none" stroke="#f3d31b" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
   const fechadas = view.collections.filter((c) => c.complete === c.albums.length).length;
