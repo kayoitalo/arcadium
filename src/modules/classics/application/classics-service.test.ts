@@ -362,3 +362,39 @@ describe("a data pedida ao calendário", () => {
     expect(isDayKey("2026-13-01")).toBe(false);
   });
 });
+
+describe("a capa animada da edição", () => {
+  const album = CLASSICS[0];
+  const edition = { collectionId: "42", albumName: album.title, artistName: album.artist, artworkUrl: null, sourceUrl: null, tracks: [{ name: "Faixa A", durationSec: 200 }] };
+  const linha = (ed: Record<string, unknown>) => ({ id: "d0", albumKey: album.key, edition: ed });
+  const video = { video: "https://mvod.itunes.apple.com/x.m3u8", poster: null };
+  const monta = async (resposta: unknown) => {
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    prisma.classicDay = { updateMany };
+    const find = vi.fn(async () => resposta as { video: string; poster: null } | null | undefined);
+    const service = new ClassicsService({} as never, {} as never, { find });
+    const ensureMotion = (row: unknown) => (service as unknown as { ensureMotion: (row: unknown) => Promise<{ edition: { motion?: unknown } }> }).ensureMotion(row);
+    return { updateMany, find, ensureMotion };
+  };
+
+  it("procura uma vez e guarda o vídeo na edição, presa ao mesmo disco", async () => {
+    const { updateMany, find, ensureMotion } = await monta(video);
+    const row = await ensureMotion(linha(edition));
+    expect(find).toHaveBeenCalledWith("42");
+    expect(row.edition.motion).toEqual(video);
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: "d0", albumKey: album.key }, data: { edition: { ...edition, motion: video } } });
+  });
+  it("disco sem vídeo fica gravado como null e não é procurado de novo", async () => {
+    const { updateMany, find, ensureMotion } = await monta(null);
+    expect((await ensureMotion(linha(edition))).edition.motion).toBeNull();
+    expect(updateMany).toHaveBeenCalledTimes(1);
+    await ensureMotion(linha({ ...edition, motion: null }));
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+  it("sem resposta (sem chave, rede), não grava: a próxima visita tenta de novo", async () => {
+    const { updateMany, ensureMotion } = await monta(undefined);
+    expect((await ensureMotion(linha(edition))).edition.motion).toBeUndefined();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+});

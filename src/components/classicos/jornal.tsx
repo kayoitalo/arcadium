@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { coverProxyUrl } from "@/lib/cover";
+import { Telinha } from "./telinha";
 import { readTint } from "@/lib/cover-tint";
 import { privateFetch } from "@/lib/http/private-fetch";
 import type { AlbumState, ClassicMonth, ClassicsView } from "@/modules/classics/application/classics-service";
@@ -486,6 +487,8 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
 
   const tempo = usePrevisao(view);
   const vivo = playingIndex >= 0;
+  // a capa animada só na folha do dia: o arquivo não tem nada no ar
+  const motion = leitura ? null : today.edition?.motion ?? null;
   const linhasTicker = leitura ? [
     `Edição de ${today.date}`, `Placar do dia: ${today.progress.heard.length} de ${tracks.length || "?"} faixas`,
     `${today.progress.breaks.length} ${today.progress.breaks.length === 1 ? "quebra" : "quebras"}`, `${today.album.title}, ${today.album.artist}, ${today.album.year}`,
@@ -524,11 +527,16 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
 
           <div className={styles.grade}>
             <article ref={leadRef} className={`${styles.lead} ${styles.imprime}`} style={{ animationDelay: "260ms" }}>
-              <span className={styles.chapeu}>{today.headline.chapeu}</span>
-              <h2 ref={mancheteRef} className={`${styles.manchete} ${extra ? styles.grande : ""}`} data-grifado={[...pen.started].some((id) => id.startsWith("grifo")) || undefined} aria-live="polite">
-                {partes.map((parte, j) => { const pal = parte.split(/(\s+)/).filter(Boolean).map((w, k) => (/^\s+$/.test(w) ? w : <span key={k} data-p className={styles.p}>{w}</span>)); return j % 2 ? <mark key={j}>{pal}</mark> : <span key={j}>{pal}</span>; })}
-              </h2>
-              <p className={styles.fina}>{today.headline.fina}</p>
+              <div className={motion ? styles.comTelinha : undefined}>
+                <div>
+                  <span className={styles.chapeu}>{today.headline.chapeu}</span>
+                  <h2 ref={mancheteRef} className={`${styles.manchete} ${extra ? styles.grande : ""}`} data-grifado={[...pen.started].some((id) => id.startsWith("grifo")) || undefined} aria-live="polite">
+                    {partes.map((parte, j) => { const pal = parte.split(/(\s+)/).filter(Boolean).map((w, k) => (/^\s+$/.test(w) ? w : <span key={k} data-p className={styles.p}>{w}</span>)); return j % 2 ? <mark key={j}>{pal}</mark> : <span key={j}>{pal}</span>; })}
+                  </h2>
+                  <p className={styles.fina}>{today.headline.fina}</p>
+                </div>
+                {motion && <Telinha motion={motion} vivo={vivo} titulo={today.album.title} />}
+              </div>
               <div className={styles.corpo}>
                 <div>
                   <figure className={styles.foto}>

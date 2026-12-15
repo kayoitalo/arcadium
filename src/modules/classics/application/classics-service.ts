@@ -2,6 +2,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { sameRecordingText } from "@/lib/music/recording-match";
 import { ItunesCatalogAdapter } from "@/modules/enrichment/infrastructure/itunes-catalog-adapter";
+import { AppleMusicMotionAdapter, type AlbumMotionProvider } from "@/modules/enrichment/infrastructure/apple-music-motion-adapter";
+import type { AlbumMotion } from "@/modules/enrichment/domain/album-motion";
 import { activeHistorySource, historyProvider } from "@/modules/listening/application/history-source";
 import { loadNowPlaying } from "@/modules/listening/application/now-playing";
 import type { AlbumEditionProvider } from "@/modules/recommendations/domain/album-journey";
@@ -50,6 +52,8 @@ export const spotifyDoClassico: ClassicSpotifyPort = {
 /** A edição do catálogo usada pra contar o dia. */
 export interface ClassicEdition {
   collectionId: string; albumName: string; artistName: string; artworkUrl: string | null; sourceUrl: string | null; tracks: ClassicTrack[];
+  /** A capa animada da Apple Music: `null` é "procurou e o disco não tem"; ausente, ainda não procurou. */
+  motion?: AlbumMotion | null;
 }
 
 export type AlbumState = "tacada" | "inteiro" | { heard: number; total: number } | null;
@@ -212,6 +216,7 @@ export class ClassicsService {
   constructor(
     private catalog: AlbumEditionProvider & Partial<Pick<ItunesCatalogAdapter, "artistEditions">> = new ItunesCatalogAdapter(),
     private spotify: ClassicSpotifyPort = spotifyDoClassico,
+    private motion: AlbumMotionProvider = new AppleMusicMotionAdapter(),
   ) {}
 
   async view(userId: string, now = new Date()): Promise<ClassicsView> {
@@ -587,12 +592,28 @@ export class ClassicsService {
    * no meio da busca não herda as faixas do anterior.
    */
   private async ensureEdition(row: Row): Promise<Row> {
-    if (row.edition) return row;
+    if (row.edition) return this.ensureMotion(row);
     const album = classicByKey(row.albumKey);
     const edition = album ? await this.resolveEdition(album).catch(() => null) : null;
     if (!edition) return row;
     const saved = await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey, edition: { equals: Prisma.DbNull } }, data: { edition: edition as unknown as Prisma.InputJsonValue } });
-    return saved.count ? { ...row, edition: edition as unknown as Row["edition"] } : (await prisma.classicDay.findUnique({ where: { id: row.id } })) ?? row;
+    return this.ensureMotion(saved.count ? { ...row, edition: edition as unknown as Row["edition"] } : (await prisma.classicDay.findUnique({ where: { id: row.id } })) ?? row);
+  }
+
+  /**
+   * A capa animada da edição, procurada uma vez e guardada nela. Sem resposta
+   * (sem chave do MusicKit, rede, token recusado) nada é gravado, e a próxima
+   * visita procura de novo; "não tem vídeo" fica gravado como `null`.
+   */
+  private async ensureMotion(row: Row): Promise<Row> {
+    const edition = editionOf(row);
+    if (!edition || edition.motion !== undefined) return row;
+    const motion = await this.motion.find(edition.collectionId).catch(() => undefined);
+    if (motion === undefined) return row;
+    const next: ClassicEdition = { ...edition, motion };
+    // a edição continua sendo a mesma que foi lida: outra aba trocando o disco no meio não ganha o vídeo deste
+    const saved = await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey }, data: { edition: next as unknown as Prisma.InputJsonValue } });
+    return saved.count ? { ...row, edition: next as unknown as Row["edition"] } : row;
   }
 
   /** A edição do disco na Apple: o tamanho original e o título igual primeiro; faixas-bônus no fim ficam de fora. */
