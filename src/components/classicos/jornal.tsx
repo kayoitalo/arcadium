@@ -534,7 +534,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
                     <canvas ref={fotoCv} role="img" aria-label={`Capa de ${today.album.title}, impressa ${Math.round((today.progress.heardSec / Math.max(1, total)) * 100)}%${vivo ? ", com o disco girando" : ""}`} />
                     <figcaption>{today.album.title}, {today.album.artist}, {today.album.year}.{today.edition?.sourceUrl && <> <a href={today.edition.sourceUrl} target="_blank" rel="noreferrer">Abrir no Apple Music</a></>}</figcaption>
                   </figure>
-                  {today.spotify && <NoSpotify disco={today.spotify} conta={view.spotify} proxima={proxima} leitura={leitura} />}
+                  {today.spotify && <NoSpotify disco={today.spotify} slot={today.slot} conta={view.spotify} proxima={proxima} leitura={leitura} />}
                   {today.story && today.story.tres.length > 0 && (
                     <aside className={styles.naoperde} aria-label={(today.progress.complete ? fizeram : naoPerde)(today.story.tres.length)}><h3>{(today.progress.complete ? fizeram : naoPerde)(today.story.tres.length)}</h3><ol>
                       {today.story.tres.map((t) => <li key={t.faixa}><span className={styles.nn}>{dois(t.faixa)}</span><p><button type="button" className={styles.cita} onClick={(e) => cita(t.faixa - 1, e.currentTarget)}>{tracks[t.faixa - 1]?.name}</button>, {t.por.replace(/\.$/, "")}.</p></li>)}

@@ -182,7 +182,8 @@ export async function spotifySearchAlbums(title: string, artist: string): Promis
   const response = await spotifyFetch(`${API}/search?${query}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!response.ok) return [];
+  // falhou não é "não achou": quem procura tenta de novo depois, em vez de marcar o disco como fora do Spotify
+  if (!response.ok) throw new Error(`Spotify search ${response.status}`);
   return readAlbumSearch(await response.json().catch(() => null));
 }
 

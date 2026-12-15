@@ -21,6 +21,9 @@ describe("o disco no Spotify", () => {
   it("não acha nada quando o Spotify não tem o disco", () => {
     expect(pickSpotifyAlbum([hit({ name: "Wish You Were Here" })], album)).toBeNull();
   });
+  it("num disco ao vivo, o remix do ao vivo continua de fora", () => {
+    expect(pickSpotifyAlbum([hit({ id: "remix", name: "Alive 2007 (Remixes)", artists: ["Daft Punk"], year: 2007, totalTracks: 12 })], { title: "Alive 2007", artist: "Daft Punk", year: 2007, tracks: 12, live: true })).toBeNull();
+  });
   it("num disco ao vivo, o ao vivo é o próprio disco", () => {
     expect(pickSpotifyAlbum([hit({ id: "vivo", name: "Alive 2007", artists: ["Daft Punk"], year: 2007, totalTracks: 12 })], { title: "Alive 2007", artist: "Daft Punk", year: 2007, tracks: 12, live: true })?.id).toBe("vivo");
   });
@@ -30,6 +33,10 @@ describe("as tocadas do Spotify no dia", () => {
   it("casam pelo nome, e pelo número da faixa quando o nome não bate mas o disco é o mesmo", () => {
     const ouvidas = spotifyOuvidas([play({ track: "Speak To Me - 2023 Remaster", at: 10 }), play({ track: "Breathe", trackNumber: 2, at: 100 }), play({ track: "Faixa de outro disco", albumId: "outro", trackNumber: 3, at: 400 })], tracks, artists, "dsotm");
     expect(ouvidas).toEqual([{ i: 0, at: 10 }, { i: 1, at: 100 }]);
+  });
+  it("pelo nome vale mesmo fora do disco achado, como no histórico, e o número da faixa não interfere", () => {
+    expect(spotifyOuvidas([play({ track: "Breathe", albumId: "coletanea", trackNumber: 7, at: 50 }), play({ track: "Speak To Me", albumId: null, trackNumber: 9, at: 60 })], tracks, artists, "dsotm"))
+      .toEqual([{ i: 1, at: 50 }, { i: 0, at: 60 }]);
   });
   it("o número da faixa só vale no disco 1 e dentro da edição", () => {
     expect(spotifyOuvidas([play({ track: "?", trackNumber: 2, discNumber: 2 }), play({ track: "?", trackNumber: 9 })], tracks, artists, "dsotm")).toEqual([]);

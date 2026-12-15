@@ -21,7 +21,8 @@ export interface SpotifyPlay { artist: string; artists: string[]; track: string;
 
 export interface SpotifyAlbumCandidate { id: string; uri: string; url: string; name: string; artists: string[]; year: number | null; totalTracks: number; albumType: string }
 
-const OUTRO_DISCO = /\b(remix(es|ed)?|reworks?|live|ao vivo|en vivo|tribute|tributo|karaoke|instrumentals?|covers?|sped up|slowed)\b/i;
+const AO_VIVO = /\b(live|ao vivo|en vivo)\b/i;
+const OUTRO_DISCO = /\b(remix(es|ed)?|reworks?|tribute|tributo|karaoke|instrumentals?|covers?|sped up|slowed)\b/i;
 
 export const readDaySpotify = (raw: unknown): DaySpotify | null => {
   if (!raw || typeof raw !== "object") return null;
@@ -37,7 +38,9 @@ export const readDaySpotify = (raw: unknown): DaySpotify | null => {
  */
 export function pickSpotifyAlbum(hits: SpotifyAlbumCandidate[], album: Pick<ClassicAlbum, "title" | "artist" | "year" | "tracks" | "live">): SpotifyAlbumCandidate | null {
   const titulo = recordingText(editionlessTitle(album.title));
-  const outro = (name: string) => !album.live && OUTRO_DISCO.test(name) && !OUTRO_DISCO.test(album.title);
+  // num disco ao vivo, o "live" no nome é o próprio disco; remix, tributo e karaokê continuam de fora
+  const marca = (name: string) => OUTRO_DISCO.test(name) || (!album.live && AO_VIVO.test(name));
+  const outro = (name: string) => marca(name) && !marca(album.title);
   const ok = hits.filter((hit) => hit.albumType !== "single" || album.tracks <= 3)
     .filter((hit) => hit.artists.some((artist) => artistMatches([album.artist], artist)))
     .filter((hit) => !outro(hit.name))

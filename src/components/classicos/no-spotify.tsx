@@ -27,7 +27,9 @@ export function useNoAr(ativo: boolean, dayKey: string, slot: number, onFaixaTer
       window.clearTimeout(timer);
       if (document.visibilityState === "visible") {
         try {
-          const response = await privateFetch("/api/classics/spotify", { cache: "no-store" });
+          const response = await privateFetch(`/api/classics/spotify?slot=${slot}`, { cache: "no-store" });
+          // não deu pra ler o Spotify não é "parou de tocar": fica o último que leu
+          if (!response.ok) throw new Error(String(response.status));
           const payload = await response.json().catch(() => null);
           const lido = payload?.noAr as { dayKey: string; slot: number; index: number; progressMs: number } | null | undefined;
           if (!vivo) return;
@@ -59,9 +61,10 @@ const PLAY_TEXTO: Record<string, string> = {
 /**
  * O disco no Spotify, embaixo da foto: tocar no aparelho da pessoa (a partir
  * da faixa que falta), guardar na biblioteca, abrir lá, ou ouvir aqui mesmo
- * no player do Spotify. Sem a conta ligada, ficam o abrir e o ouvir aqui.
+ * no player do Spotify. Sem a conta ligada, ou lendo do arquivo, ficam o
+ * abrir e o ouvir aqui.
  */
-export function NoSpotify({ disco, conta, proxima, leitura }: { disco: NonNullable<ClassicsView["today"]["spotify"]>; conta: SpotifyConta; proxima: number; leitura: boolean }) {
+export function NoSpotify({ disco, slot, conta, proxima, leitura }: { disco: NonNullable<ClassicsView["today"]["spotify"]>; slot: number; conta: SpotifyConta; proxima: number; leitura: boolean }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(disco.saved);
   const [ocupado, setOcupado] = useState(false);
@@ -72,7 +75,7 @@ export function NoSpotify({ disco, conta, proxima, leitura }: { disco: NonNullab
   const pede = async (action: "PLAY" | "SAVE") => {
     setOcupado(true); setAviso(null);
     try {
-      const response = await privateFetch("/api/classics/spotify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action === "PLAY" ? { action, position: proxima } : { action }) });
+      const response = await privateFetch("/api/classics/spotify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action === "PLAY" ? { action, slot, position: proxima } : { action, slot }) });
       const payload = await response.json().catch(() => null);
       if (action === "PLAY") setAviso(PLAY_TEXTO[payload?.outcome] ?? PLAY_TEXTO.erro);
       else if (payload?.saved) setGuardado(true);
@@ -85,7 +88,8 @@ export function NoSpotify({ disco, conta, proxima, leitura }: { disco: NonNullab
     <div className={styles.spotify}>
       <div className={styles.spotifyLinha}>
         {!leitura && conta === "conta" && <button type="button" className={styles.edicao2} disabled={ocupado} onClick={() => void pede("PLAY")}>{proxima > 0 ? `tocar da faixa ${proxima + 1}` : "tocar no Spotify"}</button>}
-        {conta === "conta" && (guardado ? <span className={styles.spotifyFeito}>✓ na tua biblioteca</span>
+        {/* do arquivo não guarda: o pedido age nas edições de hoje */}
+        {!leitura && conta === "conta" && (guardado ? <span className={styles.spotifyFeito}>✓ na tua biblioteca</span>
           : <button type="button" className={styles.edicao2} disabled={ocupado} onClick={() => void pede("SAVE")}>guardar no Spotify</button>)}
         <button type="button" className={styles.edicao2} aria-expanded={aqui} onClick={() => setAqui((v) => !v)}>{aqui ? "fechar o player" : "ouvir aqui"}</button>
         <a className={styles.edicao2} href={disco.url} target="_blank" rel="noreferrer">abrir no Spotify</a>

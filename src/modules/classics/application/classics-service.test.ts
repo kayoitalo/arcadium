@@ -201,6 +201,19 @@ describe("a 2ª edição", () => {
     expect(create).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
+  it("quem só tem o Spotify: as tocadas de agora entram antes de decidir, mesmo sem visita no meio pra guardar", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const spotify = { albumId: "sp", uri: "spotify:album:sp", url: "https://open.spotify.com/album/sp", ouvidas: [] };
+    const { create, updateMany } = await monta([linha({ spotify })], []);
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, Record<string, unknown>> };
+    prisma.providerConnection.findFirst = async () => ({ id: "c1" });
+    const toca = (track: string, at: string) => ({ artist: album.artist, artists: [album.artist], track, at: Date.parse(at) / 1000, albumId: "sp", trackNumber: 1, discNumber: 1 });
+    const port = { catalogo: () => false, conta: async () => "conta" as const, recentes: async () => [toca("Faixa A", `${dia}T12:00:00Z`), toca("Faixa B", `${dia}T12:04:00Z`)], agora: async () => null, procurar: async () => null, guardado: async () => null };
+    expect(await new ClassicsService({} as never, port as never).segundaEdicao("u1", agora)).toBe(true);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: "d0", updatedAt: agora }), data: { spotify: expect.objectContaining({ ouvidas: [expect.objectContaining({ i: 0 }), expect.objectContaining({ i: 1 })] }) } }));
+    expect(create).toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
   it("duas abas juntas: a segunda desiste quieta; qualquer outra falha do banco aparece", async () => {
     vi.stubEnv("LISTENBRAINZ_USERNAME", "");
     const corrida = await monta([linha()], ["Faixa A", "Faixa B"], Object.assign(new Error("unique"), { code: "P2002" }));
