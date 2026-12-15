@@ -51,6 +51,8 @@ model ClassicDay {
   story       Json?
   /// O dia fechado: o progresso congelado depois que o dia passou
   result      Json?
+  /// Do Spotify, só pra contar este dia: o disco achado lá e as faixas dele ouvidas por lá (índice e hora). Apagado ao desconectar.
+  spotify     Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

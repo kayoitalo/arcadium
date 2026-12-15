@@ -10,7 +10,6 @@ export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("GENRE"), genre: z.enum(CLASSIC_GENRES) }).strict(),
-  z.object({ action: z.literal("STORY") }).strict(),
   z.object({ action: z.literal("SHUFFLE") }).strict(),
   z.object({ action: z.literal("SEGUNDA") }).strict(),
   z.object({ action: z.literal("REVIEW"), albumKey: z.string().min(1).max(80), rating: z.number().int().min(1).max(5), comment: z.string().max(REVIEW_MAX_CHARS).nullish() }).strict(),
@@ -35,7 +34,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Escolher o caderno de amanhã, sortear outro disco pra hoje (antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou), dar nota a um disco, ou pedir a matéria do dia ao Gemini (uma vez por dia). */
+/** Escolher o caderno de amanhã, sortear outro disco pra hoje (antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou) ou dar nota a um disco. */
 export async function POST(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = body.safeParse(await request.json().catch(() => null));
@@ -45,10 +44,7 @@ export async function POST(request: Request) {
     if (parsed.data.action === "GENRE") await service.chooseGenre(access.userId, parsed.data.genre);
     else if (parsed.data.action === "SHUFFLE") await service.shuffle(access.userId);
     else if (parsed.data.action === "SEGUNDA") await service.segundaEdicao(access.userId);
-    else if (parsed.data.action === "REVIEW") {
-      if (!await service.review(access.userId, parsed.data.albumKey, parsed.data.rating, parsed.data.comment)) return NextResponse.json({ error: "Esse disco ainda não saiu no teu jornal." }, { status: 400, headers });
-    }
-    else await service.writeStory(access.userId);
+    else if (!await service.review(access.userId, parsed.data.albumKey, parsed.data.rating, parsed.data.comment)) return NextResponse.json({ error: "Esse disco ainda não saiu no teu jornal." }, { status: 400, headers });
     return NextResponse.json(await service.view(access.userId), { headers });
   } catch (error) {
     console.error("Classics API error:", error);

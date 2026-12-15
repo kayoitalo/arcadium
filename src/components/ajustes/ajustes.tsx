@@ -38,6 +38,7 @@ interface SpotifyStatus {
   reason?: string;
   /** Conectado de antes das Curtidas: falta a permissão de ler a biblioteca. */
   libraryMissing?: boolean;
+  classicMissing?: boolean;
 }
 
 interface EnrichmentCoverage {
@@ -404,12 +405,15 @@ export function Ajustes() {
             conectar, você leva links e um arquivo .m3u.
           </p>
           <p className={styles.small}>
-            A permissão pedida cria playlists e lê tuas Curtidas, que viram ponto de partida do Descobrir. Nada de lá
-            entra nas tuas estatísticas nem no que eu escrevo.
+            A permissão pedida cria playlists e lê tuas Curtidas, que viram ponto de partida do Descobrir. No Clássico,
+            o que tocou lá conta o disco do dia, e dá pra tocar e guardar o disco sem sair da folha. Nada de lá entra
+            nas tuas estatísticas nem no que eu escrevo.
           </p>
-          {spotify?.connected && spotify.libraryMissing && (
+          {spotify?.connected && (spotify.libraryMissing || spotify.classicMissing) && (
             <p className={styles.hint}>
-              Tua conexão é de antes das Curtidas. Reconecta pra eu poder partir delas no Descobrir.
+              {spotify.libraryMissing
+                ? "Tua conexão é de antes das Curtidas e do Clássico. Reconecta pra eu poder partir delas no Descobrir e contar o disco do dia."
+                : "Tua conexão é de antes do Clássico. Reconecta pra ele contar o disco do dia pelo Spotify."}
             </p>
           )}
           {spotify && !spotify.configured && <p className={styles.small}>{spotify.reason}</p>}
@@ -417,7 +421,7 @@ export function Ajustes() {
             <Respostas inline label="Spotify">
               {spotify.connected ? (
                 <>
-                  {spotify.libraryMissing && (
+                  {(spotify.libraryMissing || spotify.classicMissing) && (
                     <Resposta onClick={connectSpotify} disabled={busy}>
                       reconectar
                     </Resposta>

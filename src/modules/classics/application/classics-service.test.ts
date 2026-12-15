@@ -23,7 +23,7 @@ describe("a edição do disco", () => {
     const summary = (collectionId: string, albumName: string, trackCount: number) => ({ provider: "itunes", collectionId, storefront: "BR", artistName: "Pink Floyd", albumName, trackCount, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness: null });
     const lookupEdition = vi.fn(async (id: string) => ({ album: summary(id, "x", 10), tracks: Array.from({ length: 10 }, (_, i) => ({ ...t(`F${i}`), trackId: String(i), artistName: "Pink Floyd", number: i + 1, previewUrl: null, sourceUrl: null })) }));
     const catalog = { searchEditions: vi.fn(async () => []), artistEditions: vi.fn(async () => [summary("11", "The Dark Side of the Moon", 11), summary("10", "The Dark Side of the Moon (50th Anniversary) [Remastered]", 10)]), lookupEdition };
-    const edition = await new ClassicsService(catalog as never, { writeClassicStory: async () => null }).resolveEdition(classicByKey("dark-side")!);
+    const edition = await new ClassicsService(catalog as never).resolveEdition(classicByKey("dark-side")!);
     expect(catalog.artistEditions).toHaveBeenCalled();
     expect(lookupEdition).toHaveBeenCalledWith("10");
     expect(edition?.tracks).toHaveLength(10);
@@ -33,7 +33,7 @@ describe("a edição do disco", () => {
     const faixas = (sufixo: string) => Array.from({ length: 11 }, (_, i) => ({ ...t(`F${i}${sufixo}`), trackId: String(i), artistName: "Emicida", number: i + 1, previewUrl: null, sourceUrl: null }));
     const lookupEdition = vi.fn(async (id: string) => ({ album: summary(id, "AmarElo", 11), tracks: faixas(id === "vivo" ? " (Ao Vivo)" : "") }));
     const catalog = { searchEditions: vi.fn(async () => [summary("remix", "AmarElo (Remixes)", 11), summary("vivo", "AmarElo", 11), summary("estudio", "AmarElo", 11)]), lookupEdition };
-    const edition = await new ClassicsService(catalog as never, { writeClassicStory: async () => null }).resolveEdition(classicByKey("amarelo")!);
+    const edition = await new ClassicsService(catalog as never).resolveEdition(classicByKey("amarelo")!);
     expect(lookupEdition).not.toHaveBeenCalledWith("remix");
     expect(edition?.collectionId).toBe("estudio");
   });
@@ -42,7 +42,7 @@ describe("a edição do disco", () => {
     const summary = { provider: "itunes", collectionId: "acustico", storefront: "BR", artistName: album.artist, albumName: "Acústico MTV", trackCount: album.tracks, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness: null };
     const tracks = Array.from({ length: album.tracks }, (_, i) => ({ ...t(`Faixa ${i} (Ao Vivo)`), trackId: String(i), artistName: album.artist, number: i + 1, previewUrl: null, sourceUrl: null }));
     const catalog = { searchEditions: vi.fn(async () => [summary]), lookupEdition: vi.fn(async () => ({ album: summary, tracks })) };
-    const edition = await new ClassicsService(catalog as never, { writeClassicStory: async () => null }).resolveEdition(album);
+    const edition = await new ClassicsService(catalog as never).resolveEdition(album);
     expect(edition?.tracks).toHaveLength(album.tracks);
   });
 });
@@ -132,7 +132,7 @@ describe("a crítica do leitor", () => {
     const upsert = vi.fn(async () => ({}));
     prisma.classicDay = { findFirst: vi.fn(async ({ where }: { where: { albumKey: string } }) => (where.albumKey === "thriller" ? { id: "d1" } : null)) };
     prisma.classicReview = { upsert };
-    const service = new ClassicsService({} as never, { writeClassicStory: async () => null });
+    const service = new ClassicsService({} as never);
     expect(await service.review("u1", "rumours", 5, "nunca saiu")).toBe(false);
     expect(await service.review("u1", "thriller", 9)).toBe(false);
     expect(upsert).not.toHaveBeenCalled();
@@ -174,7 +174,7 @@ describe("a 2ª edição", () => {
     prisma.classicDay = { findUnique: async () => rows.find((row) => row.slot === 0) ?? null, findFirst: async () => rows.at(-1) ?? null, findMany: async () => rows, create, updateMany };
     prisma.listeningEvent = { findMany: async () => ouvidas.map((track, i) => ({ rawArtistName: album.artist, rawTrackName: track, playedAt: new Date(Date.parse(`${dia}T10:00:00Z`) + i * 200_000) })) };
     prisma.providerConnection = { findUnique: async () => null };
-    return { create, updateMany, service: new ClassicsService({} as never, { writeClassicStory: async () => null }) };
+    return { create, updateMany, service: new ClassicsService({} as never) };
   };
 
   it("só roda depois que o disco do dia fechou", async () => {
@@ -199,6 +199,31 @@ describe("a 2ª edição", () => {
     const { create, service } = await monta([linha({ result: { heard: 2, total: 2, last: 1, breaks: 0, complete: true, tacada: true } }), linha({ id: "d1", slot: 1 })], ["Faixa A", "Faixa B"]);
     expect(await service.segundaEdicao("u1", agora)).toBe(false);
     expect(create).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+  it("quem só tem o Spotify: as tocadas de agora entram antes de decidir, mesmo sem visita no meio pra guardar", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const spotify = { albumId: "sp", uri: "spotify:album:sp", url: "https://open.spotify.com/album/sp", ouvidas: [] };
+    const { create, updateMany } = await monta([linha({ spotify })], []);
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, Record<string, unknown>> };
+    prisma.providerConnection.findFirst = async () => ({ id: "c1" });
+    const toca = (track: string, at: string) => ({ artist: album.artist, artists: [album.artist], track, at: Date.parse(at) / 1000, albumId: "sp", trackNumber: 1, discNumber: 1 });
+    const port = { catalogo: () => false, conta: async () => "conta" as const, recentes: async () => [toca("Faixa A", `${dia}T12:00:00Z`), toca("Faixa B", `${dia}T12:04:00Z`)], agora: async () => null, procurar: async () => null, guardado: async () => null };
+    expect(await new ClassicsService({} as never, port as never).segundaEdicao("u1", agora)).toBe(true);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: "d0", updatedAt: agora }), data: { spotify: expect.objectContaining({ ouvidas: [expect.objectContaining({ i: 0 }), expect.objectContaining({ i: 1 })] }) } }));
+    expect(create).toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+  it("a busca do disco falhou: as tocadas contam assim mesmo, e o disco fica pra procurar depois", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const { create, updateMany } = await monta([linha()], []);
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, Record<string, unknown>> };
+    prisma.providerConnection.findFirst = async () => ({ id: "c1" });
+    const toca = (track: string, at: string) => ({ artist: album.artist, artists: [album.artist], track, at: Date.parse(at) / 1000, albumId: null, trackNumber: 0, discNumber: 1 });
+    const port = { catalogo: () => true, conta: async () => "conta" as const, recentes: async () => [toca("Faixa A", `${dia}T12:00:00Z`), toca("Faixa B", `${dia}T12:04:00Z`)], agora: async () => null, procurar: async () => { throw new Error("429"); }, guardado: async () => null };
+    expect(await new ClassicsService({} as never, port as never).segundaEdicao("u1", agora)).toBe(true);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { spotify: expect.objectContaining({ albumId: null, procurado: false, ouvidas: [expect.objectContaining({ i: 0 }), expect.objectContaining({ i: 1 })] }) } }));
+    expect(create).toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
   it("duas abas juntas: a segunda desiste quieta; qualquer outra falha do banco aparece", async () => {
@@ -254,7 +279,7 @@ describe("voltar numa edição que passou", () => {
     prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: 4, comment: "voltaria" }] };
     prisma.listeningEvent = { findMany: async () => ouvidas.map((o) => ({ rawArtistName: o.artist, rawTrackName: o.track, playedAt: new Date(o.at) })) };
     prisma.providerConnection = { findUnique: async () => null };
-    return new ClassicsService({} as never, { writeClassicStory: async () => null });
+    return new ClassicsService({} as never);
   };
   const fechou = { heard: 3, total: 3, last: 2, breaks: 1, complete: true, tacada: false };
   const pedidos: Array<Record<string, unknown>> = [];

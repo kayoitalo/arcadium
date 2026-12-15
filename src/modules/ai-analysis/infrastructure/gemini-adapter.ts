@@ -280,16 +280,6 @@ export class GeminiAdapter implements PackProvider {
     return JSON.parse(responseJson(result));
   }
 
-  /** A matéria do disco do dia na jornada dos clássicos: JSON cru, validado no serviço. */
-  async writeClassicStory(prompt: string, audit: AttemptAudit): Promise<unknown> {
-    if (!this.configured) throw new Error("GEMINI_API_KEY is not configured.");
-    // o teto conta o raciocínio do modelo também: com 2 mil, a matéria de um disco longo saía cortada no meio do JSON
-    const call: ModelCall = { model: this.modelName, config: { responseMimeType: "application/json", maxOutputTokens: 8_192, temperature: 0.5 } };
-    // 22s por modelo: o principal e o reserva cabem juntos nos 60s da rota, com folga pra gravar o resultado
-    const { result } = await this.generateWithRetry(call, prompt, 1, 22_000, audit);
-    return JSON.parse(responseJson(result));
-  }
-
   /**
    * O pacote de um período, numa chamada só: várias leituras, comentários
    * por disco do rack e frases pras outras telas. O app guarda e sorteia —
