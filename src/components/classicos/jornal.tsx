@@ -16,6 +16,7 @@ import { Conta } from "./conta";
 import { FotoDoDia, capaTipografica, carrega, cenaParada, folhaDe, imprime, pinta, tintaDe, type Fonte } from "./foto";
 import { previsaoDoDia } from "@/modules/classics/domain/previsao";
 import { Ceu } from "./ceu";
+import { NoSpotify, useNoAr } from "./no-spotify";
 import styles from "./jornal.module.css";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -178,10 +179,13 @@ export function Jornal() {
     document.getElementById("classicos-edicoes")?.scrollIntoView({ block: "nearest", behavior: reduzido() ? "auto" : "smooth" });
   }, [antiga]);
 
+  // uma faixa terminou no Spotify: a folha lê de novo pra contar ela
+  const recarregar = useCallback(() => { void carregar(); }, [carregar]);
+
   if (!mostrada) return <Rotativa erro={erro} noite={noite} />;
   const leitura = antiga !== null;
   // uma folha por edição: trocar de disco reimprime a página, sem herdar a festa da tacada da outra
-  return <Folha key={`${leitura ? "arq" : "hoje"}-${mostrada.today.dayKey}-${mostrada.today.slot}`} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar}
+  return <Folha key={`${leitura ? "arq" : "hoje"}-${mostrada.today.dayKey}-${mostrada.today.slot}`} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} onRecarregar={recarregar}
     cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu, naoVirou }} />;
 }
 
@@ -250,12 +254,16 @@ const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma
 const frac = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 
 /** A folha: a edição de hoje, ou uma que passou (`leitura`), com o mesmo papel e sem o que só vale pra hoje. */
-function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar }: { view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
+function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onRecarregar }: { view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onRecarregar: () => void }) {
   const { today } = view;
   const tracks = useMemo(() => today.edition?.tracks ?? [], [today.edition]);
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
   const heardSet = useMemo(() => new Set(today.progress.heard), [today.progress.heard]);
-  const playingIndex = today.playing?.index ?? -1;
+  // com o Spotify contando, o que toca vem de lá a cada 20 s, com a posição; sem ele, o que veio com a folha
+  const noAr = useNoAr(!leitura && view.spotify === "conta" && today.spotify !== null, today.dayKey, today.slot, onRecarregar);
+  const playingIndex = noAr !== undefined ? noAr?.index ?? -1 : today.playing?.index ?? -1;
+  // desde quando a faixa no ar começou, pela posição que o Spotify deu; sem posição, desde que a gente viu
+  const desdeNoAr = noAr ? noAr.lidoEm - noAr.progressMs : noAr === undefined && today.playing?.progressMs != null ? Date.parse(view.updatedAt) - today.playing.progressMs : null;
 
   const folhaRef = useRef<HTMLElement>(null);
   const [tint, setTint] = useState<string | null>(null);
@@ -291,7 +299,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
   // ── o que está no ar: desde quando a gente viu, pra estimar a posição ──
   // o relógio de cada quadro lê daqui: o laço de animação nasce uma vez e não pode ficar com o jornal da primeira leitura
   const tocando = useRef<{ index: number; desde: number }>({ index: -1, desde: 0 });
-  if (tocando.current.index !== playingIndex) tocando.current = { index: playingIndex, desde: Date.now() };
+  if (tocando.current.index !== playingIndex || (desdeNoAr !== null && Math.abs(tocando.current.desde - desdeNoAr) > 1_500)) tocando.current = { index: playingIndex, desde: desdeNoAr ?? Date.now() };
   const agora = useRef({ tracks, heardSec: today.progress.heardSec, heardSet });
   agora.current = { tracks, heardSec: today.progress.heardSec, heardSet };
   const posDe = () => { const { index, desde } = tocando.current, t = agora.current.tracks[index]; if (index < 0 || !t) return 0; return Math.min(0.97, (Date.now() - desde) / 1000 / t.durationSec); };
@@ -330,6 +338,8 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
   const [forcado, setForcado] = useState<number | null>(null);
   // a faixa sob o mouse, na tira ou no boletim solto: as duas pontas acendem juntas
   const [mira, setMira] = useState<number | null>(null);
+  // a faixa que falta: tocar no Spotify começa dela
+  const proxima = today.progress.complete || !today.progress.heard.length ? 0 : Math.max(0, tracks.findIndex((_, i) => i > today.progress.last && !heardSet.has(i)) >= 0 ? tracks.findIndex((_, i) => i > today.progress.last && !heardSet.has(i)) : tracks.findIndex((_, i) => !heardSet.has(i)));
   const foco = forcado ?? mira ?? (playingIndex >= 0 ? playingIndex : today.progress.complete ? tracks.length - 1 : Math.max(0, tracks.findIndex((_, i) => i > today.progress.last && !heardSet.has(i)) >= 0 ? tracks.findIndex((_, i) => i > today.progress.last && !heardSet.has(i)) : tracks.findIndex((_, i) => !heardSet.has(i))));
   const notas = useMemo(() => new Map((today.story?.notas ?? []).map((n) => [n.faixa - 1, n.nota])), [today.story]);
   const tres = useMemo(() => new Set((today.story?.tres ?? []).map((t) => t.faixa - 1)), [today.story]);
@@ -534,6 +544,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
                     <canvas ref={fotoCv} role="img" aria-label={`Capa de ${today.album.title}, impressa ${Math.round((today.progress.heardSec / Math.max(1, total)) * 100)}%${vivo ? ", com o disco girando" : ""}`} />
                     <figcaption>{today.album.title}, {today.album.artist}, {today.album.year}.{today.edition?.sourceUrl && <> <a href={today.edition.sourceUrl} target="_blank" rel="noreferrer">Abrir no Apple Music</a></>}</figcaption>
                   </figure>
+                  {today.spotify && <NoSpotify disco={today.spotify} conta={view.spotify} proxima={proxima} leitura={leitura} />}
                   {today.story && today.story.tres.length > 0 && (
                     <aside className={styles.naoperde} aria-label={(today.progress.complete ? fizeram : naoPerde)(today.story.tres.length)}><h3>{(today.progress.complete ? fizeram : naoPerde)(today.story.tres.length)}</h3><ol>
                       {today.story.tres.map((t) => <li key={t.faixa}><span className={styles.nn}>{dois(t.faixa)}</span><p><button type="button" className={styles.cita} onClick={(e) => cita(t.faixa - 1, e.currentTarget)}>{tracks[t.faixa - 1]?.name}</button>, {t.por.replace(/\.$/, "")}.</p></li>)}

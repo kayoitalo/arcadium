@@ -15,6 +15,39 @@ import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, ty
 import { readStory, storyPrompt, type ClassicStory } from "../domain/story";
 import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
 import { cleanReview, type ClassicReview } from "../domain/review";
+import { comSpotify, juntarOuvidas, pickSpotifyAlbum, readDaySpotify, spotifyOuvidas, type DaySpotify, type SpotifyAlbumCandidate, type SpotifyPlay } from "../domain/spotify";
+import { getConnectionStatus } from "@/modules/spotify/application/spotify-connection";
+import { spotifyAlbumSaved, spotifyNowPlaying, spotifyRecentlyPlayed, spotifySearchAlbums, type SpotifyNowPlaying } from "@/modules/spotify/application/spotify-player";
+import { isSpotifyCatalogConfigured } from "@/modules/spotify/infrastructure/spotify-catalog-token";
+
+/** O Spotify da pessoa no Clássico: conta o disco, ou está ligado sem as permissões dele (reconectar). */
+export type SpotifyConta = "conta" | "reconectar" | null;
+
+/** O que o Clássico usa do Spotify; trocável nos testes. */
+export interface ClassicSpotifyPort {
+  /** Dá pra procurar disco no catálogo (as chaves do app estão configuradas)? */
+  catalogo(): boolean;
+  conta(userId: string): Promise<SpotifyConta>;
+  procurar(title: string, artist: string): Promise<SpotifyAlbumCandidate[]>;
+  recentes(userId: string): Promise<SpotifyPlay[] | null>;
+  agora(userId: string): Promise<SpotifyNowPlaying | null>;
+  guardado(userId: string, uri: string): Promise<boolean | null>;
+}
+
+export const spotifyDoClassico: ClassicSpotifyPort = {
+  catalogo: isSpotifyCatalogConfigured,
+  async conta(userId) {
+    const status = await getConnectionStatus(userId).catch(() => null);
+    if (!status?.configured) return null;
+    if (status.connected) return status.classicMissing ? "reconectar" : "conta";
+    // a autorização caiu: a conexão continua lá, pedindo pra reconectar
+    return status.reason && status.displayName ? "reconectar" : null;
+  },
+  procurar: spotifySearchAlbums,
+  recentes: spotifyRecentlyPlayed,
+  agora: spotifyNowPlaying,
+  guardado: spotifyAlbumSaved,
+};
 
 /** A edição do catálogo usada pra contar o dia. */
 export interface ClassicEdition {
@@ -33,7 +66,10 @@ export interface ClassicsView {
     album: { key: string; title: string; artist: string; year: number; genre: string; genreKey: AlbumGenre; why: string };
     edition: ClassicEdition | null;
     progress: DayProgress;
-    playing: { index: number; track: string } | null;
+    /** A faixa no ar; com o Spotify, a posição exata dela quando a folha leu. */
+    playing: { index: number; track: string; progressMs: number | null } | null;
+    /** O disco no Spotify: pra tocar, guardar e abrir lá. `saved` só com a conta ligada. */
+    spotify: { uri: string; url: string; saved: boolean | null } | null;
     headline: Manchete;
     story: ClassicStory | null;
     /** De onde veio a matéria: escrita à mão pro disco, ou apurada pelo Gemini no dia. */
@@ -53,6 +89,8 @@ export interface ClassicsView {
   updatedAt: string;
   /** O provedor não respondeu nesta leitura: a folha mostra só o que o banco já tinha. */
   liveDown: boolean;
+  /** O Spotify da pessoa: conta o disco, pede pra reconectar, ou não está ligado. */
+  spotify: SpotifyConta;
 }
 
 /**
@@ -182,6 +220,7 @@ export class ClassicsService {
   constructor(
     private catalog: AlbumEditionProvider & Partial<Pick<ItunesCatalogAdapter, "artistEditions">> = new ItunesCatalogAdapter(),
     private gemini: Pick<GeminiAdapter, "writeClassicStory"> = new GeminiAdapter(),
+    private spotify: ClassicSpotifyPort = spotifyDoClassico,
   ) {}
 
   async view(userId: string, now = new Date()): Promise<ClassicsView> {
@@ -189,24 +228,34 @@ export class ClassicsService {
     const window = dayWindow(now, user?.timezone);
     // fecha os dias passados antes de escolher o de hoje: a repescagem precisa saber o que ficou na banca
     await this.closePastDays(userId, window.dayKey);
-    // a edição que está na folha: a 2ª, se já saiu; senão, o disco do dia
-    const today = await this.currentEdition(userId, window.dayKey, window.timezone);
+    // a edição que está na folha: a 2ª, se já saiu; senão, o disco do dia; com o disco achado no Spotify
+    let today = await this.ensureSpotifyAlbum(await this.currentEdition(userId, window.dayKey, window.timezone));
     const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
     const reviews = new Map((await prisma.classicReview.findMany({ where: { userId } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
+    const conta = await this.spotify.conta(userId).catch(() => null);
 
     const editionNo = (row: Row) => rows.findIndex((other) => other.id === row.id) + 1;
     const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
     // com a 2ª edição na folha, a 1ª continua à mão: o leitor alterna entre as duas
-    const primeira = today.slot > 0 ? rows.find((row) => row.dayKey === today.dayKey && row.slot === 0) ?? null : null;
+    let primeira = today.slot > 0 ? rows.find((row) => row.dayKey === today.dayKey && row.slot === 0) ?? null : null;
 
     // as audições do dia e o que toca agora, lidos uma vez pras duas edições
     let listens: Listen[] = [], liveDown = false;
-    let tocando: Awaited<ReturnType<typeof loadNowPlaying>> | null = null;
+    let tocando: { artist: string; track: string } | null = null, agora: SpotifyNowPlaying | null = null;
     if (editionOf(today) || (primeira && editionOf(primeira))) {
       const read = await this.dayListens(userId, window.start, window.end);
       listens = read.listens; liveDown = !read.liveOk;
-      tocando = await loadNowPlaying(userId).catch(() => null);
+      // com o Spotify contando: as tocadas de lá entram no dia de cada edição, e o que toca agora vem de lá, com a posição
+      if (conta === "conta") {
+        const plays = await this.spotify.recentes(userId).catch(() => null);
+        today = await this.guardarOuvidas(today, plays, window.start, window.end);
+        if (primeira) primeira = await this.guardarOuvidas(primeira, plays, window.start, window.end);
+        agora = await this.spotify.agora(userId).catch(() => null);
+      }
+      listens = comOuvidas(listens, [today, primeira]);
+      tocando = agora ?? await loadNowPlaying(userId).catch(() => null);
     }
+    const guardado = conta === "conta" && readDaySpotify(today.spotify)?.uri ? await this.spotify.guardado(userId, readDaySpotify(today.spotify)!.uri!).catch(() => null) : null;
 
     // com duas edições, cada uma conta as suas audições: a 1ª não muda depois de congelada
     const partes = primeira ? partir(primeira, today, listens) : null;
@@ -216,8 +265,12 @@ export class ClassicsService {
       const artists = edition ? [album.artist, edition.artistName] : [album.artist];
       const ouvidas = !partes ? listens : row.slot > 0 ? partes.segunda : partes.primeira;
       const progress = edition ? dayProgress(edition.tracks, artists, ouvidas) : emptyProgress();
-      const index = edition && tocando ? trackIndex(edition.tracks, artists, tocando) : -1;
-      const playing = edition && index >= 0 ? { index, track: edition.tracks[index].name } : null;
+      const daySpotify = readDaySpotify(row.spotify);
+      // pausado no Spotify não está no ar
+      const index = edition && tocando && (!agora || agora.isPlaying) ? indiceNoAr(edition.tracks, artists, tocando, agora, daySpotify?.albumId ?? null) : -1;
+      const playing = edition && index >= 0 ? { index, track: edition.tracks[index].name, progressMs: agora?.progressMs ?? null } : null;
+      const link = spotifyLink(row);
+      const spotify = link ? { ...link, saved: row.id === today.id ? guardado : null } : null;
       const { story, storySource } = storyOf(row, album, edition);
       const segunda = rows.some((other) => other.id !== row.id && other.albumKey === row.albumKey && other.dayKey < row.dayKey);
       const headline = edition ? todayHeadline({ title: album.title, tracks: edition.tracks, progress, playing: playing?.index ?? -1, segunda, proprias: manchetesDoDisco(album.key), edicao2: row.slot > 0 })
@@ -225,7 +278,7 @@ export class ClassicsService {
       return {
         dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: editionNo(row),
         slot: row.slot, podeSegunda: Boolean(edition) && row.id === today.id && row.slot < MAX_SLOT && progress.complete,
-        album: albumOf(album), edition, progress, playing, headline,
+        album: albumOf(album), edition, progress, playing, spotify, headline,
         story, storySource,
         storyStatus: row.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
       };
@@ -272,7 +325,70 @@ export class ClassicsService {
       tomorrow: { genre: nextGenre, label: GENRE_LABEL[nextGenre], title: next.title, artist: next.artist },
       updatedAt: new Date().toISOString(),
       liveDown,
+      spotify: conta,
     };
+  }
+
+  /**
+   * O que toca agora no Spotify, contra o disco que está na folha: a faixa e a
+   * posição. É o que a folha pergunta a cada 20 s com a aba à vista, sem
+   * reimprimir o jornal; null quando nada do disco toca.
+   */
+  async noAr(userId: string, now = new Date()): Promise<{ dayKey: string; slot: number; index: number; progressMs: number } | null> {
+    if (await this.spotify.conta(userId).catch(() => null) !== "conta") return null;
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const window = dayWindow(now, user?.timezone);
+    const row = await prisma.classicDay.findFirst({ where: { userId, dayKey: window.dayKey }, orderBy: { slot: "desc" } });
+    const edition = row && editionOf(row), album = row && classicByKey(row.albumKey);
+    if (!row || !edition || !album) return null;
+    const agora = await this.spotify.agora(userId).catch(() => null);
+    if (!agora?.isPlaying) return null;
+    const index = indiceNoAr(edition.tracks, [album.artist, edition.artistName], agora, agora, readDaySpotify(row.spotify)?.albumId ?? null);
+    return index >= 0 ? { dayKey: row.dayKey, slot: row.slot, index, progressMs: agora.progressMs } : null;
+  }
+
+  /** O disco que está na folha hoje, no Spotify: pra tocar e guardar. */
+  async discoNoSpotify(userId: string, now = new Date()): Promise<{ uri: string; url: string } | null> {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const window = dayWindow(now, user?.timezone);
+    const row = await prisma.classicDay.findFirst({ where: { userId, dayKey: window.dayKey }, orderBy: { slot: "desc" } });
+    const spotify = row ? readDaySpotify((await this.ensureSpotifyAlbum(row)).spotify) : null;
+    return spotify?.uri && spotify.url ? { uri: spotify.uri, url: spotify.url } : null;
+  }
+
+  /**
+   * O disco do dia no Spotify, procurado uma vez pelo catálogo (sem precisar
+   * da conta da pessoa). Não achou, fica marcado como não achado; o Spotify
+   * fora do ar, tenta na próxima visita.
+   */
+  private async ensureSpotifyAlbum(row: Row): Promise<Row> {
+    if (row.spotify || !this.spotify.catalogo()) return row;
+    const album = classicByKey(row.albumKey);
+    if (!album) return row;
+    const hits = await this.spotify.procurar(album.title, album.artist).catch(() => null);
+    if (!hits) return row;
+    const hit = pickSpotifyAlbum(hits, album);
+    const value: DaySpotify = { albumId: hit?.id ?? null, uri: hit?.uri ?? null, url: hit?.url ?? null, ouvidas: [] };
+    await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey, spotify: { equals: Prisma.DbNull } }, data: { spotify: value as unknown as Prisma.InputJsonValue } });
+    return { ...row, spotify: value as unknown as Row["spotify"] };
+  }
+
+  /**
+   * As tocadas do Spotify que são faixas do disco desta edição, guardadas no
+   * dia (índice e hora): o Spotify só entrega as últimas 50, e o dia precisa
+   * delas até fechar.
+   */
+  private async guardarOuvidas(row: Row, plays: SpotifyPlay[] | null, start: Date, end: Date): Promise<Row> {
+    const spotify = readDaySpotify(row.spotify), edition = editionOf(row), album = classicByKey(row.albumKey);
+    if (!plays?.length || !spotify || !edition || !album) return row;
+    const doDia = plays.filter((play) => play.at >= start.getTime() / 1000 - 600 && play.at < end.getTime() / 1000);
+    const novas = spotifyOuvidas(doDia, edition.tracks, [album.artist, edition.artistName], spotify.albumId);
+    const ouvidas = juntarOuvidas(spotify.ouvidas, novas);
+    if (ouvidas.length === spotify.ouvidas.length) return row;
+    const value: DaySpotify = { ...spotify, ouvidas };
+    // só grava se o dia ainda é deste disco: um "outro disco" no meio não herda as ouvidas do anterior
+    await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey }, data: { spotify: value as unknown as Prisma.InputJsonValue } });
+    return { ...row, spotify: value as unknown as Row["spotify"] };
   }
 
   /** O caderno de amanhã: vale pras duas edições do dia, o amanhã é um só. */
@@ -295,7 +411,7 @@ export class ClassicsService {
     const edition = editionOf(today), album = classicByKey(today.albumKey);
     if (today.slot >= MAX_SLOT || !edition || !album) return false;
     const { listens } = await this.dayListens(userId, window.start, window.end);
-    const progress = dayProgress(edition.tracks, [album.artist, edition.artistName], listens);
+    const progress = dayProgress(edition.tracks, [album.artist, edition.artistName], comOuvidas(listens, [today]));
     if (!progress.complete) return false;
     const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
     const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
@@ -348,7 +464,8 @@ export class ClassicsService {
     // o histórico do dia: recente, com o provedor junto (o sync atrasa); sem resposta dele, o que o banco tem
     const { start, end } = windowOf(dayKey, doDia[0].timezone);
     const recent = Date.now() - end.getTime() < CLOSE_WITH_LIVE_MS;
-    const listens = recent ? await this.closingListens(userId, start, end).catch(() => this.storedListens(userId, start, end)) : await this.storedListens(userId, start, end);
+    const lidas = recent ? await this.closingListens(userId, start, end).catch(() => this.storedListens(userId, start, end)) : await this.storedListens(userId, start, end);
+    const listens = comOuvidas(lidas, doDia);
     const primeira = doDia.find((row) => row.slot === 0), segunda = doDia.find((row) => row.slot > 0);
     const partes = primeira && segunda ? partir(primeira, segunda, listens) : null;
 
@@ -364,7 +481,7 @@ export class ClassicsService {
       return {
         dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: antes + index + 1,
         slot: row.slot, podeSegunda: false,
-        album: albumOf(album), edition, progress, playing: null,
+        album: albumOf(album), edition, progress, playing: null, spotify: spotifyLink(row),
         headline: pastManchete(album.title, result, manchetesDoDisco(album.key), edition?.tracks ?? []),
         story, storySource, storyStatus: row.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
       };
@@ -396,14 +513,14 @@ export class ClassicsService {
     const edition = editionOf(today), current = classicByKey(today.albumKey);
     if (edition && current) {
       const { listens } = await this.dayListens(userId, window.start, window.end);
-      if (dayProgress(edition.tracks, [current.artist, edition.artistName], listens).heard.length > 0) return false;
+      if (dayProgress(edition.tracks, [current.artist, edition.artistName], comOuvidas(listens, [today])).heard.length > 0) return false;
     }
     const history = await prisma.classicDay.findMany({ where: { userId }, select: { albumKey: true } });
     const used = new Set(history.map((row) => row.albumKey));
     const genre: ClassicGenre = isGenre(today.genre) ? today.genre : "mistura";
     const album = sortear(genre, used, random);
     if (!album) return false;
-    await prisma.classicDay.update({ where: { id: today.id }, data: { albumKey: album.key, edition: Prisma.DbNull, story: Prisma.DbNull, storyStatus: null } });
+    await prisma.classicDay.update({ where: { id: today.id }, data: { albumKey: album.key, edition: Prisma.DbNull, story: Prisma.DbNull, storyStatus: null, spotify: Prisma.DbNull } });
     return true;
   }
 
@@ -523,18 +640,26 @@ export class ClassicsService {
         // o sync é de hora em hora: o fim de um dia recente ainda pode não estar no banco, então lê o provedor também.
         // Sem resposta dele, espera a próxima visita em vez de congelar o dia pela metade.
         const recent = Date.now() - end.getTime() < CLOSE_WITH_LIVE_MS;
-        let listens = recent ? await this.closingListens(userId, start, end).catch(() => null) : await this.storedListens(userId, start, end);
+        // quem só tem o Spotify não tem provedor de histórico pra esperar: o dia fecha com o banco e as ouvidas guardadas
+        let listens = recent ? await this.closingListens(userId, start, end).catch(async () => (readDaySpotify(row.spotify)?.ouvidas.length && !(await this.temHistorico(userId)) ? this.storedListens(userId, start, end) : null))
+          : await this.storedListens(userId, start, end);
         if (!listens) continue;
+        const primeira = row.slot > 0 ? await prisma.classicDay.findUnique({ where: { userId_dayKey_slot: { userId, dayKey: row.dayKey, slot: 0 } } }) : null;
+        listens = comOuvidas(listens, [row, primeira]);
         // a 2ª edição conta só o que veio depois da faixa que fechou a 1ª
-        if (row.slot > 0) {
-          const primeira = await prisma.classicDay.findUnique({ where: { userId_dayKey_slot: { userId, dayKey: row.dayKey, slot: 0 } } });
-          if (primeira) listens = partir(primeira, row, listens).segunda;
-        }
+        if (primeira) listens = partir(primeira, row, listens).segunda;
         result = resultOf(dayProgress(edition.tracks, [album.artist, edition.artistName], listens), edition.tracks.length);
       }
       // duas visitas fechando o mesmo dia: vale a primeira, a outra não sobrescreve
       await prisma.classicDay.updateMany({ where: { id: row.id, result: { equals: Prisma.DbNull } }, data: { result: result as unknown as Prisma.InputJsonValue } });
     }
+  }
+
+  /** A pessoa tem de onde ler o histórico (ListenBrainz da configuração ou Last.fm ligado)? */
+  private async temHistorico(userId: string): Promise<boolean> {
+    const source = activeHistorySource();
+    if (source.username) return true;
+    return Boolean(await prisma.providerConnection.findUnique({ where: { userId_provider: { userId, provider: source.provider } }, select: { id: true } }));
   }
 
   private async storedListens(userId: string, start: Date, end: Date): Promise<Listen[]> {
@@ -574,6 +699,24 @@ export class ClassicsService {
     while (liveCache.size > 50) liveCache.delete(liveCache.keys().next().value!);
     return listens;
   }
+}
+
+/** O histórico do dia mais as ouvidas do Spotify guardadas em cada edição dele. */
+function comOuvidas(listens: Listen[], rows: Array<Row | null>): Listen[] {
+  return rows.reduce((all, row) => {
+    const spotify = row && readDaySpotify(row.spotify), edition = row && editionOf(row), album = row && classicByKey(row.albumKey);
+    return spotify && edition && album ? comSpotify(all, spotify.ouvidas, edition.tracks, [album.artist, edition.artistName]) : all;
+  }, listens);
+}
+
+/**
+ * A faixa do disco no ar: pelo nome, como o histórico; com o Spotify, quando o
+ * nome não bate mas toca o próprio disco achado lá, pelo número da faixa.
+ */
+function indiceNoAr(tracks: ClassicTrack[], artists: string[], tocando: { artist: string; track: string }, agora: SpotifyNowPlaying | null, albumId: string | null): number {
+  const index = trackIndex(tracks, artists, tocando);
+  if (index >= 0 || !agora || !albumId || agora.albumId !== albumId || agora.discNumber !== 1) return index;
+  return agora.trackNumber >= 1 && agora.trackNumber <= tracks.length ? agora.trackNumber - 1 : -1;
 }
 
 /** O banco mais o que o provedor tem de novo, sem repetir a mesma audição (mesma faixa no mesmo minuto). */
@@ -632,6 +775,12 @@ function storyOf(row: Row, album: ClassicAlbum, edition: ClassicEdition | null):
   const curated = edition ? materiaDoDisco(album.key, edition.tracks) : null;
   const story = curated ?? (row.story ? readStory(row.story, edition?.tracks.length ?? 0) : null);
   return { story, storySource: curated ? "amigo" : story ? "gemini" : null };
+}
+
+/** O disco da edição no Spotify, pra tocar e abrir; sem saber se está guardado. */
+function spotifyLink(row: Row): ClassicsView["today"]["spotify"] {
+  const spotify = readDaySpotify(row.spotify);
+  return spotify?.uri && spotify.url ? { uri: spotify.uri, url: spotify.url, saved: null } : null;
 }
 
 const albumOf = (album: ClassicAlbum): ClassicsView["today"]["album"] =>

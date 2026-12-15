@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { spotifyFetch, SpotifyUnavailable } from "../infrastructure/spotify-http";
 import { prisma } from "@/lib/db/prisma";
 import { decryptJson, encryptJson, hasEncryptionKey } from "@/lib/security/token-crypto";
@@ -8,7 +9,12 @@ const TOKEN_URL = "https://accounts.spotify.com/api/token";
 
 /** Criar playlists e ler as Curtidas — que viram ponto de partida do Descobrir. */
 export const LIBRARY_SCOPE = "user-library-read";
-export const SPOTIFY_SCOPES = ["playlist-modify-private", "playlist-modify-public", LIBRARY_SCOPE];
+/**
+ * O Clássico: o que tocou e o que toca agora contam o disco do dia; tocar o
+ * disco no aparelho da pessoa e guardar ele na biblioteca dela.
+ */
+export const CLASSIC_SCOPES = ["user-read-recently-played", "user-read-currently-playing", "user-read-playback-state", "user-modify-playback-state", "user-library-modify"];
+export const SPOTIFY_SCOPES = ["playlist-modify-private", "playlist-modify-public", LIBRARY_SCOPE, ...CLASSIC_SCOPES];
 
 const REFRESH_MARGIN_MS = 60_000;
 
@@ -24,6 +30,8 @@ interface StoredTokens {
 
 /** A conexão já pode ler as Curtidas? Sem o escopo gravado, não: ela é de antes da permissão existir. */
 export const grantsLibrary = (scope?: string) => (scope ?? "").split(" ").includes(LIBRARY_SCOPE);
+/** A conexão já conta o Clássico? Precisa de todas as permissões dele; conexão de antes delas pede pra reconectar. */
+export const grantsClassic = (scope?: string) => { const granted = (scope ?? "").split(" "); return CLASSIC_SCOPES.every((s) => granted.includes(s)); };
 
 export interface SpotifyConnectionStatus {
   configured: boolean;
@@ -32,6 +40,8 @@ export interface SpotifyConnectionStatus {
   reason?: string;
   /** Conectado, mas sem a permissão das Curtidas: pede pra reconectar. */
   libraryMissing?: boolean;
+  /** Conectado, mas sem as permissões do Clássico: pede pra reconectar. */
+  classicMissing?: boolean;
 }
 
 function credentials() {
@@ -205,6 +215,7 @@ export async function getConnectionStatus(userId: string): Promise<SpotifyConnec
     displayName: connection?.username,
     reason: connection?.status === "NEEDS_REAUTH" ? "A autorização expirou; conecte de novo." : undefined,
     libraryMissing: connected && !grantsLibrary(tokens?.scope),
+    classicMissing: connected && !grantsClassic(tokens?.scope),
   };
 }
 
@@ -215,6 +226,14 @@ export async function markNeedsReauth(userId: string): Promise<void> {
     .catch(() => null);
 }
 
+/**
+ * Desconectar apaga também o que veio do Spotify pro Clássico (o disco achado
+ * lá e as faixas ouvidas por lá): os termos dão 5 dias, aqui é na hora. O
+ * placar dos dias que já fecharam fica, é a conta do jornal.
+ */
 export async function disconnect(userId: string): Promise<void> {
-  await prisma.providerConnection.deleteMany({ where: { userId, provider: PROVIDER } });
+  await prisma.$transaction([
+    prisma.providerConnection.deleteMany({ where: { userId, provider: PROVIDER } }),
+    prisma.classicDay.updateMany({ where: { userId, spotify: { not: Prisma.DbNull } }, data: { spotify: Prisma.DbNull } }),
+  ]);
 }

@@ -341,3 +341,12 @@ button.dia:focus-visible { outline: 3px solid #f3d31b; outline-offset: 1px; }
 .citacao::before { content: "“"; } .citacao::after { content: "”"; }
 .nota { font-size: 13px; letter-spacing: .08em; margin-top: 7px; color: var(--preto); }
 .nota span { color: color-mix(in srgb, var(--preto) 22%, transparent); }
+
+/* o disco no Spotify, embaixo da foto: tocar, guardar, abrir, ouvir aqui */
+.spotify { margin-top: 10px; }
+.spotifyLinha { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.spotifyLinha a.edicao2 { text-decoration: none; display: inline-flex; align-items: center; }
+.spotifyFeito { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; font-variation-settings: "wdth" 100, "wght" 700; color: var(--cinza); }
+.spotifyAviso { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--cinza); }
+.spotifyAviso a { color: inherit; }
+.embed { display: block; width: 100%; margin-top: 10px; border: 0; border-radius: 12px; }
