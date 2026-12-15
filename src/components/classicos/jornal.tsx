@@ -34,7 +34,6 @@ export function Jornal() {
   const [erro, setErro] = useState<string | null>(null);
   // a folha guardada neste aparelho está na tela enquanto a de agora não chega
   const [doCache, setDoCache] = useState(false);
-  const pediuMateria = useRef(false);
 
   // a última folha do dia, guardada: volta pra aba e ela já está ali; a rotativa fica pra primeira do dia
   useEffect(() => {
@@ -61,13 +60,6 @@ export function Jornal() {
     return () => { alive = false; window.clearTimeout(timer); };
   }, [carregar]);
 
-  // a matéria do dia: pedida uma vez por visita, quando a edição já tem as faixas; se falhou ou travou antes, o servidor decide se já dá pra tentar de novo
-  useEffect(() => {
-    if (!view || pediuMateria.current || view.today.story || !view.today.edition) return;
-    pediuMateria.current = true;
-    void carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "STORY" }) });
-  }, [view, carregar]);
-
   const escolher = useCallback((genre: ClassicGenre) => {
     setView((v) => (v ? { ...v, today: { ...v.today, nextGenre: genre } } : v));
     void carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "GENRE", genre }) });
@@ -78,7 +70,6 @@ export function Jornal() {
   const sortear = useCallback(async () => {
     setSorteando(true);
     await carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SHUFFLE" }) });
-    pediuMateria.current = false;
     setSorteando(false);
   }, [carregar]);
 
@@ -89,7 +80,6 @@ export function Jornal() {
   const segunda = useCallback(async () => {
     setPuxando(true);
     await carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SEGUNDA" }) });
-    pediuMateria.current = false;
     setVendo(null);
     setPuxando(false);
     window.scrollTo({ top: 0, behavior: reduzido() ? "auto" : "smooth" });
@@ -553,7 +543,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
                 </div>
                 <div className={styles.materia}>
                   {today.story ? <>
-                    <p className={styles.assina}>{today.storySource === "amigo" ? "Do amigo" : "Do amigo, com apuração do Gemini"}</p>
+                    <p className={styles.assina}>Do amigo</p>
                     <p className={styles.abre}><Citado texto={today.story.abre} tracks={tracks} onCita={cita} /></p>
                     {today.story.secoes.map((s) => <div key={s.titulo}><h3>{s.titulo}</h3><p><Citado texto={s.texto} tracks={tracks} onCita={cita} /></p></div>)}
                     {today.story.curiosidades && today.story.curiosidades.length > 0 && (
@@ -562,7 +552,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
                       </ul></div>
                     )}
                   </> : <>
-                    <p className={styles.assina}>{!leitura && (today.storyStatus === "PREPARING" || (!today.storyStatus && today.edition)) ? "o amigo está apurando a matéria…" : "Do amigo"}</p>
+                    <p className={styles.assina}>Do amigo</p>
                     <p className={styles.abre}>{today.album.why}</p>
                   </>}
                 </div>

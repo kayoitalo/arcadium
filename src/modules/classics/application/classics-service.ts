@@ -1,9 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { sameRecordingText } from "@/lib/music/recording-match";
-import { reserveAttempt } from "@/modules/ai-analysis/application/ai-budget";
-import { classifyAiError, errorStatus } from "@/modules/ai-analysis/application/ai-log";
-import { GeminiAdapter } from "@/modules/ai-analysis/infrastructure/gemini-adapter";
 import { ItunesCatalogAdapter } from "@/modules/enrichment/infrastructure/itunes-catalog-adapter";
 import { activeHistorySource, historyProvider } from "@/modules/listening/application/history-source";
 import { loadNowPlaying } from "@/modules/listening/application/now-playing";
@@ -12,7 +9,7 @@ import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type 
 import { daysBetween, dayWindow, longDate, windowOf } from "../domain/calendar";
 import { pastManchete, todayHeadline, type Manchete } from "../domain/manchete";
 import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
-import { readStory, storyPrompt, type ClassicStory } from "../domain/story";
+import type { ClassicStory } from "../domain/story";
 import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
 import { cleanReview, type ClassicReview } from "../domain/review";
 import { comSpotify, juntarOuvidas, pickSpotifyAlbum, readDaySpotify, spotifyOuvidas, type DaySpotify, type SpotifyAlbumCandidate, type SpotifyPlay } from "../domain/spotify";
@@ -71,10 +68,8 @@ export interface ClassicsView {
     /** O disco no Spotify: pra tocar, guardar e abrir lá. `saved` só com a conta ligada. */
     spotify: { uri: string; url: string; saved: boolean | null } | null;
     headline: Manchete;
+    /** A matéria do disco, escrita à mão; só falta enquanto a edição não chegou. */
     story: ClassicStory | null;
-    /** De onde veio a matéria: escrita à mão pro disco, ou apurada pelo Gemini no dia. */
-    storySource: "amigo" | "gemini" | null;
-    storyStatus: string | null;
     nextGenre: ClassicGenre;
     /** A nota do leitor pro disco de hoje, se já deu. */
     review: ClassicReview | null;
@@ -198,10 +193,6 @@ export function sortear(genre: ClassicGenre, used: Set<string>, random: () => nu
   return pool.length ? pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] : null;
 }
 
-/** Audições ao vivo do provedor, por conta: o sync de hora em hora atrasa o jornal; isto lê o dia direto a cada entrada na aba. O respiro curto só junta as leituras da mesma visita (o jornal e o pedido da matéria). */
-/** Depois de uma falha, a matéria pode ser pedida de novo; uma apuração parada há tanto tempo morreu. */
-const STORY_RETRY_MS = 10 * 60_000;
-const STORY_STALE_MS = 2 * 60_000;
 /** Um dia que acabou há menos que isso fecha com a leitura do provedor junto; mais velho, o banco já tem tudo. */
 const CLOSE_WITH_LIVE_MS = 3 * 86_400_000;
 const liveCache = new Map<string, { at: number; key: string; listens: Listen[] }>();
@@ -219,7 +210,6 @@ function comPrazo<T>(promise: Promise<T>, ms: number): Promise<T> {
 export class ClassicsService {
   constructor(
     private catalog: AlbumEditionProvider & Partial<Pick<ItunesCatalogAdapter, "artistEditions">> = new ItunesCatalogAdapter(),
-    private gemini: Pick<GeminiAdapter, "writeClassicStory"> = new GeminiAdapter(),
     private spotify: ClassicSpotifyPort = spotifyDoClassico,
   ) {}
 
@@ -271,7 +261,7 @@ export class ClassicsService {
       const playing = edition && index >= 0 ? { index, track: edition.tracks[index].name, progressMs: agora?.progressMs ?? null } : null;
       const link = spotifyLink(row);
       const spotify = link ? { ...link, saved: row.id === today.id ? guardado : null } : null;
-      const { story, storySource } = storyOf(row, album, edition);
+      const story = edition ? materiaDoDisco(album.key, edition.tracks) : null;
       const segunda = rows.some((other) => other.id !== row.id && other.albumKey === row.albumKey && other.dayKey < row.dayKey);
       const headline = edition ? todayHeadline({ title: album.title, tracks: edition.tracks, progress, playing: playing?.index ?? -1, segunda, proprias: manchetesDoDisco(album.key), edicao2: row.slot > 0 })
         : { chapeu: row.slot > 0 ? "2ª edição" : "hoje nas bancas", h: `${album.title} chega *hoje*`, fina: "A edição está saindo da gráfica: a ordem das faixas chega em instantes.", extra: false };
@@ -279,8 +269,7 @@ export class ClassicsService {
         dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: editionNo(row),
         slot: row.slot, podeSegunda: Boolean(edition) && row.id === today.id && row.slot < MAX_SLOT && progress.complete,
         album: albumOf(album), edition, progress, playing, spotify, headline,
-        story, storySource,
-        storyStatus: row.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
+        story, nextGenre, review: reviews.get(album.key) ?? null,
       };
     };
     const atual = montar(today);
@@ -476,14 +465,14 @@ export class ClassicsService {
       const progress = edition ? dayProgress(edition.tracks, [album.artist, edition.artistName], ouvidas) : emptyProgress();
       // sem placar guardado, o dia ainda não fechou a conta: a manchete diz isso, em vez de dar como final o que o banco tem até agora
       const result = resultFrom(row);
-      const { story, storySource } = storyOf(row, album, edition);
+      const story = edition ? materiaDoDisco(album.key, edition.tracks) : null;
       const nextGenre: ClassicGenre = isGenre(row.nextGenre) ? row.nextGenre : "mistura";
       return {
         dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: antes + index + 1,
         slot: row.slot, podeSegunda: false,
         album: albumOf(album), edition, progress, playing: null, spotify: spotifyLink(row),
         headline: pastManchete(album.title, result, manchetesDoDisco(album.key), edition?.tracks ?? []),
-        story, storySource, storyStatus: row.storyStatus, nextGenre, review: reviews.get(album.key) ?? null,
+        story, nextGenre, review: reviews.get(album.key) ?? null,
       };
     });
   }
@@ -520,45 +509,8 @@ export class ClassicsService {
     const genre: ClassicGenre = isGenre(today.genre) ? today.genre : "mistura";
     const album = sortear(genre, used, random);
     if (!album) return false;
-    await prisma.classicDay.update({ where: { id: today.id }, data: { albumKey: album.key, edition: Prisma.DbNull, story: Prisma.DbNull, storyStatus: null, spotify: Prisma.DbNull } });
+    await prisma.classicDay.update({ where: { id: today.id }, data: { albumKey: album.key, edition: Prisma.DbNull, spotify: Prisma.DbNull } });
     return true;
-  }
-
-  /** A matéria do dia, uma vez: o Gemini escreve se houver chave e cota; sem isso, fica a linha curada. */
-  async writeStory(userId: string) {
-    if (!process.env.GEMINI_API_KEY) return;
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
-    const window = dayWindow(new Date(), user?.timezone);
-    const row = await prisma.classicDay.findFirst({ where: { userId, dayKey: window.dayKey }, orderBy: { slot: "desc" } });
-    const edition = row && editionOf(row), album = row && classicByKey(row.albumKey);
-    if (!row || !edition || !album || row.story) return;
-    // o disco já tem matéria escrita à mão: não gasta cota
-    if (materiaDoDisco(album.key, edition.tracks)) return;
-    // uma falha não condena o dia: tenta de novo depois de um respiro; e uma apuração que morreu no meio (a função caiu) é retomada
-    const now = Date.now();
-    const reserved = await prisma.classicDay.updateMany({
-      where: { id: row.id, story: { equals: Prisma.DbNull }, OR: [
-        { storyStatus: null },
-        { storyStatus: "FAILED", updatedAt: { lt: new Date(now - STORY_RETRY_MS) } },
-        { storyStatus: "PREPARING", updatedAt: { lt: new Date(now - STORY_STALE_MS) } },
-      ] },
-      data: { storyStatus: "PREPARING" },
-    });
-    if (!reserved.count) return;
-    try {
-      const raw = await this.gemini.writeClassicStory(storyPrompt(album, edition.tracks), {
-        before: async (model) => (await reserveAttempt(userId, model)).id,
-        after: async (id, outcome) => { await prisma.aIAnalysisRun.update({ where: { id }, data: { status: outcome.status, tokenCount: outcome.tokens ?? null } }); },
-      });
-      const story = readStory(raw, edition.tracks.length);
-      if (!story) throw Object.assign(new Error("A matéria voltou fora do formato"), { reason: "invalid_output" });
-      // só grava se o dia ainda é deste disco: um "outro disco" no meio da apuração não herda a matéria do anterior
-      await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey, storyStatus: "PREPARING" }, data: { story: story as unknown as Prisma.InputJsonValue, storyStatus: "READY" } });
-    } catch (error) {
-      // o motivo classificado, nunca a mensagem crua do provedor: ela pode trazer a chave
-      console.error("Classic story failed:", { album: album.key, reason: classifyAiError(error), status: errorStatus(error) ?? null });
-      await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey, storyStatus: "PREPARING" }, data: { storyStatus: "FAILED" } });
-    }
   }
 
   /** A edição que está na folha hoje: a 2ª, se já saiu, senão o disco do dia; com a edição do catálogo buscada. */
@@ -768,13 +720,6 @@ function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (ro
   }));
   const today = todayKey.startsWith(`${monthKey}-`) ? Number(todayKey.slice(8)) : monthKey < todayKey ? 32 : 0;
   return { year, month, today, hoje: todayKey, primeiro: (primeiroDia ?? todayKey).slice(0, 7), days };
-}
-
-/** A matéria da edição: a escrita à mão vem primeiro; sem ela, a do Gemini guardada no dia. */
-function storyOf(row: Row, album: ClassicAlbum, edition: ClassicEdition | null): { story: ClassicStory | null; storySource: ClassicsView["today"]["storySource"] } {
-  const curated = edition ? materiaDoDisco(album.key, edition.tracks) : null;
-  const story = curated ?? (row.story ? readStory(row.story, edition?.tracks.length ?? 0) : null);
-  return { story, storySource: curated ? "amigo" : story ? "gemini" : null };
 }
 
 /** O disco da edição no Spotify, pra tocar e abrir; sem saber se está guardado. */

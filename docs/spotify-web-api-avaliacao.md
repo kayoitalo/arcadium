@@ -46,7 +46,7 @@ Em ordem de valor pro que o Arcadium já é.
 2. **Clássico ao vivo** — `currently-playing` mostra "faixa 4 de 12, 2:31" enquanto a pessoa ouve, sem esperar sincronização.
 3. **Clássico, ação** — "pôr na tua biblioteca" (`PUT /me/library` com o álbum) e "tocar no teu Spotify" (`PUT /me/player/play` com o álbum como contexto; só Premium).
 4. **Embed (iFrame API)** — toca o disco do dia na própria página, sem login no app e, pelo que as páginas mostram, sem passar pela API nem pelo limite de 5. Emite `playback_update` com posição, duração e pausa, e `playback_started` a cada faixa. **Não confirmado**: se quem é Free ou não está logado ouve a faixa inteira ou 30 s, e se os termos dos widgets (de 2014) permitem contar o progresso por esses eventos. É o candidato mais forte pra um Clássico público e precisa de teste.
-A edição do disco (faixas e durações) continua vindo do iTunes/MusicBrainz: ela entra no prompt da matéria do Gemini (`storyPrompt(album, edition.tracks)`) e fica guardada em `ClassicDay.edition`, duas coisas que a marca de IA das faixas e a IV.3.1.1 vetam pra dado do Spotify. Do Spotify, só o ID do álbum, pra ligar os botões.
+A edição do disco (faixas e durações) continua vindo do iTunes/MusicBrainz porque fica guardada em `ClassicDay.edition`, e a IV.3.1.1 veta guardar conteúdo do Spotify. O Clássico não usa mais IA (todo disco do catálogo tem matéria escrita à mão), então a marca de IA das faixas deixou de pesar aqui. Do Spotify, só o ID do álbum, pra ligar os botões.
 
 5. **Casamento de faixas** — a busca com `isrc:`/`upc:` e `best_match` deixa a exportação de playlists mais certeira. A busca carrega a marca de IA: o resultado não entra em prompt.
 6. **Top e biblioteca** — `/me/top` e a biblioteca descreveriam bem o gosto, mas usá-los pra recomendar ou pra leitura do Gemini é exatamente o que a III.13 e a marca de IA vetam. Só pra mostrar de volta.
@@ -68,7 +68,7 @@ O retrato desenha a caneta em volta da foto do artista, que vem do Spotify. A re
 - **Tocar e guardar**: "tocar no Spotify" começa da faixa que falta (só Premium; sem aparelho aberto, a folha diz isso), "guardar no Spotify" põe o disco na biblioteca, "abrir no Spotify" é o link de atribuição.
 - **Ouvir aqui**: o player embutido do Spotify, que não precisa de conta ligada. É a sonda do Clássico público.
 - **Desconectar** apaga na hora o que veio do Spotify pro Clássico (os termos dão 5 dias); o placar dos dias fechados fica.
-- **A matéria continua sem Spotify**: discos sem matéria escrita à mão ganham a do Gemini, e ela é escrita a partir da edição do iTunes. Por isso as faixas do Spotify não substituem a edição.
+- **Sem IA no Clássico**: os 517 discos do catálogo têm matéria escrita à mão, então a chamada ao Gemini saiu. As colunas `story` e `storyStatus` de `ClassicDay` ficaram sem uso; apagá-las é uma migração à parte.
 
 ## O Clássico público
 
