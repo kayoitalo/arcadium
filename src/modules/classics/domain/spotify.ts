@@ -9,11 +9,13 @@ import { artistMatches, trackIndex, type ClassicTrack, type Listen } from "./pro
  * depois que as 50 tocadas que o Spotify guarda já passaram.
  */
 export interface DaySpotify {
-  /** null: procurou e o Spotify não tem o disco. */
+  /** null: procurou e o Spotify não tem o disco (ou ainda não procurou: ver `procurado`). */
   albumId: string | null;
   uri: string | null;
   url: string | null;
   ouvidas: Array<{ i: number; at: number }>;
+  /** false: as ouvidas chegaram antes do disco ser achado (a busca falhou); a próxima visita procura de novo. */
+  procurado: boolean;
 }
 
 /** Uma tocada do Spotify do jeito que o Clássico precisa. */
@@ -28,7 +30,8 @@ export const readDaySpotify = (raw: unknown): DaySpotify | null => {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Partial<DaySpotify>;
   return { albumId: value.albumId ?? null, uri: value.uri ?? null, url: value.url ?? null,
-    ouvidas: Array.isArray(value.ouvidas) ? value.ouvidas.filter((o) => Number.isInteger(o?.i) && Number.isFinite(o?.at)) : [] };
+    ouvidas: Array.isArray(value.ouvidas) ? value.ouvidas.filter((o) => Number.isInteger(o?.i) && Number.isFinite(o?.at)) : [],
+    procurado: value.procurado !== false };
 };
 
 /**

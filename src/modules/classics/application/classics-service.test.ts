@@ -214,6 +214,18 @@ describe("a 2ª edição", () => {
     expect(create).toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
+  it("a busca do disco falhou: as tocadas contam assim mesmo, e o disco fica pra procurar depois", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const { create, updateMany } = await monta([linha()], []);
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, Record<string, unknown>> };
+    prisma.providerConnection.findFirst = async () => ({ id: "c1" });
+    const toca = (track: string, at: string) => ({ artist: album.artist, artists: [album.artist], track, at: Date.parse(at) / 1000, albumId: null, trackNumber: 0, discNumber: 1 });
+    const port = { catalogo: () => true, conta: async () => "conta" as const, recentes: async () => [toca("Faixa A", `${dia}T12:00:00Z`), toca("Faixa B", `${dia}T12:04:00Z`)], agora: async () => null, procurar: async () => { throw new Error("429"); }, guardado: async () => null };
+    expect(await new ClassicsService({} as never, port as never).segundaEdicao("u1", agora)).toBe(true);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { spotify: expect.objectContaining({ albumId: null, procurado: false, ouvidas: [expect.objectContaining({ i: 0 }), expect.objectContaining({ i: 1 })] }) } }));
+    expect(create).toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
   it("duas abas juntas: a segunda desiste quieta; qualquer outra falha do banco aparece", async () => {
     vi.stubEnv("LISTENBRAINZ_USERNAME", "");
     const corrida = await monta([linha()], ["Faixa A", "Faixa B"], Object.assign(new Error("unique"), { code: "P2002" }));

@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import { spotifyFetch, SpotifyUnavailable } from "../infrastructure/spotify-http";
 import { prisma } from "@/lib/db/prisma";
 import { decryptJson, encryptJson, hasEncryptionKey } from "@/lib/security/token-crypto";

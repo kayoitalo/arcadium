@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   try {
     const disco = await new ClassicsService().discoNoSpotify(access.userId, parsed.data.slot);
     if (!disco) return NextResponse.json({ error: "Esse disco não está no Spotify." }, { status: 404, headers });
-    if (parsed.data.action === "PLAY") return NextResponse.json({ outcome: await spotifyPlayAlbum(access.userId, disco.uri, parsed.data.position ?? 0), url: disco.url }, { headers });
+    if (parsed.data.action === "PLAY") return NextResponse.json({ outcome: await spotifyPlayAlbum(access.userId, disco.uri, parsed.data.position ?? 0, disco.faixas[parsed.data.position ?? 0]), url: disco.url }, { headers });
     return NextResponse.json({ saved: await spotifySaveAlbum(access.userId, disco.uri), url: disco.url }, { headers });
   } catch (error) {
     console.error("Classics Spotify API error:", error);

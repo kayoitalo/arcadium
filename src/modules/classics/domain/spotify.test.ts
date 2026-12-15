@@ -61,5 +61,8 @@ describe("as tocadas do Spotify no dia", () => {
   it("lê o que ficou guardado no dia e ignora o que não é ouvida", () => {
     expect(readDaySpotify({ albumId: "a", uri: "spotify:album:a", url: "u", ouvidas: [{ i: 1, at: 5 }, { i: "x" }] })?.ouvidas).toEqual([{ i: 1, at: 5 }]);
     expect(readDaySpotify(null)).toBeNull();
+    // o que ficou de antes do marcador já tinha procurado o disco; ouvidas guardadas antes de achar o disco, não
+    expect(readDaySpotify({ albumId: null, uri: null, url: null, ouvidas: [] })?.procurado).toBe(true);
+    expect(readDaySpotify({ albumId: null, uri: null, url: null, ouvidas: [], procurado: false })?.procurado).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { editionlessTitle, sameRecordingText } from "@/lib/music/recording-match";
 import { spotifyCatalogToken } from "../infrastructure/spotify-catalog-token";
 import { spotifyFetch } from "../infrastructure/spotify-http";
 import { getValidAccessToken, grantsClassic, markNeedsReauth } from "./spotify-connection";
@@ -160,7 +161,11 @@ const playingCache = new Map<string, { at: number; value: SpotifyNowPlaying | nu
 /** A folha pergunta a cada 20 s com a aba à vista; duas abas abertas não dobram a conta. */
 const PLAYING_TTL_MS = 8_000;
 
-/** O que toca agora; null quando nada toca ou não deu pra ler. */
+/**
+ * O que toca agora; null quando nada toca (ou a conta não conta o Clássico).
+ * Não deu pra ler o Spotify (rede, 5xx, 429) lança, e não fica no cache:
+ * quem pergunta precisa distinguir "parou" de "não respondeu".
+ */
 export async function spotifyNowPlaying(userId: string, now = Date.now()): Promise<SpotifyNowPlaying | null> {
   const hit = playingCache.get(userId);
   if (hit && now - hit.at < PLAYING_TTL_MS) return hit.value;
@@ -168,7 +173,9 @@ export async function spotifyNowPlaying(userId: string, now = Date.now()): Promi
   let value: SpotifyNowPlaying | null = null;
   if (token) {
     const response = await call(userId, token, "/me/player/currently-playing");
-    value = response?.status === 200 ? readNowPlaying(await response.json().catch(() => null)) : null;
+    // 204: nada tocando; sem resposta ou outro status: falha, não "parou"
+    if (!response || (response.status !== 200 && response.status !== 204)) throw new Error(`Spotify currently-playing ${response?.status ?? "sem resposta"}`);
+    value = response.status === 200 ? readNowPlaying(await response.json().catch(() => null)) : null;
   }
   playingCache.set(userId, { at: now, value });
   while (playingCache.size > 50) playingCache.delete(playingCache.keys().next().value!);
@@ -189,11 +196,32 @@ export async function spotifySearchAlbums(title: string, artist: string): Promis
 
 export type PlayOutcome = "tocando" | "sem-aparelho" | "premium" | "sem-permissao" | "erro";
 
-/** Toca o disco no aparelho que a pessoa está usando, a partir de uma faixa (0 é a primeira). Só Premium. */
-export async function spotifyPlayAlbum(userId: string, albumUri: string, position = 0): Promise<PlayOutcome> {
+const albumTracksSchema = z.object({ items: z.array(z.object({ name: z.string(), uri: z.string().min(1) })) });
+
+/** A faixa com esse nome no disco do Spotify (a lista lida na hora, sem guardar), ou null. */
+export function faixaNoDisco(payload: unknown, nome: string): string | null {
+  const parsed = albumTracksSchema.safeParse(payload);
+  if (!parsed.success) return null;
+  // o nome igual primeiro; senão, sem a etiqueta de edição ("- 2023 Remaster") dos dois lados
+  const items = parsed.data.items;
+  return (items.find((item) => sameRecordingText(nome, item.name)) ?? items.find((item) => sameRecordingText(editionlessTitle(nome), editionlessTitle(item.name))))?.uri ?? null;
+}
+
+/**
+ * Toca o disco no aparelho que a pessoa está usando, a partir de uma faixa (0 é
+ * a primeira). Com o nome da faixa, começa por ela no disco do Spotify, que pode
+ * ter outra ordem que a edição (deluxe, remaster); sem achar, vale a posição. Só Premium.
+ */
+export async function spotifyPlayAlbum(userId: string, albumUri: string, position = 0, nome?: string): Promise<PlayOutcome> {
   const token = await classicToken(userId);
   if (!token) return "sem-permissao";
-  const response = await call(userId, token, "/me/player/play", { method: "PUT", body: JSON.stringify({ context_uri: albumUri, offset: { position: Math.max(0, position) }, position_ms: 0 }) });
+  let faixa: string | null = null;
+  if (nome && position > 0) {
+    const tracks = await call(userId, token, `/albums/${encodeURIComponent(albumUri.split(":").pop() ?? "")}/tracks?limit=50`);
+    faixa = tracks?.ok ? faixaNoDisco(await tracks.json().catch(() => null), nome) : null;
+  }
+  const offset = faixa ? { uri: faixa } : { position: Math.max(0, position) };
+  const response = await call(userId, token, "/me/player/play", { method: "PUT", body: JSON.stringify({ context_uri: albumUri, offset, position_ms: 0 }) });
   if (!response) return "erro";
   if (response.ok) { playingCache.delete(userId); return "tocando"; }
   // sem Spotify aberto em lugar nenhum, o play não tem pra onde ir
@@ -202,14 +230,15 @@ export async function spotifyPlayAlbum(userId: string, albumUri: string, positio
   return "erro";
 }
 
-/** O disco já está na biblioteca da pessoa? null quando não deu pra saber. */
-export async function spotifyAlbumSaved(userId: string, albumUri: string): Promise<boolean | null> {
+/** Os discos já estão na biblioteca da pessoa? Um por disco, na mesma ordem, numa chamada só; null quando não deu pra saber. */
+export async function spotifyAlbumsSaved(userId: string, albumUris: string[]): Promise<Array<boolean | null> | null> {
+  if (!albumUris.length) return [];
   const token = await classicToken(userId);
   if (!token) return null;
-  const response = await call(userId, token, `/me/library/contains?uris=${encodeURIComponent(albumUri)}`);
+  const response = await call(userId, token, `/me/library/contains?uris=${albumUris.map(encodeURIComponent).join(",")}`);
   if (!response?.ok) return null;
   const body = await response.json().catch(() => null);
-  return Array.isArray(body) && typeof body[0] === "boolean" ? body[0] : null;
+  return Array.isArray(body) ? albumUris.map((_, i) => (typeof body[i] === "boolean" ? body[i] : null)) : null;
 }
 
 /** Guarda o disco na biblioteca da pessoa. */

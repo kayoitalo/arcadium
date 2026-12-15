@@ -584,7 +584,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
                 <div className={styles.prompter} id="classicos-prompter" data-solto={!vivo || undefined}><ol ref={olRef} aria-label={`Faixas de ${today.album.title}`}>
                   {tracks.map((t, i) => { const ao = i === playingIndex, ok = heardSet.has(i); return (
                     <li key={i} ref={(el) => { lisRef.current[i] = el; }} className={styles.fx} data-foco={i === foco || undefined}
-                      onMouseEnter={vivo ? undefined : () => setMira(i)} onMouseLeave={vivo ? undefined : () => setMira(null)} data-ao={ao || undefined} data-ok={ok || undefined} data-nota={notas.has(i) || undefined}>
+                      onMouseEnter={vivo ? undefined : () => setMira(i)} onMouseLeave={vivo ? undefined : () => setMira(null)} data-ao={ao || undefined} data-ok={ok || undefined}>
                       <span className={styles.fxN}>{dois(i + 1)}</span>
                       <span className={styles.fxT}><b>{t.name}</b>{tres.has(i) && <span className={styles.cl}>não perde</span>}{notas.get(i) && <small>{notas.get(i)}</small>}</span>
                       <span className={styles.fxD}>{ao ? <span className={styles.fxS}>no ar</span> : ok && <span className={styles.fxS} role="img" aria-label="ouvida">✓</span>}{mmss(t.durationSec)}</span>

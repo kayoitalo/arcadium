@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
-const { readAlbumSearch, readNowPlaying, readRecentlyPlayed } = await import("./spotify-player");
+const { faixaNoDisco, readAlbumSearch, readNowPlaying, readRecentlyPlayed } = await import("./spotify-player");
 
 const track = { name: "Time", duration_ms: 413_000, track_number: 4, disc_number: 1, artists: [{ name: "Pink Floyd" }], album: { id: "dsotm", uri: "spotify:album:dsotm" } };
+
+describe("tocar a partir de uma faixa", () => {
+  it("acha a faixa pelo nome no disco do Spotify, mesmo noutra posição ou com etiqueta de remaster", () => {
+    const payload = { items: [{ name: "Intro (Bonus)", uri: "spotify:track:0" }, { name: "Speak To Me", uri: "spotify:track:1" }, { name: "Time - 2023 Remaster", uri: "spotify:track:4" }] };
+    expect(faixaNoDisco(payload, "Time")).toBe("spotify:track:4");
+    expect(faixaNoDisco(payload, "Money")).toBeNull();
+    expect(faixaNoDisco(null, "Time")).toBeNull();
+  });
+});
 
 describe("as tocadas recentes do Spotify", () => {
   it("viram audições com o começo da faixa, o disco e se tocou com o disco como contexto", () => {

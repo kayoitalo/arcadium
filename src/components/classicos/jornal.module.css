@@ -182,9 +182,9 @@
 .fxD { font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 /* o status vai na mesma linha da duração: o boletim de 21 faixas não dobra de altura */
 .fxS { margin-right: 6px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza); }
-/* faixa com nota do amigo: um sinal discreto no número; a nota abre ao passar o mouse (ou com a faixa no ar) */
-.fx[data-nota] .fxN::after { content: "+"; margin-left: 1px; color: var(--preto); font-variation-settings: "wdth" 90, "wght" 800; }
-.fx[data-nota][data-foco] .fxN::after { content: none; }
+/* todo disco tem nota do amigo em cada faixa, e ela abre ao passar o mouse: com nada no ar, a linha acende pra dizer que dá */
+.prompter[data-solto] .fx { cursor: default; transition: opacity 300ms, background 120ms; }
+.prompter[data-solto] .fx:hover { background: color-mix(in srgb, var(--preto) 6%, transparent); }
 .fx[data-ok] .fxS, .fx[data-ao] .fxS { color: var(--preto); font-variation-settings: "wdth" 90, "wght" 760; }
 .fx[data-ao]::after { content: ""; position: absolute; left: 32px; bottom: -1px; height: 2px; width: calc((100% - 32px) * var(--p, 0)); background: var(--preto); }
 /* o placar do letreiro: algarismo gigante que corre até o valor, com o total vazado */
