@@ -13,6 +13,8 @@ const RAIZ = join(AQUI, "..", "..", "..", "..");
 const SAIDA = join(AQUI, "edicoes.json");
 // node edicoes/busca.mjs --repesca   →  de novo, mais solto, só os que ficaram sem imagem
 const REPESCA = process.argv.includes("--repesca");
+// node edicoes/busca.mjs --confere   →  revê o grupo de todos e refaz os que estavam no grupo errado
+const CONFERE = process.argv.includes("--confere");
 const UA = { "User-Agent": "ArcadiumPrototype/0.1 ( classicos-edicoes )", Accept: "application/json" };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -103,7 +105,11 @@ const OUTRO_NOME = {
   "funk-brasil": [["Funk Brasil", "DJ Marlboro"], ["Funk Brasil", ""]],
   "lado-b": [["O Lado B do Hip Hop", ""]],
 };
-const ordena = (d) => (x, y) => Number(y.igual) - Number(x.igual) || Number(y.album) - Number(x.album) || (y.n >= 3) - (x.n >= 3) || Math.abs((x.ano ?? 9999) - d.ano) - Math.abs((y.ano ?? 9999) - d.ano) || (y.g.score ?? 0) - (x.g.score ?? 0);
+// o grupo certo é o álbum mesmo: uma coletânea ou um remix com o mesmo nome (o "Black Sabbath" de clube alemão) tem poucas edições
+const SECUNDARIO = /^(Compilation|Remix|DJ-mix)$/;
+const faixaN = (n) => (n >= 20 ? 3 : n >= 6 ? 2 : n >= 2 ? 1 : 0);
+const ordena = (d) => (x, y) => Number(y.igual) - Number(x.igual) || Number(y.album) - Number(x.album) || Number(x.extra) - Number(y.extra)
+  || faixaN(y.n) - faixaN(x.n) || Math.abs((x.ano ?? 9999) - d.ano) - Math.abs((y.ano ?? 9999) - d.ano) || y.n - x.n || (y.g.score ?? 0) - (x.g.score ?? 0);
 async function grupos(d, solto) {
   const pares = [[d.titulo, d.artista], ...(solto ? OUTRO_NOME[d.key] ?? [] : [])];
   const achados = new Map();
@@ -113,23 +119,27 @@ async function grupos(d, solto) {
     for (const q of qs) {
       const rg = await mb(`release-group?fmt=json&limit=10&query=${encodeURIComponent(q)}`);
       for (const g of rg?.["release-groups"] || []) if (!achados.has(g.id))
-        achados.set(g.id, { g, ano: anoDe(g["first-release-date"]), album: g["primary-type"] === "Album", igual: norm(g.title) === norm(t) || norm(g.title) === norm(d.titulo), n: g.count ?? 0 });
+        achados.set(g.id, { g, ano: anoDe(g["first-release-date"]), album: g["primary-type"] === "Album", igual: norm(g.title) === norm(t) || norm(g.title) === norm(d.titulo), n: g.count ?? 0, extra: (g["secondary-types"] || []).some((t) => SECUNDARIO.test(t)) });
     }
   }
   return [...achados.values()].sort(ordena(d));
 }
 // a 2ª rodada: busca mais solta, com os outros nomes, e tenta até 4 grupos (o primeiro às vezes é um pirata com uma edição só)
 async function busca(d) {
-  const solto = REPESCA;
+  const solto = REPESCA || (CONFERE && Boolean(OUTRO_NOME[d.key]));
   const lista = await grupos(d, solto);
+  const antes = feito[d.key];
+  // a conferência só troca de grupo quando o novo é o álbum mesmo e tem mais edições; uma consulta que falhou não apaga nada
+  if (CONFERE && antes && (!lista.length || antes.grupo === lista[0].g.id || !lista[0].igual || lista[0].n <= (antes.edicoes ?? 0))) return antes;
   if (!lista.length) return { ...d, status: "sem-grupo" };
+  if (CONFERE) console.log(`  ${d.key}: ${feito[d.key]?.grupoTitulo ?? "?"} (${feito[d.key]?.edicoes ?? 0} edições) → ${lista[0].g.title} (${lista[0].n} edições)`);
   let ultimo;
   for (const { g } of lista.slice(0, solto ? 4 : 1)) {
     const r = await doGrupo(d, g);
     if (r.status === "ok") return r;
     ultimo = r;
   }
-  return ultimo;
+  return CONFERE && antes?.status === "ok" ? antes : ultimo;
 }
 async function doGrupo(d, grupo) {
   // todas as edições do álbum, com formato e se têm imagens
@@ -174,7 +184,7 @@ async function doGrupo(d, grupo) {
 // ── o lote, retomando ──
 const feito = existsSync(SAIDA) ? JSON.parse(readFileSync(SAIDA, "utf8")) : {};
 const so = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-const fila = NA_ORDEM.filter((d) => (so.length ? so.includes(d.key) : REPESCA ? feito[d.key]?.status !== "ok" : !feito[d.key]));
+const fila = NA_ORDEM.filter((d) => (so.length ? so.includes(d.key) : REPESCA ? feito[d.key]?.status !== "ok" : CONFERE ? true : !feito[d.key]));
 console.log(`${DISCOS.length} discos no catálogo, ${fila.length} pra buscar`);
 let n = 0, prox = 0;
 // seis discos andando juntos: enquanto um espera o Cover Art Archive, o outro usa a vez no MusicBrainz

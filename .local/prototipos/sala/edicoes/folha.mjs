@@ -20,7 +20,7 @@ const linhas = lista.map((d) => {
   const alt = d.alternativas?.length ? `<p class="alt">alternativas: ${d.alternativas.map((a) => `<a href="https://musicbrainz.org/release/${a.id}" target="_blank" rel="noreferrer">${esc(a.data)} ${esc(a.pais)} ${esc(a.formatos.join("+"))}</a> (${a.pontos})`).join(" · ")}</p>` : "";
   return `<section>${cab}
 <p><a href="https://musicbrainz.org/release/${e.id}" target="_blank" rel="noreferrer">${esc(e.data)} · ${esc(e.pais)} · ${esc(e.formatos.join("+"))}${e.selo ? ` · ${esc(e.selo)}` : ""}</a> · ${e.pontos} pontos · ${i.total} imagens</p>
-<div class="fila">${fig(i.frente, "frente")}${fig(i.verso, "verso")}${fig(i.selos[0], "selo A")}${fig(i.selos[1], "selo B")}${i.dentro.map((x) => fig(x, "dentro")).join("")}</div>${alt}</section>`;
+<div class="fila"><figure class="ref"><img loading="lazy" src="https://coverartarchive.org/release-group/${d.grupo}/front-250" alt=""><figcaption>a capa do álbum, pra comparar</figcaption></figure>${fig(i.frente, "frente")}${fig(i.verso, "verso")}${fig(i.selos[0], "selo A")}${fig(i.selos[1], "selo B")}${i.dentro.map((x) => fig(x, "dentro")).join("")}</div>${alt}</section>`;
 }).join("\n");
 
 writeFileSync(join(AQUI, "folha.html"), `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>As edições originais do Clássico</title>
@@ -40,6 +40,8 @@ figure img{display:block;width:150px;height:150px;object-fit:contain;background:
 figure.falta div{width:150px;height:150px;background:repeating-linear-gradient(45deg,#1a1612 0 8px,#141110 8px 16px)}
 figcaption{font-size:11.5px;color:#a89c88;margin-top:3px}
 .sem p{color:#e0876a}
+.ref img{outline:2px solid #6f5c40;outline-offset:-2px}
+.ref figcaption{color:#efe3c8}
 .alt{margin-top:8px;color:#8d8170}
 </style></head><body>
 <h1>As edições originais do Clássico</h1>

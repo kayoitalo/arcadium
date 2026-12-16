@@ -1016,71 +1016,92 @@
   "ano": 1970,
   "genero": "metal",
   "status": "ok",
-  "grupo": "d38fc9a6-62bd-40bd-8162-7a4146d3e519",
+  "grupo": "826c9743-a3f0-3479-bf06-8df2e140ef1d",
   "grupoTitulo": "Black Sabbath",
-  "edicoes": 2,
+  "edicoes": 51,
   "edicao": {
-   "id": "7bf3d510-5c38-406b-a63e-d0373d35bf8f",
-   "data": "1970",
+   "id": "9fd196b4-0437-4ce2-9e7e-9966dfa86180",
+   "data": "1970-02-13",
    "ano": 1970,
-   "pais": "DE",
+   "pais": "GB",
    "formatos": [
     "12\" Vinyl"
    ],
    "vinil": true,
    "oficial": true,
-   "selo": "Vertigo 28 621-1",
+   "selo": "Vertigo 847 903 VTY, Vertigo VO 6",
    "arte": true,
-   "n": 4,
+   "n": 6,
    "temFrente": true,
    "temVerso": true,
-   "pontos": 16
+   "pontos": 18.5
   },
   "imagens": {
    "frente": {
-    "id": "36215374569",
+    "id": "15612615429",
     "tipos": [
      "Front"
     ],
     "comentario": "",
-    "t500": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215374569-500.jpg",
-    "t1200": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215374569-1200.jpg",
-    "original": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215374569.jpg"
+    "t500": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612615429-500.jpg",
+    "t1200": null,
+    "original": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612615429.jpg"
    },
    "verso": {
-    "id": "36215375531",
+    "id": "15612617160",
     "tipos": [
      "Back"
     ],
     "comentario": "",
-    "t500": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215375531-500.jpg",
-    "t1200": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215375531-1200.jpg",
-    "original": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215375531.jpg"
+    "t500": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612617160-500.jpg",
+    "t1200": null,
+    "original": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612617160.jpg"
    },
    "selos": [
     {
-     "id": "36215376329",
+     "id": "15612620017",
      "tipos": [
       "Medium"
      ],
      "comentario": "",
-     "t500": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215376329-500.jpg",
-     "t1200": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215376329-1200.jpg",
-     "original": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215376329.jpg"
+     "t500": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612620017-500.jpg",
+     "t1200": null,
+     "original": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612620017.jpg"
     },
     {
-     "id": "36215376864",
+     "id": "15612620652",
      "tipos": [
       "Medium"
      ],
      "comentario": "",
-     "t500": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215376864-500.jpg",
-     "t1200": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215376864-1200.jpg",
-     "original": "http://coverartarchive.org/release/7bf3d510-5c38-406b-a63e-d0373d35bf8f/36215376864.jpg"
+     "t500": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612620652-500.jpg",
+     "t1200": null,
+     "original": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612620652.jpg"
     }
    ],
-   "dentro": [],
-   "total": 4
+   "dentro": [
+    {
+     "id": "15612617985",
+     "tipos": [
+      "Other"
+     ],
+     "comentario": "gatefold",
+     "t500": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612617985-500.jpg",
+     "t1200": null,
+     "original": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612617985.jpg"
+    },
+    {
+     "id": "15612619390",
+     "tipos": [
+      "Other"
+     ],
+     "comentario": "gatefold",
+     "t500": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612619390-500.jpg",
+     "t1200": null,
+     "original": "http://coverartarchive.org/release/9fd196b4-0437-4ce2-9e7e-9966dfa86180/15612619390.jpg"
+    }
+   ],
+   "total": 6
   },
   "alternativas": []
  },
@@ -9328,51 +9349,90 @@
   "ano": 1976,
   "genero": "brasil",
   "status": "ok",
-  "grupo": "4d1bd640-e295-37c7-839e-e000c4e93910",
+  "grupo": "4a58c393-a455-3aa9-8bc1-6641f9873dd9",
   "grupoTitulo": "Cartola",
-  "edicoes": 2,
+  "edicoes": 8,
   "edicao": {
-   "id": "2ff46cc6-1b37-4f0c-88cd-8f5b31bc65e5",
-   "data": "1976",
-   "ano": 1976,
+   "id": "55c58005-bc25-4599-9c64-7a8861b93663",
+   "data": "1994",
+   "ano": 1994,
    "pais": "BR",
    "formatos": [
-    "12\" Vinyl"
+    "CD"
    ],
-   "vinil": true,
+   "vinil": false,
    "oficial": true,
-   "selo": "Discos Marcus Pereira MPL 9325",
+   "selo": "Discos Marcus Pereira 10029",
    "arte": true,
-   "n": 1,
+   "n": 5,
    "temFrente": true,
-   "temVerso": false,
-   "pontos": 10
+   "temVerso": true,
+   "pontos": 5.5
   },
   "imagens": {
    "frente": {
-    "id": "7621189161",
+    "id": "45419699376",
     "tipos": [
      "Front"
     ],
     "comentario": "",
-    "t500": "http://coverartarchive.org/release/2ff46cc6-1b37-4f0c-88cd-8f5b31bc65e5/7621189161-500.jpg",
-    "t1200": null,
-    "original": "http://coverartarchive.org/release/2ff46cc6-1b37-4f0c-88cd-8f5b31bc65e5/7621189161.jpg"
+    "t500": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419699376-500.jpg",
+    "t1200": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419699376-1200.jpg",
+    "original": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419699376.jpg"
    },
-   "verso": null,
+   "verso": {
+    "id": "45419706109",
+    "tipos": [
+     "Back"
+    ],
+    "comentario": "",
+    "t500": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419706109-500.jpg",
+    "t1200": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419706109-1200.jpg",
+    "original": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419706109.jpg"
+   },
    "selos": [],
    "dentro": [],
-   "total": 1
+   "total": 5
   },
   "alternativas": [
    {
-    "id": "f36f71b0-fe7b-45a9-bd2a-8fd68d1c41cd",
-    "data": "2005",
+    "id": "bada307e-5151-4b6f-857d-3dcfd611a306",
+    "data": "",
+    "pais": "XW",
+    "formatos": [
+     "Digital Media"
+    ],
+    "selo": "Universal Music Ltda.",
+    "pontos": 2.5,
+    "tem": {
+     "verso": false,
+     "selos": 0,
+     "dentro": 0
+    }
+   },
+   {
+    "id": "eb45107b-20d5-4b9f-86b3-58a9c1f53530",
+    "data": "1998",
     "pais": "BR",
     "formatos": [
      "CD"
     ],
-    "selo": "EMI 4725682",
+    "selo": "EMI Music Brasil 3304725692, Discos Marcus Pereira 472569 2",
+    "pontos": 2.5,
+    "tem": {
+     "verso": false,
+     "selos": 0,
+     "dentro": 0
+    }
+   },
+   {
+    "id": "ebe26ef5-d02f-4431-b50f-5441fed8d91f",
+    "data": "2007",
+    "pais": "BR",
+    "formatos": [
+     "CD"
+    ],
+    "selo": "EMI Music Brasil E09041",
     "pontos": 2.5,
     "tem": {
      "verso": false,
@@ -28070,43 +28130,99 @@
   "ano": 2001,
   "genero": "metal",
   "status": "ok",
-  "grupo": "6fca68ce-8e15-3a9d-8079-de112b206a2c",
+  "grupo": "082c68eb-d993-36cf-9b32-6663cba2d052",
   "grupoTitulo": "Iowa",
-  "edicoes": 1,
+  "edicoes": 19,
   "edicao": {
-   "id": "a19a76f2-1eca-44f5-88a7-c9260384d3a8",
-   "data": "2001-08-28",
+   "id": "c0362c71-eb6c-4ade-bc26-ae65653e446a",
+   "data": "2001-08-21",
    "ano": 2001,
-   "pais": "",
+   "pais": "XE",
    "formatos": [
-    "?"
+    "CD"
    ],
    "vinil": false,
-   "oficial": false,
-   "selo": "Roadrunner Records",
+   "oficial": true,
+   "selo": "Roadrunner Records 12 085642",
    "arte": true,
-   "n": 1,
+   "n": 4,
    "temFrente": true,
-   "temVerso": false,
-   "pontos": 7.5
+   "temVerso": true,
+   "pontos": 11
   },
   "imagens": {
    "frente": {
-    "id": "38019056226",
+    "id": "33299884705",
     "tipos": [
      "Front"
     ],
     "comentario": "",
-    "t500": "http://coverartarchive.org/release/a19a76f2-1eca-44f5-88a7-c9260384d3a8/38019056226-500.jpg",
-    "t1200": "http://coverartarchive.org/release/a19a76f2-1eca-44f5-88a7-c9260384d3a8/38019056226-1200.jpg",
-    "original": "http://coverartarchive.org/release/a19a76f2-1eca-44f5-88a7-c9260384d3a8/38019056226.jpg"
+    "t500": "http://coverartarchive.org/release/c0362c71-eb6c-4ade-bc26-ae65653e446a/33299884705-500.jpg",
+    "t1200": "http://coverartarchive.org/release/c0362c71-eb6c-4ade-bc26-ae65653e446a/33299884705-1200.jpg",
+    "original": "http://coverartarchive.org/release/c0362c71-eb6c-4ade-bc26-ae65653e446a/33299884705.jpg"
    },
-   "verso": null,
+   "verso": {
+    "id": "33299885240",
+    "tipos": [
+     "Back"
+    ],
+    "comentario": "",
+    "t500": "http://coverartarchive.org/release/c0362c71-eb6c-4ade-bc26-ae65653e446a/33299885240-500.jpg",
+    "t1200": "http://coverartarchive.org/release/c0362c71-eb6c-4ade-bc26-ae65653e446a/33299885240-1200.jpg",
+    "original": "http://coverartarchive.org/release/c0362c71-eb6c-4ade-bc26-ae65653e446a/33299885240.jpg"
+   },
    "selos": [],
    "dentro": [],
-   "total": 1
+   "total": 4
   },
-  "alternativas": []
+  "alternativas": [
+   {
+    "id": "07d539e0-2ee6-4b7d-bc89-299cb9bed39c",
+    "data": "2001",
+    "pais": "US",
+    "formatos": [
+     "12\" Vinyl",
+     "12\" Vinyl"
+    ],
+    "selo": "Roadrunner Records RR 8564-1",
+    "pontos": 10.5,
+    "tem": {
+     "verso": true,
+     "selos": 0,
+     "dentro": 0
+    }
+   },
+   {
+    "id": "ed4c58a0-7c8e-4819-a59d-48724612b8c6",
+    "data": "2001-08-22",
+    "pais": "JP",
+    "formatos": [
+     "CD"
+    ],
+    "selo": "Roadrunner Records RRCY-11146",
+    "pontos": 9.5,
+    "tem": {
+     "verso": true,
+     "selos": 0,
+     "dentro": 0
+    }
+   },
+   {
+    "id": "8c8bde92-4c33-39dc-be53-e5109d3ff846",
+    "data": "2001",
+    "pais": "AU",
+    "formatos": [
+     "CD"
+    ],
+    "selo": "Roadrunner Records 12 085642",
+    "pontos": 8.5,
+    "tem": {
+     "verso": true,
+     "selos": 0,
+     "dentro": 0
+    }
+   }
+  ]
  },
  "mala-in-cuba": {
   "key": "mala-in-cuba",
@@ -44136,43 +44252,59 @@
   "ano": 2015,
   "genero": "rap",
   "status": "ok",
-  "grupo": "8a464f35-a2c9-455f-9e71-5decf2b2b7fd",
+  "grupo": "a2c14ca9-2adb-4324-acfa-cc451f0a3cf0",
   "grupoTitulo": "Barter 6",
-  "edicoes": 1,
+  "edicoes": 2,
   "edicao": {
-   "id": "75f4b9cd-0ea1-4279-b85f-5c4506be2145",
-   "data": "2015",
+   "id": "8ee9c3f8-3635-4d2e-b955-a72811fbb32e",
+   "data": "2015-04-16",
    "ano": 2015,
-   "pais": "US",
+   "pais": "XW",
    "formatos": [
-    "CD-R"
+    "Digital Media"
    ],
    "vinil": false,
-   "oficial": false,
-   "selo": "300 Entertainment [none], Atlantic [none]",
+   "oficial": true,
+   "selo": "300 Entertainment, Atlantic",
    "arte": true,
    "n": 1,
    "temFrente": true,
    "temVerso": false,
-   "pontos": 7.5
+   "pontos": 8
   },
   "imagens": {
    "frente": {
-    "id": "37958183661",
+    "id": "30378675113",
     "tipos": [
      "Front"
     ],
     "comentario": "",
-    "t500": "http://coverartarchive.org/release/75f4b9cd-0ea1-4279-b85f-5c4506be2145/37958183661-500.jpg",
-    "t1200": "http://coverartarchive.org/release/75f4b9cd-0ea1-4279-b85f-5c4506be2145/37958183661-1200.jpg",
-    "original": "http://coverartarchive.org/release/75f4b9cd-0ea1-4279-b85f-5c4506be2145/37958183661.jpg"
+    "t500": "http://coverartarchive.org/release/8ee9c3f8-3635-4d2e-b955-a72811fbb32e/30378675113-500.jpg",
+    "t1200": "http://coverartarchive.org/release/8ee9c3f8-3635-4d2e-b955-a72811fbb32e/30378675113-1200.jpg",
+    "original": "http://coverartarchive.org/release/8ee9c3f8-3635-4d2e-b955-a72811fbb32e/30378675113.jpg"
    },
    "verso": null,
    "selos": [],
    "dentro": [],
    "total": 1
   },
-  "alternativas": []
+  "alternativas": [
+   {
+    "id": "d742dd6e-ca20-4081-8eb7-224be953ef25",
+    "data": "2015-04-17",
+    "pais": "US",
+    "formatos": [
+     "Digital Media"
+    ],
+    "selo": "300 Entertainment, Atlantic",
+    "pontos": 6.5,
+    "tem": {
+     "verso": false,
+     "selos": 0,
+     "dentro": 0
+    }
+   }
+  ]
  },
  "currents": {
   "key": "currents",
