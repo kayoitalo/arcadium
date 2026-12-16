@@ -97,6 +97,30 @@ Os que ficam sem imagem passam por uma 2ª rodada, mais solta e com os nomes alt
 
 A busca roda localmente, porque a sessão na nuvem pode não alcançar o MusicBrainz. O `edicoes.json` já vai commitado.
 
+### A sugerir: a parte de dentro que a busca deixa passar
+
+Isto ficou como sugestão pro dia 17/12 e ainda não foi feito.
+
+Hoje a busca só aceita como parte de dentro uma imagem cujo comentário diga "inside" ou "gatefold". Uma amostra de 13 discos mostrou que isso deixa passar coisa.
+
+**Capas duplas sem a parte de dentro:** What's Going On, Exile on Main St. e Sabbath Bloody Sabbath estão marcados no MusicBrainz como "Gatefold Cover", mas a parte de dentro não veio:
+- What's Going On tem 2 imagens "Other" sem comentário;
+- Exile tem 10 imagens sem tipo nem comentário;
+- Sabbath Bloody Sabbath tem 2 imagens "Booklet".
+
+**Os discos da era do CD:** no The Miseducation of Lauryn Hill nenhuma edição em vinil tem foto de dentro. O CD americano de 1998, que é a edição escolhida, tem 13 imagens, quase todas páginas do encarte. Pra disco dessa época, esse encarte é o lado de dentro que as pessoas conheceram.
+
+**O que fazer:**
+1. Guardar a embalagem de cada edição (o `packaging` do MusicBrainz, que já vem no browse de releases).
+2. Nas edições com "Gatefold Cover" e sem parte de dentro achada, trazer as imagens sem comentário ("Other", "Booklet" ou sem tipo) como candidatas.
+3. Nas edições com "Cardboard/Paper Sleeve", marcar "capa simples": aí o encarte do Arcadium sai por escolha, e não por falta de imagem.
+4. Nos discos da era do CD, trazer as páginas do encarte. A Sala e a Estante abrem essas páginas no lugar do encarte do Arcadium.
+5. Mostrar as candidatas na folha de contato pro usuário confirmar, e só então gerar o catálogo.
+
+**Embalagem desconhecida:** muitas edições não têm a embalagem preenchida (Kind of Blue, Revolver, Abbey Road, Pet Sounds). Pra esses, o Discogs marca "Gatefold" no formato quase sempre, mas a API dele pede um token pessoal do usuário.
+
+**Onde roda:** a busca roda na máquina do usuário, porque a nuvem bloqueia o archive.org. A sessão na nuvem pode escrever o código da busca, da folha e da Sala, e o usuário roda `node edicoes/busca.mjs` em casa.
+
 ## A capa animada da Apple (em aberto)
 
 Ainda não está decidida. A ideia é usar só na capa grande e só enquanto toca: no Clássico ao vivo e na Sala. Ela pausa com a música, respeita quem desliga animação no sistema e nunca roda em grade (calendário, estante).
