@@ -3,18 +3,26 @@ export interface Section {
   href: string;
   label: string;
   /**
+   * "classico": o jornal, a sala e a estante, que dividem a entrada do Clássico na barra.
    * "escuta": os teus números, que dividem uma entrada só na barra.
    * "conta": fica no canto, junto do Sair.
    */
-  group?: "escuta" | "conta";
+  group?: "classico" | "escuta" | "conta";
 }
 
 /** O nome da entrada que junta as telas de números. */
 export const ESCUTA = "tua escuta";
+/** O nome da entrada que junta o jornal, a sala e a estante. */
+export const CLASSICO = "o clássico";
+
+/** As entradas da barra que abrem uma folha pendurada, com o nome que levam. */
+export const GRUPOS: Record<"classico" | "escuta", string> = { classico: CLASSICO, escuta: ESCUTA };
 
 export const SECTIONS: Section[] = [
   { href: "/overview", label: "conversa" },
-  { href: "/classicos", label: "o clássico" },
+  { href: "/classicos", label: "o jornal", group: "classico" },
+  { href: "/classicos/sala", label: "a sala de escuta", group: "classico" },
+  { href: "/classicos/estante", label: "a estante", group: "classico" },
   { href: "/discovery", label: "descobrir" },
   { href: "/taste-evolution", label: "o que mudou", group: "escuta" },
   { href: "/portrait", label: "teu retrato", group: "escuta" },
@@ -23,9 +31,8 @@ export const SECTIONS: Section[] = [
   { href: "/settings", label: "ajustes", group: "conta" },
 ];
 
+/** A tela de um endereço: a mais específica que bate (a sala antes do jornal, que começa igual). */
 export function sectionFor(pathname: string): Section {
-  return (
-    SECTIONS.find((section) => pathname === section.href || pathname.startsWith(`${section.href}/`)) ??
-    SECTIONS[0]
-  );
+  const batem = SECTIONS.filter((section) => pathname === section.href || pathname.startsWith(`${section.href}/`));
+  return batem.sort((x, y) => y.href.length - x.href.length)[0] ?? SECTIONS[0];
 }

@@ -13,6 +13,7 @@ import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
 import { carrega, tintaDe } from "./foto";
 import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, mmss, molaPesada } from "./kit";
 import { PLAY_TEXTO, pedeAoSpotify, useNoAr } from "./no-spotify";
+import { esqueceNaPorta, recebeNaPorta } from "./chegada";
 import styles from "./sala.module.css";
 
 type Edicao = ClassicsView["today"];
@@ -26,7 +27,14 @@ const curta = (dayKey: string) => `${Number(dayKey.slice(8))} · ${MESES[Number(
  * aberta na folha (`slot`); com `dia`, um disco que já passou, pra reouvir.
  */
 export function Sala({ dia, slot }: { dia: string | null; slot: number | null }) {
-  const [dados, setDados] = useState<Dados | null>(null);
+  // vindo pela porta do jornal, a folha de hoje já chega na mão: a sala abre sem carregar no escuro
+  const [chegou] = useState(() => (dia ? null : recebeNaPorta()));
+  useEffect(() => { esqueceNaPorta(); }, []);
+  const [dados, setDados] = useState<Dados | null>(() => {
+    if (!chegou) return null;
+    const ed = slot !== null && chegou.outra?.slot === slot ? chegou.outra : chegou.today;
+    return { ed, conta: chegou.spotify, passado: false };
+  });
   const [erro, setErro] = useState<string | null>(null);
   const carregar = useCallback(async (init?: RequestInit) => {
     try {
@@ -94,14 +102,14 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
   return (
     <MotionConfig reducedMotion="user">
       <Filtros />
-      <Camara key={`${dados.ed.dayKey}-${dados.ed.slot}`} {...dados} tracks={dados.ed.edition.tracks} onRecarregar={recarregar} onAvaliar={avaliar} />
+      <Camara key={`${dados.ed.dayKey}-${dados.ed.slot}`} {...dados} chegou={Boolean(chegou)} tracks={dados.ed.edition.tracks} onRecarregar={recarregar} onAvaliar={avaliar} />
     </MotionConfig>
   );
 }
 
 /** A câmara: a capa no centro, a nuvem de luz por trás, a legenda, a linha fina e o caderno. */
-function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados & {
-  tracks: ClassicTrack[]; onRecarregar: () => void; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>;
+function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }: Dados & {
+  chegou: boolean; tracks: ClassicTrack[]; onRecarregar: () => void; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>;
 }) {
   const reduzido = useReducedMotion();
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
@@ -203,13 +211,13 @@ function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados &
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
   const abrir = () => { setVirada(false); setAberto(true); };
-  // aberto, o álbum deita um pouco e segue a mão; fechado, quem inclina é a capa
+  // aberto, o álbum deita um pouco e segue a mão; fechado, a capa acompanha a mão pela sala inteira
   const abre = useSpring(0, { stiffness: 60, damping: 16 });
   useEffect(() => { abre.set(aberto ? 1 : 0); }, [aberto, abre]);
   const mx = useMotionValue(0), my = useMotionValue(0);
   const sx = useSpring(mx, { stiffness: 60, damping: 16 }), sy = useSpring(my, { stiffness: 60, damping: 16 });
-  const rx = useTransform<number, number>([sy, abre], ([y, a]) => (9 - y * 10) * a);
-  const ry = useTransform<number, number>([sx, abre], ([x, a]) => x * 10 * a);
+  const rx = useTransform<number, number>([sy, abre], ([y, a]) => (9 - y * 10) * a - y * 8 * (1 - a));
+  const ry = useTransform<number, number>([sx, abre], ([x, a]) => x * 10 * a + x * 11 * (1 - a));
   // a capa dupla: a frente gira pela lombada da esquerda e mostra o lado de dentro
   const giro = useSpring(0, molaPesada(0.3, 0.95));
   useEffect(() => { giro.set(aberto && dupla ? -180 : 0); }, [aberto, dupla, giro]);
@@ -230,6 +238,8 @@ function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados &
       onPointerMove={(e) => { mx.set(e.clientX / window.innerWidth - 0.5); my.set(e.clientY / window.innerHeight - 0.5); }}>
       <motion.div className={styles.ambiente} style={{ backgroundImage: frente ? `url(${frente})` : `radial-gradient(circle at 40% 40%, ${rotulo}, #050403 70%)`, scale: escala, opacity: opac }} />
       <div className={styles.veu} />
+      {/* vindo pela porta, a sala nasce do mesmo escuro da tinta que cobriu o jornal */}
+      {chegou && !reduzido && <motion.div className={styles.chegada} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1.1, delay: 0.15, ease: [0.3, 0, 0.2, 1] }} aria-hidden="true" />}
       <nav className={styles.topo} aria-label="Sala de Escuta">
         <Link href="/classicos" className={styles.fio}>← o jornal</Link>
         <span>{passado ? `Reouvindo · edição de ${curta(ed.dayKey)}` : ed.slot > 0 ? "A Sala · 2ª edição de hoje" : "A Sala · o disco de hoje"}</span>
@@ -247,18 +257,18 @@ function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados &
               </AnimatePresence>
             </motion.div>
             {dupla && (
-              <motion.div className={styles.gfBase} style={{ opacity: baseVis, backgroundImage: `url(${dentro})` }}>
+              <motion.div className={styles.gfBase} style={{ opacity: baseVis, backgroundImage: `url(${dentro})` }} onClick={() => setAberto(false)}>
                 <i className={styles.gfBaseLombada} />
                 <motion.i className={styles.gfBaseLuz} style={{ opacity: sombraGiro }} />
               </motion.div>
             )}
             <motion.div className={styles.gfCapa} style={{ rotateY: giro }}>
-              <motion.div className={styles.gfFrente} style={{ opacity: frenteVis }} onClick={() => !aberto && abrir()} role="button" tabIndex={0} aria-label={aberto ? `Capa de ${ed.album.title}, com o encarte aberto` : `Capa de ${ed.album.title}: abre o encarte`}
+              <motion.div className={styles.gfFrente} style={{ opacity: frenteVis }} onClick={() => (aberto ? setAberto(false) : abrir())} role="button" tabIndex={0} aria-label={aberto ? `Capa de ${ed.album.title}: fecha o encarte` : `Capa de ${ed.album.title}: abre o encarte`}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (aberto) setAberto(false); else abrir(); } }}>
                 <Manga frente={<Capa src={frente} titulo={ed.album.title} artista={ed.album.artist} />} alt={`Capa de ${ed.album.title}`} virada={virada} verso={versoEl} vivo={tocando} inclina={!aberto} />
                 {!dupla && <motion.i className={styles.dobra} style={{ opacity: abre }} />}
               </motion.div>
-              {dupla && <motion.div className={styles.gfDentro} style={{ opacity: dentroVis, backgroundImage: `url(${dentro})` }}><i /></motion.div>}
+              {dupla && <motion.div className={styles.gfDentro} style={{ opacity: dentroVis, backgroundImage: `url(${dentro})` }} onClick={() => setAberto(false)}><i /></motion.div>}
             </motion.div>
             {!dupla && (
               <motion.div className={styles.livroDir} initial={false} animate={{ rotateY: aberto ? 0 : -179 }}

@@ -25,6 +25,7 @@ import { CapaEstudio } from "./capa-estudio";
 import { CartaoMes, MESES, chaveDoMes, estadoTexto, type Navega } from "./cartao-mes";
 import { Carimbo, Contracapa, Filtros, Roda, VersoReal } from "./kit";
 import { PortaSala } from "./porta-sala";
+import { entregaNaPorta } from "./chegada";
 import { Visor } from "./visor";
 import styles from "./jornal.module.css";
 
@@ -462,7 +463,11 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
   // ── a sala: a tinta sai do botão apertado ──
   const [porta, setPorta] = useState<DOMRect | null>(null);
   const salaHref = leitura ? `/classicos/sala?dia=${today.dayKey}&slot=${today.slot}` : `/classicos/sala${today.slot > 0 ? "?slot=1" : ""}`;
-  const entrar = (e: React.MouseEvent<HTMLElement>) => setPorta(e.currentTarget.getBoundingClientRect());
+  const entrar = (e: React.MouseEvent<HTMLElement>) => {
+    // a folha de hoje vai junto: a sala abre com ela na mão, sem carregar de novo no escuro
+    if (!leitura) entregaNaPorta(view);
+    setPorta(e.currentTarget.getBoundingClientRect());
+  };
 
   const tempo = usePrevisao(view);
   const vivo = playingIndex >= 0;
