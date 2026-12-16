@@ -103,6 +103,8 @@ Dois cuidados:
 
 ## Próximos passos
 
+**Tudo num PR só:** o Clássico, a Sala D, a Estante e as imagens dos discos (pedido do usuário em 15/12).
+
 1. **Revisar a busca.** Gerar uma folha de contato a partir do `edicoes.json`, com cada disco e as imagens escolhidas, e corrigir as escolhas erradas. Os brasileiros e os mais raros vão precisar de mais olho.
 2. **Virar dado do catálogo.** Transformar o resultado revisado num arquivo ao lado das matérias (por exemplo `src/modules/classics/domain/edicoes-originais.ts`), com a edição e o endereço de cada imagem.
 3. **Levar o Clássico pro app**, com as decisões acima, no `src/components/classicos/jornal.tsx`.
