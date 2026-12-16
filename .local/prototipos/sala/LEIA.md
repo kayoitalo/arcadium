@@ -24,6 +24,7 @@ Os dois artefatos são privados do dono do projeto.
 - **As quebras:** cada pausa marca onde a escuta parou, como um risco vermelho na linha de progresso daquela faixa no boletim. O placar conta quantas foram.
 - **A tira de faixas saiu.** O usuário não gostou nem dela dentro do visor nem dos lados do disco vistos de cima, e gostou bem menos desta.
 - **O cartão do mês vira.** No verso fica "A tabela do mês": os discos do mês em ordem pela nota que a pessoa deu, com a tacada marcada e os minutos, e embaixo uma linha com o gênero do mês. A tabela por gênero saiu, porque com um disco por dia ela fica vazia.
+- **A frente do cartão continua sendo o calendário do app.** Cada dia com edição abre aquela folha só pra ler, as setas voltam até o mês da primeira edição e o dia aberto ganha o contorno da caneta. No protótipo os dias não abrem nada, mas no app isso fica como está.
 - **O fechamento:** o carimbo "fechado" bate com tinta falhada e a folha treme.
 - **A passagem pra Sala:** "entrar na sala", ou o "ao vivo" do ticker, cobre a página de tinta escura.
 - **A caneta** (no app, sempre pelo `usePen`/`PenLayer`) segue duas regras pra não sair do lugar:
