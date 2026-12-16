@@ -393,6 +393,8 @@ describe("a estante e a sala", () => {
     expect(discos.find((d) => d.key === album.key)).toMatchObject({ state: "tacada", rating: 5, comment: "de cabeceira", minutes: 10, lugar: "estante", dia: { dayKey: ontem, slot: 0 } });
     expect(discos.find((d) => d.key === outro.key)).toMatchObject({ state: { heard: 1, total: 2 }, rating: null, lugar: "estante" });
     expect(discos.find((d) => d.key === terceiro.key)).toMatchObject({ lugar: "hoje", dia: { dayKey: "2026-12-10" } });
+    // pro encarte que abre na mão: as faixas da edição que saiu e a linha do catálogo
+    expect(discos.find((d) => d.key === album.key)).toMatchObject({ faixas, why: album.why });
     vi.unstubAllEnvs();
   });
   it("a fila são os próximos discos do calendário, ainda lacrados, começando pelo de amanhã", async () => {
@@ -403,7 +405,7 @@ describe("a estante e a sala", () => {
     expect(fila.length).toBeGreaterThan(3);
     expect(fila.length).toBeLessThanOrEqual(8);
     expect(fila[0].key).toBe(proximoDisco([{ albumKey: album.key, dayKey: "2026-12-10", heard: null }], "rock", album.genre, "2026-12-10").key);
-    expect(fila.every((d) => d.state === null && d.dia === null && d.key !== album.key)).toBe(true);
+    expect(fila.every((d) => d.state === null && d.dia === null && d.faixas === null && d.key !== album.key)).toBe(true);
     vi.unstubAllEnvs();
   });
   it("a sala toca de novo um disco que já passou; o futuro não abre", async () => {

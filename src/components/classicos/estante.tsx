@@ -240,21 +240,50 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   const mx = useMotionValue(0), my = useMotionValue(0);
   const tx = useSpring(useTransform(mx, (v) => v * 10), { stiffness: 80, damping: 14 }), ty = useSpring(useTransform(my, (v) => -v * 8), { stiffness: 80, damping: 14 });
   const deRef = useRef(de);
+
+  // o encarte: a capa dupla de verdade, quando a imagem de dentro carrega; sem ela, o encarte do Arcadium sai da capa
+  const dentro = coverProxyUrl(d.dentro);
+  const [dentroOk, setDentroOk] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    if (dentro) void carrega(dentro).then((img) => { if (vivo) setDentroOk(Boolean(img)); });
+    return () => { vivo = false; };
+  }, [dentro]);
+  const dupla = Boolean(dentro) && dentroOk;
+  const podeAbrir = d.lugar !== "fila";
+  const [aberto, setAberto] = useState(false);
+  // aberta, a capa ocupa duas: o disco anda meio passo pro lado e diminui pra caber na tela
+  const cabe = Math.min(1, (tela.w * 0.94) / (2 * S), (tela.h * 0.8) / S);
+  const giro = useSpring(0, molaPesada(0.3, 0.95));
+  useEffect(() => { giro.set(aberto && dupla ? -180 : 0); }, [aberto, dupla, giro]);
+  const sombraGiro = useTransform(giro, [0, -90, -180], [0, 0.55, 0]);
+  const baseVis = useTransform(giro, [0, -4], [0, 1]);
+
   useEffect(() => {
     ctl.set(deRef.current);
     void ctl.start({ x: 0, y: -10, scale: 1, rotateY: 0, transition: molaPesada(0.55, 0.95) });
   }, [ctl]);
   useEffect(() => { if (!saindo) void ctl.start({ rotateY: verso ? 180 : 0, transition: MOLA }); }, [verso, saindo, ctl]);
+  const primeiro = useRef(true);
+  useEffect(() => {
+    if (primeiro.current) { primeiro.current = false; return; }
+    if (!saindo) void ctl.start({ x: aberto ? (dupla ? S / 2 : -S / 2) * cabe : 0, y: aberto ? 0 : -10, scale: aberto ? cabe : 1, transition: molaPesada(0.45, 0.95) });
+  }, [aberto, dupla, saindo, S, cabe, ctl]);
+  const abrir = () => { setVerso(false); setAberto(true); };
   const fechar = async () => {
     if (saindo) return;
+    if (aberto) { setAberto(false); await new Promise((r) => setTimeout(r, 380)); }
     setSaindo(true);
     await ctl.start({ ...deRef.current, transition: molaPesada(0.7) });
     onFechar();
   };
   const fecharRef = useRef(fechar);
   fecharRef.current = fechar;
+  const abertoRef = useRef(aberto);
+  abertoRef.current = aberto;
   useEffect(() => {
-    const k = (ev: KeyboardEvent) => { if (ev.key === "Escape") void fecharRef.current(); };
+    // o Esc fecha o encarte primeiro; com ele fechado, devolve o disco
+    const k = (ev: KeyboardEvent) => { if (ev.key !== "Escape") return; if (abertoRef.current) setAberto(false); else void fecharRef.current(); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
   const virarRef = useRef<HTMLButtonElement>(null);
@@ -284,6 +313,29 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
                 : <p className={styles.trasData}>Chega no jornal num dos próximos dias.</p>}
             </div>
           </div>
+          {podeAbrir && (
+            <div className={styles.folha} inert={verso} data-aberto={aberto || undefined} onClick={() => { if (!aberto && !verso) abrir(); }}>
+              {dupla && (
+                <motion.div className={styles.gfBase} style={{ opacity: baseVis, backgroundImage: `url(${dentro})` }} aria-hidden="true">
+                  <i className={styles.gfBaseLombada} />
+                  <motion.i className={styles.gfBaseLuz} style={{ opacity: sombraGiro }} />
+                </motion.div>
+              )}
+              {dupla && (
+                <motion.div className={styles.gfCapa} style={{ rotateY: giro }} aria-hidden="true">
+                  <div className={styles.gfFrente}><Capa src={coverProxyUrl(d.artworkUrl)} titulo={d.title} artista={d.artist} /><div className={styles.brilho} /></div>
+                  <div className={styles.gfDentro} style={{ backgroundImage: `url(${dentro})` }}><i /></div>
+                </motion.div>
+              )}
+              {!dupla && (
+                <motion.div className={styles.encarte} initial={false} animate={{ rotateY: aberto ? 0 : -179 }}
+                  transition={aberto ? { ...molaPesada(0.35, 0.9), delay: 0.12 } : molaPesada(0.5)}
+                  style={{ backgroundImage: grao(0.9, 0.28) }} aria-hidden={!aberto} inert={!aberto}>
+                  <Encarte d={d} />
+                </motion.div>
+              )}
+            </div>
+          )}
           <div className={`${styles.cx} ${styles.lado} ${styles.esq}`} style={{ background: cor.fundo, color: cor.tinta }}><span>{d.title}</span></div>
           <div className={`${styles.cx} ${styles.lado} ${styles.dir}`} style={{ background: cor.fundo }} />
           <div className={`${styles.cx} ${styles.tampa} ${styles.cima}`} style={{ background: cor.fundo }} />
@@ -291,9 +343,48 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
         </motion.div>
       </motion.div>
       <motion.div className={styles.acoes} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: saindo ? 0 : 1 }} transition={{ ...MOLA, delay: saindo ? 0 : 0.5 }}>
-        <button ref={virarRef} type="button" className={styles.fio} onClick={() => setVerso((v) => !v)}>{verso ? "ver a capa" : d.state ? "virar: tua crítica" : "virar a caixa"}</button>
+        {podeAbrir && <button type="button" className={styles.fio} onClick={() => (aberto ? setAberto(false) : abrir())} aria-expanded={aberto}>{aberto ? "fechar o encarte" : dupla ? "abrir a capa" : "abrir o encarte"}</button>}
+        {!aberto && <button ref={virarRef} type="button" className={styles.fio} onClick={() => setVerso((v) => !v)}>{verso ? "ver a capa" : d.state ? "virar: tua crítica" : "virar a caixa"}</button>}
         <button type="button" className={styles.fio} onClick={() => void fechar()}>devolver pra estante</button>
       </motion.div>
     </motion.div>
+  );
+}
+
+const dois = (n: number) => String(n).padStart(2, "0");
+const mmss = (s: number) => `${Math.floor(s / 60)}:${dois(Math.round(s % 60))}`;
+
+/** O encarte do Arcadium, pro disco sem capa dupla: as faixas por lado, a linha do catálogo e a ficha. Só pra ler: tocar é na sala. */
+function Encarte({ d }: { d: Disco }) {
+  const faixas = d.faixas ?? [];
+  const meio = Math.ceil(faixas.length / 2);
+  return (
+    <div className={styles.papel}>
+      <div className={styles.papelCab}><b>{d.title}</b><span>{d.artist} · {d.year}</span></div>
+      {faixas.length ? (
+        <div className={styles.papelCols}>
+          {[faixas.slice(0, meio), faixas.slice(meio)].map((metade, l) => (
+            <div key={l}>
+              <h4>Lado {l ? "B" : "A"}</h4>
+              <ol start={l ? meio + 1 : 1}>
+                {metade.map((fx, k) => (
+                  <li key={`${k}${fx.name}`} className={styles.papelFx}>
+                    <span className={styles.papelN}>{dois((l ? meio : 0) + k + 1)}</span>
+                    <span className={styles.papelNome}>{fx.name}</span>
+                    <span className={styles.papelD}>{mmss(fx.durationSec)}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      ) : <div />}
+      <p className={styles.papelWhy}>{d.why}</p>
+      <dl className={styles.papelFicha}>
+        <div><dt>Gênero</dt><dd>{d.genre}</dd></div>
+        {d.edicao && <div><dt>Edição</dt><dd>{d.edicao}</dd></div>}
+        {d.dia && <div><dt>No jornal</dt><dd>{curta(d.dia.dayKey)}</dd></div>}
+      </dl>
+    </div>
   );
 }
