@@ -1,0 +1,6 @@
+# as imagens dos discos não vão pro git: node gera-caa.mjs baixa de novo e monta src/shared/caa.js
+assets/
+src/shared/caa.js
+dist/
+edicoes/busca.log
+edicoes/folha.html

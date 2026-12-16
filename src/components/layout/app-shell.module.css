@@ -236,6 +236,8 @@ button.link[aria-expanded="true"] .seta { transform: rotate(180deg); }
   transform-origin: 85% 0;
   animation: penduraIn var(--t-medio) var(--glide) both;
 }
+/* a do clássico pende pra direita, que ela fica no meio da barra */
+.folhaEscuta[data-grupo="classico"] { right: auto; left: -18px; transform-origin: 15% 0; }
 .folhaTitulo { margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tinta-3); }
 .folhaEscuta ul { margin: 0; padding: 0; list-style: none; }
 .folhaEscuta li { border-top: 1px solid var(--fio); animation: cadernoLinha var(--t-medio) var(--glide) both; }

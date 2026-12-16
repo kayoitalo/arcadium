@@ -230,6 +230,18 @@ export async function spotifyPlayAlbum(userId: string, albumUri: string, positio
   return "erro";
 }
 
+/** Pausa o que toca no Spotify da pessoa: o visor do Clássico e a Sala param o disco daqui. */
+export async function spotifyPause(userId: string): Promise<PlayOutcome | "pausado"> {
+  const token = await classicToken(userId);
+  if (!token) return "sem-permissao";
+  const response = await call(userId, token, "/me/player/pause", { method: "PUT" });
+  if (!response) return "erro";
+  if (response.ok) { playingCache.delete(userId); return "pausado"; }
+  if (response.status === 404) return "sem-aparelho";
+  if (response.status === 403) return "premium";
+  return "erro";
+}
+
 /** Os discos já estão na biblioteca da pessoa? Um por disco, na mesma ordem, numa chamada só; null quando não deu pra saber. */
 export async function spotifyAlbumsSaved(userId: string, albumUris: string[]): Promise<Array<boolean | null> | null> {
   if (!albumUris.length) return [];
