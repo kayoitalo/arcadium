@@ -352,6 +352,69 @@ describe("voltar numa edição que passou", () => {
   });
 });
 
+describe("a estante e a sala", () => {
+  const ontem = "2026-12-09", agora = new Date("2026-12-10T15:00:00Z");
+  const [album, outro, terceiro] = CLASSICS;
+  const faixas = [{ name: "Faixa A", durationSec: 300 }, { name: "Faixa B", durationSec: 300 }];
+  const edicao = (disco: typeof album) => ({ collectionId: disco.key, albumName: disco.title, artistName: disco.artist, artworkUrl: `https://is1-ssl.mzstatic.com/${disco.key}.jpg`, sourceUrl: null, tracks: faixas });
+  const spotify = { albumId: "a", uri: "spotify:album:a", url: "https://open.spotify.com/album/a", ouvidas: [], procurado: true };
+  const linha = (over: Record<string, unknown> = {}) => ({ id: "d0", userId: "u1", dayKey: ontem, slot: 0, timezone: "UTC", albumKey: album.key, genre: "mistura", nextGenre: "mistura", edition: edicao(album), spotify, storyStatus: null, story: null, result: null, createdAt: new Date(`${ontem}T00:00:00Z`), updatedAt: agora, ...over });
+  const monta = async (rows: Array<ReturnType<typeof linha>>) => {
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
+    type Filtro = { dayKey?: string | { lt?: string }; slot?: number };
+    const passa = (row: ReturnType<typeof linha>, where: Filtro = {}) =>
+      (where.slot === undefined || row.slot === where.slot) && (where.dayKey === undefined || (typeof where.dayKey === "string" ? row.dayKey === where.dayKey : !where.dayKey.lt || row.dayKey < where.dayKey.lt));
+    const ordem = [...rows].sort((x, y) => x.dayKey.localeCompare(y.dayKey) || x.slot - y.slot);
+    prisma.user = { findUnique: async () => ({ timezone: "UTC" }) };
+    prisma.classicDay = {
+      findMany: async ({ where }: { where?: Filtro } = {}) => ordem.filter((row) => passa(row, where)),
+      findFirst: async ({ where }: { where?: Filtro } = {}) => [...ordem].reverse().find((row) => passa(row, where)) ?? null,
+      updateMany: async () => ({ count: 0 }),
+    };
+    prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: 5, comment: "de cabeceira" }] };
+    prisma.listeningEvent = { findMany: async () => [] };
+    prisma.providerConnection = { findUnique: async () => null };
+    return new ClassicsService({} as never);
+  };
+  const fechou = { heard: 2, total: 2, last: 1, breaks: 0, complete: true, tacada: true };
+
+  it("cada disco aparece uma vez, com o melhor estado, a crítica e o último dia em que saiu", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const service = await monta([
+      linha({ id: "a1", dayKey: "2026-11-02", result: fechou }),
+      linha({ id: "b1", dayKey: "2026-11-03", albumKey: outro.key, edition: edicao(outro), result: { heard: 1, total: 2, last: 0, breaks: 0, complete: false, tacada: false } }),
+      // o primeiro voltou na repescagem e ficou na banca: o estado que vale é o melhor
+      linha({ id: "a2", dayKey: ontem, result: { heard: 0, total: 2, last: -1, breaks: 0, complete: false, tacada: false } }),
+      linha({ id: "c1", dayKey: "2026-12-10", albumKey: terceiro.key, edition: edicao(terceiro) }),
+    ]);
+    const { hoje, discos } = await service.estante("u1", agora);
+    expect(hoje).toBe("2026-12-10");
+    expect(new Set(discos.map((d) => d.key)).size).toBe(discos.length);
+    expect(discos.find((d) => d.key === album.key)).toMatchObject({ state: "tacada", rating: 5, comment: "de cabeceira", minutes: 10, lugar: "estante", dia: { dayKey: ontem, slot: 0 } });
+    expect(discos.find((d) => d.key === outro.key)).toMatchObject({ state: { heard: 1, total: 2 }, rating: null, lugar: "estante" });
+    expect(discos.find((d) => d.key === terceiro.key)).toMatchObject({ lugar: "hoje", dia: { dayKey: "2026-12-10" } });
+    vi.unstubAllEnvs();
+  });
+  it("a fila são os próximos discos do calendário, ainda lacrados, começando pelo de amanhã", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const rows = [linha({ dayKey: "2026-12-10", nextGenre: "rock" })];
+    const service = await monta(rows);
+    const fila = (await service.estante("u1", agora)).discos.filter((d) => d.lugar === "fila");
+    expect(fila.length).toBeGreaterThan(3);
+    expect(fila.length).toBeLessThanOrEqual(8);
+    expect(fila[0].key).toBe(proximoDisco([{ albumKey: album.key, dayKey: "2026-12-10", heard: null }], "rock", album.genre, "2026-12-10").key);
+    expect(fila.every((d) => d.state === null && d.dia === null && d.key !== album.key)).toBe(true);
+    vi.unstubAllEnvs();
+  });
+  it("a sala toca de novo um disco que já passou; o futuro não abre", async () => {
+    const service = await monta([linha({ id: "a1", dayKey: "2026-11-02", result: fechou }), linha({ id: "c1", dayKey: "2026-12-10", albumKey: outro.key, edition: edicao(outro), spotify: { ...spotify, uri: "spotify:album:b", url: "https://open.spotify.com/album/b" } })]);
+    expect(await service.discoNoSpotify("u1", 0, agora, "2026-11-02")).toMatchObject({ uri: "spotify:album:a", faixas: ["Faixa A", "Faixa B"] });
+    expect(await service.discoNoSpotify("u1", undefined, agora)).toMatchObject({ uri: "spotify:album:b" });
+    expect(await service.discoNoSpotify("u1", 0, agora, "2026-12-11")).toBeNull();
+    expect(await service.discoNoSpotify("u1", 0, agora, "2026-02-31")).toBeNull();
+  });
+});
+
 describe("a data pedida ao calendário", () => {
   it("só aceita dia que existe", () => {
     expect(isDayKey("2026-12-09")).toBe(true);

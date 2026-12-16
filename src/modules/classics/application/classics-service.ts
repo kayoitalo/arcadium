@@ -12,6 +12,7 @@ import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, ty
 import type { ClassicStory } from "../domain/story";
 import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
 import { cleanReview, type ClassicReview } from "../domain/review";
+import { edicaoOriginal, type EdicaoOriginal } from "../domain/edicoes-originais";
 import { comSpotify, juntarOuvidas, pickSpotifyAlbum, readDaySpotify, spotifyOuvidas, type DaySpotify, type SpotifyAlbumCandidate, type SpotifyPlay } from "../domain/spotify";
 import { getConnectionStatus } from "@/modules/spotify/application/spotify-connection";
 import { spotifyAlbumsSaved, spotifyNowPlaying, spotifyRecentlyPlayed, spotifySearchAlbums, type SpotifyNowPlaying } from "@/modules/spotify/application/spotify-player";
@@ -74,6 +75,8 @@ export interface ClassicsView {
     nextGenre: ClassicGenre;
     /** A nota do leitor pro disco de hoje, se já deu. */
     review: ClassicReview | null;
+    /** As imagens da edição original no Cover Art Archive: verso, selo e a parte de dentro da capa dupla. */
+    originais: EdicaoOriginal | null;
   };
   /** A outra edição do dia: com a 2ª na folha, a 1ª, pra alternar entre os dois discos. */
   outra: ClassicsView["today"] | null;
@@ -96,7 +99,32 @@ export interface ClassicsView {
  */
 export interface ClassicMonth {
   year: number; month: number; today: number; hoje: string; primeiro: string;
-  days: Array<{ day: number; dayKey: string; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean; segunda: boolean }>;
+  days: Array<{
+    day: number; dayKey: string; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean; segunda: boolean;
+    /** Pra tabela do mês, no verso do cartão: a nota que o leitor deu, os minutos do disco e o gênero. */
+    rating: number | null; minutes: number; genre: string;
+  }>;
+}
+
+/**
+ * A estante do leitor: cada disco que já saiu no jornal, com o melhor estado
+ * que ele chegou, a nota e a crítica; o de hoje; e a fila, os próximos discos
+ * do calendário, ainda no celofane.
+ */
+export interface ClassicEstante {
+  hoje: string;
+  discos: Array<{
+    key: string; title: string; artist: string; year: number; genre: string; collection: string | null;
+    /** A duração do disco: pela edição quando ela já chegou; na fila, uma conta pelas faixas do catálogo. */
+    minutes: number;
+    artworkUrl: string | null;
+    /** O verso da edição original, quando o Cover Art Archive tem. */
+    verso: string | null;
+    state: AlbumState; rating: number | null; comment: string | null;
+    /** A última vez que saiu no jornal: é por ela que a sala reouve o disco. */
+    dia: { dayKey: string; slot: number; date: string } | null;
+    lugar: "estante" | "hoje" | "fila";
+  }>;
 }
 
 /** Um mês no formato AAAA-MM. */
@@ -275,7 +303,7 @@ export class ClassicsService {
         dayKey: row.dayKey, date: longDate(row.dayKey), editionNo: editionNo(row),
         slot: row.slot, podeSegunda: Boolean(edition) && row.id === today.id && row.slot < MAX_SLOT && progress.complete,
         album: albumOf(album), edition, progress, playing, spotify, headline,
-        story, nextGenre, review: reviews.get(album.key) ?? null,
+        story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key),
       };
     };
     const atual = montar(today);
@@ -284,7 +312,7 @@ export class ClassicsService {
 
     const resultFor = (row: Row) => (row.id === today.id ? todayResult : resultFrom(row));
 
-    const month = monthOf(rows, window.dayKey.slice(0, 7), window.dayKey, resultFor, rows[0]?.dayKey ?? null);
+    const month = monthOf(rows, window.dayKey.slice(0, 7), window.dayKey, resultFor, rows[0]?.dayKey ?? null, new Map([...reviews].map(([key, review]) => [key, review.rating])));
 
     const streak = sequencia(rows.map((row) => ({ dayKey: row.dayKey, heard: resultFor(row)?.heard ?? 0 })), window.dayKey);
     const results = rows.map(resultFor);
@@ -329,9 +357,9 @@ export class ClassicsService {
    * posição. É o que a folha pergunta a cada 20 s com a aba à vista, sem
    * reimprimir o jornal; null quando nada do disco toca.
    */
-  async noAr(userId: string, slot?: number, now = new Date()): Promise<{ dayKey: string; slot: number; index: number; progressMs: number } | null> {
+  async noAr(userId: string, slot?: number, now = new Date(), dia?: string): Promise<{ dayKey: string; slot: number; index: number; progressMs: number } | null> {
     if (await this.spotify.conta(userId).catch(() => null) !== "conta") return null;
-    const row = await this.edicaoDeHoje(userId, slot, now);
+    const row = await this.edicaoDeHoje(userId, slot, now, dia);
     const edition = row && editionOf(row), album = row && classicByKey(row.albumKey);
     if (!row || !edition || !album) return null;
     // uma falha ao ler o Spotify sobe: quem pergunta precisa distinguir "não deu pra ler" de "nada toca"
@@ -341,18 +369,19 @@ export class ClassicsService {
     return index >= 0 ? { dayKey: row.dayKey, slot: row.slot, index, progressMs: agora.progressMs } : null;
   }
 
-  /** O disco de uma edição de hoje no Spotify (a aberta na folha; sem dizer qual, a mais nova), com as faixas da edição: pra tocar e guardar. */
-  async discoNoSpotify(userId: string, slot?: number, now = new Date()): Promise<{ uri: string; url: string; faixas: string[] } | null> {
-    const row = await this.edicaoDeHoje(userId, slot, now);
+  /** O disco de uma edição de hoje no Spotify (a aberta na folha; sem dizer qual, a mais nova), com as faixas da edição: pra tocar e guardar. Com `dia`, um disco que já passou, pra reouvir na sala. */
+  async discoNoSpotify(userId: string, slot?: number, now = new Date(), dia?: string): Promise<{ uri: string; url: string; faixas: string[] } | null> {
+    const row = await this.edicaoDeHoje(userId, slot, now, dia);
     const spotify = row ? readDaySpotify((await this.ensureSpotifyAlbum(row)).spotify) : null;
     return row && spotify?.uri && spotify.url ? { uri: spotify.uri, url: spotify.url, faixas: (editionOf(row)?.tracks ?? []).map((t) => t.name) } : null;
   }
 
-  /** Uma edição de hoje: a do slot pedido, ou a mais nova. */
-  private async edicaoDeHoje(userId: string, slot: number | undefined, now: Date): Promise<Row | null> {
+  /** Uma edição de hoje: a do slot pedido, ou a mais nova. Com `dia`, uma edição que já passou; o futuro não abre. */
+  private async edicaoDeHoje(userId: string, slot: number | undefined, now: Date, dia?: string): Promise<Row | null> {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
     const window = dayWindow(now, user?.timezone);
-    return prisma.classicDay.findFirst({ where: { userId, dayKey: window.dayKey, ...(slot === undefined ? {} : { slot }) }, orderBy: { slot: "desc" } });
+    if (dia !== undefined && (!isDayKey(dia) || dia > window.dayKey)) return null;
+    return prisma.classicDay.findFirst({ where: { userId, dayKey: dia ?? window.dayKey, ...(slot === undefined ? {} : { slot }) }, orderBy: { slot: "desc" } });
   }
 
   /**
@@ -471,7 +500,66 @@ export class ClassicsService {
     // só o mês pedido sai do banco; da história inteira basta saber onde ela começa
     const rows = await prisma.classicDay.findMany({ where: { userId, dayKey: { gte: `${monthKey}-01`, lte: `${monthKey}-31` } }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
     const primeira = await prisma.classicDay.findFirst({ where: { userId }, orderBy: { dayKey: "asc" }, select: { dayKey: true } });
-    return monthOf(rows, monthKey, window.dayKey, resultFrom, primeira?.dayKey ?? null);
+    const ratings = new Map((await prisma.classicReview.findMany({ where: { userId, albumKey: { in: rows.map((row) => row.albumKey) } }, select: { albumKey: true, rating: true } })).map((review) => [review.albumKey, review.rating]));
+    return monthOf(rows, monthKey, window.dayKey, resultFrom, primeira?.dayKey ?? null, ratings);
+  }
+
+  /** O Spotify da pessoa no Clássico, sozinho: a sala reouvindo um disco antigo precisa saber se dá pra tocar daqui. */
+  async contaSpotify(userId: string): Promise<SpotifyConta> {
+    return this.spotify.conta(userId).catch(() => null);
+  }
+
+  /** A estante: os discos que já saíram, com o melhor estado de cada um, e a fila dos próximos do calendário. */
+  async estante(userId: string, now = new Date()): Promise<ClassicEstante> {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const window = dayWindow(now, user?.timezone);
+    await this.closePastDays(userId, window.dayKey);
+    const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
+    const reviews = new Map((await prisma.classicReview.findMany({ where: { userId } })).map((review) => [review.albumKey, review]));
+    const colecao = (key: string) => COLLECTIONS.find((collection) => collection.albums.includes(key))?.name ?? null;
+    const minutos = (tracks: ClassicTrack[] | undefined, album: ClassicAlbum) =>
+      tracks?.length ? Math.round(tracks.reduce((sum, track) => sum + track.durationSec, 0) / 60) : Math.round(album.tracks * 4.2);
+
+    const discos = new Map<string, ClassicEstante["discos"][number]>();
+    for (const row of rows) {
+      const album = classicByKey(row.albumKey);
+      if (!album) continue;
+      const edition = editionOf(row), state = stateOf(resultFrom(row)), antes = discos.get(album.key);
+      const review = reviews.get(album.key), originais = edicaoOriginal(album.key);
+      // a última vez que saiu manda no dia; o estado é o melhor que ele já teve
+      discos.set(album.key, {
+        key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], collection: colecao(album.key),
+        minutes: minutos(edition?.tracks, album),
+        artworkUrl: edition?.artworkUrl ?? antes?.artworkUrl ?? originais?.frente ?? null,
+        verso: originais?.verso ?? null,
+        state: antes && rank(antes.state) > rank(state) ? antes.state : state,
+        rating: review?.rating ?? null, comment: review?.comment ?? null,
+        dia: { dayKey: row.dayKey, slot: row.slot, date: longDate(row.dayKey) },
+        lugar: row.dayKey === window.dayKey ? "hoje" : "estante",
+      });
+    }
+
+    // a fila: o calendário andando pra frente, com o caderno de amanhã valendo nos dias seguintes
+    const ultimo = rows.at(-1);
+    if (ultimo) {
+      const history = historyOf(rows);
+      let genero: string | null = classicByKey(ultimo.albumKey)?.genre ?? null, dia = window.dayKey;
+      const caderno: ClassicGenre = isGenre(ultimo.nextGenre) ? ultimo.nextGenre : "mistura";
+      for (let vez = 0, fila = 0; vez < 16 && fila < 8; vez++) {
+        const album = proximoDisco(history, caderno, genero, dia);
+        dia = shiftDay(dia, 1); genero = album.genre;
+        history.push({ albumKey: album.key, dayKey: dia, heard: null });
+        if (discos.has(album.key)) continue;
+        const originais = edicaoOriginal(album.key);
+        discos.set(album.key, {
+          key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], collection: colecao(album.key),
+          minutes: minutos(undefined, album), artworkUrl: originais?.frente ?? null, verso: originais?.verso ?? null,
+          state: null, rating: null, comment: null, dia: null, lugar: "fila",
+        });
+        fila++;
+      }
+    }
+    return { hoje: window.dayKey, discos: [...discos.values()] };
   }
 
   /**
@@ -513,7 +601,7 @@ export class ClassicsService {
         slot: row.slot, podeSegunda: false,
         album: albumOf(album), edition, progress, playing: null, spotify: spotifyLink(row),
         headline: pastManchete(album.title, result, manchetesDoDisco(album.key), edition?.tracks ?? []),
-        story, nextGenre, review: reviews.get(album.key) ?? null,
+        story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key),
       };
     });
   }
@@ -752,13 +840,19 @@ function shiftDay(dayKey: string, delta: number) {
 }
 
 /** O calendário de um mês: o disco do dia em cada quadradinho; a 2ª edição vira uma marca nele. */
-function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (row: Row) => DayResult | null, primeiroDia: string | null): ClassicMonth {
+function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (row: Row) => DayResult | null, primeiroDia: string | null, ratings: Map<string, number> = new Map()): ClassicMonth {
   const [year, month] = monthKey.split("-").map(Number);
-  const days = rows.filter((row) => row.slot === 0 && row.dayKey.startsWith(`${monthKey}-`)).map((row) => ({
-    day: Number(row.dayKey.slice(8)), dayKey: row.dayKey, albumKey: row.albumKey, title: classicByKey(row.albumKey)?.title ?? row.albumKey,
-    artworkUrl: editionOf(row)?.artworkUrl ?? null, state: stateOf(resultFor(row)), today: row.dayKey === todayKey,
-    segunda: rows.some((other) => other.dayKey === row.dayKey && other.slot > 0),
-  }));
+  const days = rows.filter((row) => row.slot === 0 && row.dayKey.startsWith(`${monthKey}-`)).map((row) => {
+    const album = classicByKey(row.albumKey);
+    return {
+      day: Number(row.dayKey.slice(8)), dayKey: row.dayKey, albumKey: row.albumKey, title: album?.title ?? row.albumKey,
+      artworkUrl: editionOf(row)?.artworkUrl ?? null, state: stateOf(resultFor(row)), today: row.dayKey === todayKey,
+      segunda: rows.some((other) => other.dayKey === row.dayKey && other.slot > 0),
+      rating: ratings.get(row.albumKey) ?? null,
+      minutes: Math.round((editionOf(row)?.tracks ?? []).reduce((sum, track) => sum + track.durationSec, 0) / 60),
+      genre: album ? GENRE_LABEL[album.genre] : "",
+    };
+  });
   const today = todayKey.startsWith(`${monthKey}-`) ? Number(todayKey.slice(8)) : monthKey < todayKey ? 32 : 0;
   return { year, month, today, hoje: todayKey, primeiro: (primeiroDia ?? todayKey).slice(0, 7), days };
 }

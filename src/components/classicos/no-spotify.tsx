@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { privateFetch } from "@/lib/http/private-fetch";
-import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/classics-service";
-import styles from "./jornal.module.css";
 
 /** O que toca agora no Spotify, contra a edição aberta: faixa e posição, e quando a gente leu. */
 export interface NoAr { index: number; progressMs: number; lidoEm: number }
@@ -14,8 +12,10 @@ const NO_AR_MS = 20_000;
  * Pergunta ao Spotify o que toca, a cada 20 s, só com a aba à vista e só pra
  * edição de hoje. `undefined` enquanto não perguntou: aí vale o que veio com a
  * folha. A folha pede pra reimprimir quando uma faixa termina, pra ela contar.
+ * `cutucada` muda quando o visor mandou tocar ou parar: pergunta na hora.
+ * `passado` é a sala reouvindo um disco de outro dia: pergunta por aquele dia.
  */
-export function useNoAr(ativo: boolean, dayKey: string, slot: number, onFaixaTerminou: () => void): NoAr | null | undefined {
+export function useNoAr(ativo: boolean, dayKey: string, slot: number, onFaixaTerminou: () => void, cutucada = 0, passado = false): NoAr | null | undefined {
   const [noAr, setNoAr] = useState<NoAr | null | undefined>(undefined);
   const anterior = useRef<number | null>(null);
   const avisa = useRef(onFaixaTerminou);
@@ -27,7 +27,7 @@ export function useNoAr(ativo: boolean, dayKey: string, slot: number, onFaixaTer
       window.clearTimeout(timer);
       if (document.visibilityState === "visible") {
         try {
-          const response = await privateFetch(`/api/classics/spotify?slot=${slot}`, { cache: "no-store" });
+          const response = await privateFetch(`/api/classics/spotify?slot=${slot}${passado ? `&dia=${dayKey}` : ""}`, { cache: "no-store" });
           // não deu pra ler o Spotify não é "parou de tocar": fica o último que leu
           if (!response.ok) throw new Error(String(response.status));
           const payload = await response.json().catch(() => null);
@@ -46,60 +46,23 @@ export function useNoAr(ativo: boolean, dayKey: string, slot: number, onFaixaTer
     void pergunta();
     document.addEventListener("visibilitychange", volta);
     return () => { vivo = false; window.clearTimeout(timer); document.removeEventListener("visibilitychange", volta); };
-  }, [ativo, dayKey, slot]);
+  }, [ativo, dayKey, slot, cutucada, passado]);
   return noAr;
 }
 
-const PLAY_TEXTO: Record<string, string> = {
+export const PLAY_TEXTO: Record<string, string> = {
   tocando: "tocando no teu Spotify",
+  pausado: "parou no teu Spotify",
   "sem-aparelho": "abre o Spotify em algum aparelho e aperta de novo",
   premium: "tocar daqui pede o Premium; abre lá no Spotify",
   "sem-permissao": "reconecta o Spotify nos ajustes pra tocar daqui",
   erro: "o Spotify não respondeu agora",
 };
 
-/**
- * O disco no Spotify, embaixo da foto: tocar no aparelho da pessoa (a partir
- * da faixa que falta), guardar na biblioteca, abrir lá, ou ouvir aqui mesmo
- * no player do Spotify. Sem a conta ligada, ou lendo do arquivo, ficam o
- * abrir e o ouvir aqui.
- */
-export function NoSpotify({ disco, slot, conta, proxima, leitura }: { disco: NonNullable<ClassicsView["today"]["spotify"]>; slot: number; conta: SpotifyConta; proxima: number; leitura: boolean }) {
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [guardado, setGuardado] = useState(disco.saved);
-  const [ocupado, setOcupado] = useState(false);
-  const [aqui, setAqui] = useState(false);
-  useEffect(() => { setGuardado(disco.saved); }, [disco.saved]);
-  const id = disco.uri.split(":").pop() ?? "";
-
-  const pede = async (action: "PLAY" | "SAVE") => {
-    setOcupado(true); setAviso(null);
-    try {
-      const response = await privateFetch("/api/classics/spotify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action === "PLAY" ? { action, slot, position: proxima } : { action, slot }) });
-      const payload = await response.json().catch(() => null);
-      if (action === "PLAY") setAviso(PLAY_TEXTO[payload?.outcome] ?? PLAY_TEXTO.erro);
-      else if (payload?.saved) setGuardado(true);
-      else setAviso("não deu pra guardar agora");
-    } catch { setAviso(PLAY_TEXTO.erro); }
-    finally { setOcupado(false); }
-  };
-
-  return (
-    <div className={styles.spotify}>
-      <div className={styles.spotifyLinha}>
-        {!leitura && conta === "conta" && <button type="button" className={styles.edicao2} disabled={ocupado} onClick={() => void pede("PLAY")}>{proxima > 0 ? `tocar da faixa ${proxima + 1}` : "tocar no Spotify"}</button>}
-        {/* do arquivo não guarda: o pedido age nas edições de hoje */}
-        {!leitura && conta === "conta" && (guardado ? <span className={styles.spotifyFeito}>✓ na tua biblioteca</span>
-          : <button type="button" className={styles.edicao2} disabled={ocupado} onClick={() => void pede("SAVE")}>guardar no Spotify</button>)}
-        <button type="button" className={styles.edicao2} aria-expanded={aqui} onClick={() => setAqui((v) => !v)}>{aqui ? "fechar o player" : "ouvir aqui"}</button>
-        <a className={styles.edicao2} href={disco.url} target="_blank" rel="noreferrer">abrir no Spotify</a>
-      </div>
-      {aviso && <p className={styles.spotifyAviso} role="status">{aviso}</p>}
-      {!leitura && conta === "reconectar" && <p className={styles.spotifyAviso}>Teu Spotify é de antes do Clássico. <a href="/settings">Reconecta nos ajustes</a> pra ele contar o disco e tocar daqui.</p>}
-      {aqui && id && (
-        <iframe className={styles.embed} title={`Player do Spotify: ${disco.url}`} src={`https://open.spotify.com/embed/album/${encodeURIComponent(id)}`} height={352}
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" />
-      )}
-    </div>
-  );
+/** Pede ao Spotify da pessoa: tocar o disco a partir de uma faixa, parar, ou guardar na biblioteca. `dia` é um disco que já passou, reouvido na sala. */
+export async function pedeAoSpotify(pedido: { action: "PLAY"; slot: number; position: number; dia?: string } | { action: "PAUSE" } | { action: "SAVE"; slot: number; dia?: string }): Promise<{ outcome?: string; saved?: boolean } | null> {
+  try {
+    const response = await privateFetch("/api/classics/spotify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pedido) });
+    return (await response.json().catch(() => null)) as { outcome?: string; saved?: boolean } | null;
+  } catch { return null; }
 }

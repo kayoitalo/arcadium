@@ -1,0 +1,27 @@
+/* O boletim das faixas: lista de jornal, a que toca grifada e aberta, com a linha de progresso embaixo. */
+.boletim { list-style: none; margin: 0; padding: 0; }
+.fx { position: relative; border-bottom: 1px solid color-mix(in srgb, var(--preto) 16%, transparent); }
+.cab { font: inherit; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; width: 100%; padding: 8px 0; background: none; border: 0; text-align: left; cursor: pointer; color: var(--preto); }
+.cab:disabled { cursor: default; }
+.cab:focus-visible { outline: 2px solid var(--preto); outline-offset: 2px; }
+.cab:not(:disabled):hover .t b > span { text-decoration: underline dotted 1.5px; text-underline-offset: 3px; }
+.fx:not([data-aberta]):not([data-ok]) .cab { opacity: .7; }
+.n { font-size: 12px; color: var(--cinza); font-variant-numeric: tabular-nums; }
+.t b { position: relative; display: inline-block; font-weight: inherit; font-size: 15px; line-height: 1.12; font-variation-settings: "wdth" 86, "wght" 640; transition: font-size .35s cubic-bezier(.22, 1, .36, 1); }
+.t b > span { position: relative; }
+.fx[data-aberta] .t b { font-size: 21px; font-variation-settings: "wdth" 68, "wght" 860; }
+/* à noite a tinta é clara: sobre o amarelo da caneta, a letra escurece */
+:global([data-noite]) .fx[data-ao] .t b > span { color: #161513; }
+.marcador { position: absolute; left: -.2em; top: 22%; width: calc(100% + .4em); height: 82%; overflow: visible; }
+.t em { font-style: normal; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; border: 1.5px solid var(--preto); padding: 0 4px; margin-left: 6px; vertical-align: .25em; font-variation-settings: "wdth" 90, "wght" 760; white-space: nowrap; }
+.d { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.s { margin-right: 6px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza); }
+.fx[data-ok] .s, .fx[data-ao] .s { color: var(--preto); font-variation-settings: "wdth" 90, "wght" 760; }
+.nota { overflow: hidden; }
+.nota p { margin: 0 0 10px 32px; font-size: 14px; line-height: 1.42; color: color-mix(in srgb, var(--preto) 84%, var(--folha)); }
+/* a linha da faixa: cheia quando ouvida, enchendo quando no ar; a quebra risca por cima */
+.linha { position: absolute; left: 32px; right: 0; bottom: -1px; height: 2px; }
+.cheia { position: absolute; inset: 0; background: var(--preto); transform-origin: 0 50%; }
+.fx[data-ok]:not([data-ao]) .cheia { opacity: .32; }
+.risco { position: absolute; bottom: -4px; width: 10px; height: 12px; transform: translateX(-50%); transform-origin: 50% 100%; fill: none; stroke: #d8432a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; z-index: 1; }
+.so { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
