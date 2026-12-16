@@ -17,7 +17,8 @@ const body = z.discriminatedUnion("action", [
 
 /**
  * O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores.
- * Com `?mes=AAAA-MM`, outro mês do calendário; com `?dia=AAAA-MM-DD`, as edições daquele dia, pra ler de novo.
+ * Com `?mes=AAAA-MM`, outro mês do calendário; com `?dia=AAAA-MM-DD`, as edições daquele dia, pra ler de novo;
+ * com `?estante`, a estante do leitor e a fila dos próximos discos.
  */
 export async function GET(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
@@ -26,7 +27,12 @@ export async function GET(request: Request) {
   try {
     const service = new ClassicsService();
     if (mes) return NextResponse.json({ month: await service.month(access.userId, mes) }, { headers });
-    if (dia) return NextResponse.json({ edicoes: await service.day(access.userId, dia) }, { headers });
+    if (params.has("estante")) return NextResponse.json({ estante: await service.estante(access.userId) }, { headers });
+    if (dia) {
+      // a sala, reouvindo um disco antigo, precisa saber se o Spotify toca daqui
+      const [edicoes, spotify] = await Promise.all([service.day(access.userId, dia), params.has("sala") ? service.contaSpotify(access.userId) : null]);
+      return NextResponse.json({ edicoes, spotify }, { headers });
+    }
     return NextResponse.json(await service.view(access.userId), { headers });
   } catch (error) {
     console.error("Classics API error:", error);

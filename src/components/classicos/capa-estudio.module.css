@@ -1,0 +1,11 @@
+/* O estúdio: fundo de papel fotográfico com a luz de um refletor e o chão escurecendo. */
+.estudio { position: relative; aspect-ratio: 17 / 12; overflow: hidden; background: linear-gradient(180deg, #a49d90, #7f786c 72%, #5d574e); user-select: none; -webkit-user-select: none; }
+.estudio::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 4; background: radial-gradient(120% 50% at 50% 112%, rgba(0, 0, 0, .38), transparent 60%), linear-gradient(180deg, transparent 78%, rgba(30, 26, 20, .18) 78.4%, transparent 80%); }
+.luz { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.cena { position: absolute; left: 9%; top: 13%; height: 74%; aspect-ratio: 1; z-index: 1; }
+.trilho { position: absolute; inset: 2.5%; z-index: 1; cursor: grab; touch-action: pan-y; }
+.trilho::before { content: ""; position: absolute; inset: 4% -2% -6% 4%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .45), transparent); filter: blur(10px); z-index: -1; }
+.trilho > div { width: 100%; height: 100%; }
+.manga { position: absolute; inset: 0; z-index: 2; }
+/* a retícula de jornal: pontos da cor do fundo por cima da cena, somem conforme tu ouve */
+.reticula { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(circle, transparent 36%, #a49d90 44%) 0 0 / 5px 5px; }
