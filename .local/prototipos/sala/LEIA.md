@@ -91,6 +91,10 @@ O `node edicoes/busca.mjs` percorre os 517 discos do `catalog.ts`. Pra cada um e
 
 Como ele escolhe: prefere vinil, a edição com a data da estreia e quem tem frente, verso, selo e parte de dentro. Guarda também até 3 alternativas, pra revisão. Ele retoma de onde parou, e passar nomes de discos busca só esses (`node edicoes/busca.mjs dark-side`).
 
+Os que ficam sem imagem passam por uma 2ª rodada, mais solta e com os nomes alternativos que o MusicBrainz usa: `node edicoes/busca.mjs --repesca`.
+
+**Resultado (16/12):** 514 dos 517 discos têm imagem, 397 com verso, 222 com selo de vinil e 39 com a parte de dentro da capa dupla. Sem nada ficaram `non-ducor`, `humanos` e `sub-raca`, que usam a capa do Clássico. Na revisão, os que pedem mais olho são os que caíram em CD ou numa edição de outro ano, como `funk-brasil` (1994 em vez de 1989), `lado-b` (2006 em vez de 2000) e `elis-tom` (edição digital).
+
 A busca roda localmente, porque a sessão na nuvem pode não alcançar o MusicBrainz. O `edicoes.json` já vai commitado.
 
 ## A capa animada da Apple (em aberto)

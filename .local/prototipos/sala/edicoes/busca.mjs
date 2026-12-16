@@ -11,6 +11,8 @@ import { dirname, join } from "node:path";
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, "..", "..", "..", "..");
 const SAIDA = join(AQUI, "edicoes.json");
+// node edicoes/busca.mjs --repesca   →  de novo, mais solto, só os que ficaram sem imagem
+const REPESCA = process.argv.includes("--repesca");
 const UA = { "User-Agent": "ArcadiumPrototype/0.1 ( classicos-edicoes )", Accept: "application/json" };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,10 +29,11 @@ const NA_ORDEM = [...DISCOS].sort((x, y) => posicao.get(x.key) - posicao.get(y.k
 
 // ── as chamadas, no ritmo que cada serviço pede ──
 let filaMB = Promise.resolve();
+// o MusicBrainz pede uma chamada por segundo: espaça o começo de cada uma, sem esperar a anterior responder
 function mb(caminho) {
-  const vez = filaMB.then(() => mbAgora(caminho));
-  filaMB = vez.then(() => espera(1100), () => espera(1100));
-  return vez;
+  const vez = filaMB;
+  filaMB = vez.then(() => espera(1100));
+  return vez.then(() => mbAgora(caminho));
 }
 async function mbAgora(caminho) {
   for (let t = 1; t <= 5; t++) {
@@ -83,14 +86,52 @@ const pontos = (p, ed, ano, estreia) =>
   + (ed.vinil ? 2 : 0) + (ed.ano === ano ? 3 : ed.ano && Math.abs(ed.ano - ano) <= 1 ? 1.5 : 0) + (ed.oficial ? 0.5 : 0) + (estreia && ed.data === estreia ? 2.5 : estreia && estreia.length > 4 && ed.data.slice(0, 7) === estreia.slice(0, 7) ? 1 : 0);
 
 // ── um disco ──
+// os que o MusicBrainz conhece por outro nome (ou com outro nome de artista na época)
+const OUTRO_NOME = {
+  tabua: [["A Tábua de Esmeralda", "Jorge Ben"]],
+  tropicalia: [["Tropicália ou Panis et Circencis", "Caetano Veloso"], ["Tropicália ou Panis et Circencis", ""]],
+  "elis-tom": [["Elis & Tom", "Elis Regina"]],
+  "talking-timbuktu": [["Talking Timbuktu", "Ali Farka Touré"]],
+  "otis-blue": [["Otis Blue / Otis Redding Sings Soul", "Otis Redding"], ["Otis Blue", "Otis Redding"]],
+  cross: [["Cross", "Justice"], ["†", "Justice"]],
+  "divina-comedia": [["A Divina Comédia ou Ando Meio Desligado", "Mutantes"]],
+  "leandro-leonardo-4": [["Leandro & Leonardo", "Leandro & Leonardo"], ["Leandro e Leonardo Vol. 4", "Leandro e Leonardo"]],
+  "babylon-by-gus": [["Babylon by Gus, Vol. 1: O Ano do Macaco", "Black Alien"], ["Babylon by Gus", "Black Alien"]],
+  culture: [["Culture", "Migos"]],
+  realidade: [["Realidade", "Marília Mendonça"]],
+  "afro-sambas": [["Os Afro-Sambas", "Baden Powell"], ["Os Afro-Sambas de Baden e Vinícius", "Baden Powell"]],
+  "funk-brasil": [["Funk Brasil", "DJ Marlboro"], ["Funk Brasil", ""]],
+  "lado-b": [["O Lado B do Hip Hop", ""]],
+};
+const ordena = (d) => (x, y) => Number(y.igual) - Number(x.igual) || Number(y.album) - Number(x.album) || (y.n >= 3) - (x.n >= 3) || Math.abs((x.ano ?? 9999) - d.ano) - Math.abs((y.ano ?? 9999) - d.ano) || (y.g.score ?? 0) - (x.g.score ?? 0);
+async function grupos(d, solto) {
+  const pares = [[d.titulo, d.artista], ...(solto ? OUTRO_NOME[d.key] ?? [] : [])];
+  const achados = new Map();
+  for (const [t, a] of pares) {
+    const qs = [`releasegroup:"${lucene(t)}"${a ? ` AND artist:"${lucene(a)}"` : ""}`];
+    if (solto) qs.push(`${lucene(t)}${a ? ` AND artist:(${lucene(a)})` : ""}`);
+    for (const q of qs) {
+      const rg = await mb(`release-group?fmt=json&limit=10&query=${encodeURIComponent(q)}`);
+      for (const g of rg?.["release-groups"] || []) if (!achados.has(g.id))
+        achados.set(g.id, { g, ano: anoDe(g["first-release-date"]), album: g["primary-type"] === "Album", igual: norm(g.title) === norm(t) || norm(g.title) === norm(d.titulo), n: g.count ?? 0 });
+    }
+  }
+  return [...achados.values()].sort(ordena(d));
+}
+// a 2ª rodada: busca mais solta, com os outros nomes, e tenta até 4 grupos (o primeiro às vezes é um pirata com uma edição só)
 async function busca(d) {
-  const q = `releasegroup:"${lucene(d.titulo)}" AND artist:"${lucene(d.artista)}"`;
-  const rg = await mb(`release-group?fmt=json&limit=10&query=${encodeURIComponent(q)}`);
-  const grupos = (rg?.["release-groups"] || [])
-    .map((g) => ({ g, ano: anoDe(g["first-release-date"]), album: g["primary-type"] === "Album", igual: norm(g.title) === norm(d.titulo) }))
-    .sort((x, y) => Number(y.igual) - Number(x.igual) || Number(y.album) - Number(x.album) || Math.abs((x.ano ?? 9999) - d.ano) - Math.abs((y.ano ?? 9999) - d.ano) || (y.g.score ?? 0) - (x.g.score ?? 0));
-  const grupo = grupos[0]?.g;
-  if (!grupo) return { ...d, status: "sem-grupo" };
+  const solto = REPESCA;
+  const lista = await grupos(d, solto);
+  if (!lista.length) return { ...d, status: "sem-grupo" };
+  let ultimo;
+  for (const { g } of lista.slice(0, solto ? 4 : 1)) {
+    const r = await doGrupo(d, g);
+    if (r.status === "ok") return r;
+    ultimo = r;
+  }
+  return ultimo;
+}
+async function doGrupo(d, grupo) {
   // todas as edições do álbum, com formato e se têm imagens
   let eds = [];
   for (let off = 0; off < 200; off += 100) {
@@ -132,11 +173,11 @@ async function busca(d) {
 
 // ── o lote, retomando ──
 const feito = existsSync(SAIDA) ? JSON.parse(readFileSync(SAIDA, "utf8")) : {};
-const so = process.argv.slice(2);
-const fila = NA_ORDEM.filter((d) => (so.length ? so.includes(d.key) : !feito[d.key]));
+const so = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const fila = NA_ORDEM.filter((d) => (so.length ? so.includes(d.key) : REPESCA ? feito[d.key]?.status !== "ok" : !feito[d.key]));
 console.log(`${DISCOS.length} discos no catálogo, ${fila.length} pra buscar`);
 let n = 0, prox = 0;
-// quatro discos andando juntos: enquanto um espera o Cover Art Archive, o outro usa a vez no MusicBrainz
+// seis discos andando juntos: enquanto um espera o Cover Art Archive, o outro usa a vez no MusicBrainz
 async function trabalhador() {
   while (prox < fila.length) {
   const d = fila[prox++];
@@ -149,6 +190,6 @@ async function trabalhador() {
   console.log(`${n}/${fila.length} ${d.key}: ${r.status}${i ? ` · ${r.edicao.data} ${r.edicao.pais} ${r.edicao.formatos.join("+")} · verso ${i.verso ? "sim" : "não"} · selos ${i.selos.length} · dentro ${i.dentro.length}` : ""}`);
   }
 }
-await Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
+await Promise.all(Array.from({ length: 6 }, trabalhador));
 const v = Object.values(feito);
 console.log(`fim: ${v.filter((x) => x.status === "ok").length} com imagens, ${v.filter((x) => x.imagens?.verso).length} com verso, ${v.filter((x) => x.imagens?.selos.length).length} com selo de vinil, ${v.filter((x) => x.imagens?.dentro.length).length} com parte de dentro`);
