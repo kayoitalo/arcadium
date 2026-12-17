@@ -276,12 +276,12 @@ export class ClassicsService {
     await this.closePastDays(userId, window.dayKey);
     // a edição que está na folha: a 2ª, se já saiu; senão, o disco do dia; com o disco achado no Spotify
     let today = await this.ensureSpotifyAlbum(await this.currentEdition(userId, window.dayKey, window.timezone));
-    const [rows, reviewRows] = await Promise.all([
+    const [rows, reviewRows, favoritas] = await Promise.all([
       prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] }),
       prisma.classicReview.findMany({ where: { userId } }),
+      this.favoritasDe(userId),
     ]);
     const reviews = new Map(reviewRows.map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
-    const favoritas = await this.favoritasDe(userId);
 
     const editionNo = (row: Row) => rows.findIndex((other) => other.id === row.id) + 1;
     const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
@@ -312,6 +312,8 @@ export class ClassicsService {
       listens = comOuvidas(listens, [today, primeira]);
       tocando = agora ?? await loadNowPlaying(userId).catch(() => null);
     }
+    // as voltas andam junto com o resto da folha: uma falha aqui não derruba a folha, só deixa a nota de fora
+    const voltando = this.guardarVoltas(userId, rows, hist, plays, window, now).catch(() => []);
     const lidos = await lendoGuardado;
     const guardado = new Map(uris.map((uri, i) => [uri, lidos?.[i] ?? null]));
 
@@ -374,8 +376,7 @@ export class ClassicsService {
     });
 
     const next = proximoDisco(historyOf(rows), nextGenre, album.genre, window.dayKey);
-    // as voltas: uma falha aqui não derruba a folha, só deixa a nota de fora
-    const voltas = await this.guardarVoltas(userId, rows, hist, plays, window, now).catch(() => []);
+    const voltas = await voltando;
 
     return {
       today: atual,

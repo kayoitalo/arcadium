@@ -127,11 +127,14 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
   const [favs, setFavs] = useState<Map<number, string | null>>(() => new Map((ed.favoritas ?? []).map((f) => [f.i, f.nota])));
   const chaveFavs = JSON.stringify(ed.favoritas ?? []);
   const favsEnviando = useRef(0);
+  const favsAgora = useRef(favs);
+  favsAgora.current = favs;
   useEffect(() => { if (!favsEnviando.current) setFavs(new Map((JSON.parse(chaveFavs) as Favorita[]).map((f) => [f.i, f.nota]))); }, [chaveFavs]);
   const [bilhete, setBilhete] = useState<number | null>(null);
   const marcar = useCallback(async (i: number, marcada: boolean, nota: string | null) => {
-    let antes = new Map<number, string | null>();
-    setFavs((atual) => { antes = atual; const nova = new Map(atual); if (marcada) nova.set(i, nota); else nova.delete(i); return nova; });
+    // o "antes" sai da última tela, não do updater: o updater pode rodar só no próximo render, depois da resposta
+    const antes = favsAgora.current;
+    setFavs((atual) => { const nova = new Map(atual); if (marcada) nova.set(i, nota); else nova.delete(i); return nova; });
     favsEnviando.current++;
     const response = await privateFetch("/api/classics", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "FAVORITA", albumKey: ed.album.key, faixa: i, marcada, nota }) }).catch(() => null);
     const payload = response?.ok ? await response.json().catch(() => null) as { favoritas?: Favorita[] } | null : null;

@@ -27,6 +27,22 @@ function dados() {
 createServer((req, res) => {
   if (req.method === "GET" && req.url === "/") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end(PAGINA); }
   if (req.method === "GET" && req.url === "/dados.json") { res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify(dados())); }
+  // o lote: várias escolhas de uma vez (a sugestão aplicada em todos, ou desfeita); null apaga
+  if (req.method === "POST" && req.url === "/revisao-lote") {
+    let corpo = "";
+    req.on("data", (c) => { corpo += c; });
+    req.on("end", () => {
+      try {
+        const { escolhas } = JSON.parse(corpo);
+        const r = le();
+        r.dentro = r.dentro ?? {};
+        for (const [key, ids] of Object.entries(escolhas)) { if (ids === null) delete r.dentro[key]; else r.dentro[key] = ids.map(String).slice(0, 2); }
+        writeFileSync(REVISAO, JSON.stringify(r, null, 1));
+        res.writeHead(204); res.end();
+      } catch (e) { res.writeHead(400); res.end(String(e)); }
+    });
+    return;
+  }
   if (req.method === "POST" && req.url === "/revisao") {
     let corpo = "";
     req.on("data", (c) => { corpo += c; });
@@ -54,6 +70,8 @@ h1{margin:0 0 4px;font-size:28px}
 .barra button{background:#1d1915;color:#cfc4b2;border:1px solid #3a322a;border-radius:20px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
 .barra button[aria-pressed=true]{background:#efe3c8;color:#17130f;border-color:#efe3c8}
 .barra .conta{margin-left:auto;color:#a89c88;font-size:13px}
+.barra button.lote{background:#3a2f16;color:#f0d68a;border-color:#7a6224}
+.barra button.lote:disabled{opacity:.6;cursor:wait}
 section{border-bottom:1px solid #2c2620;padding:16px 0;display:grid;grid-template-columns:150px 304px 1fr;gap:16px;align-items:start}
 section[data-feito]{opacity:.55}
 section[data-feito]:hover{opacity:1}
@@ -79,7 +97,7 @@ figcaption a{color:inherit}
 .vazio{color:#8d8170}
 </style></head><body>
 <h1>A parte de dentro</h1>
-<p class="ajuda">Clica na foto da parte de dentro. Se ela vier aberta, com as duas metades, uma basta. Se vier uma metade por foto, clica na da esquerda e depois na da direita. O tracejado é a sugestão. Cada clique já grava no <code>revisao.json</code>; no fim, roda <code>node edicoes/catalogo.mjs</code>.</p>
+<p class="ajuda"><b>Atalho:</b> "aplicar a sugestão em todos" marca o tracejado como escolha nos discos que estão na tela sem escolha, só quando a sugestão é uma foto aberta (as duas metades juntas); os de meia página ficam pra ti. Eles continuam na tela pra revisar: clica noutra foto, em "nenhuma serve" ou em "desfazer". "desfazer o lote" volta tudo o que o atalho marcou.<br>Clica na foto da parte de dentro. Se ela vier aberta, com as duas metades, uma basta. Se vier uma metade por foto, clica na da esquerda e depois na da direita. O tracejado é a sugestão. Cada clique já grava no <code>revisao.json</code>; no fim, roda <code>node edicoes/catalogo.mjs</code>.</p>
 <div class="barra" id="barra"></div>
 <div id="lista"></div>
 <script>
@@ -117,6 +135,49 @@ function clica(d, id) {
   grava(d.key, atual.length ? atual : null);
 }
 const pendente = {};
+// o atalho: a sugestão vira escolha em todos os da tela sem escolha; o último lote dá pra desfazer inteiro
+const lote = { rodando: "", ultimo: [], aviso: "" };
+function mede(c) {
+  if (c.id in forma) return Promise.resolve();
+  return new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => { forma[c.id] = img.naturalWidth / img.naturalHeight; ok(); };
+    img.onerror = () => ok();
+    img.src = c.t250 || c.t500;
+  });
+}
+async function aplicaTodas() {
+  const alvo = D.discos.filter((d) => filtro.tipos.has(d.tipo) && !(d.key in D.dentro) && !pendente[d.key]);
+  const cands = alvo.flatMap((d) => d.candidatas);
+  let feitas = 0;
+  lote.aviso = "";
+  // a sugestão depende da forma de cada foto: carrega todas antes, de 8 em 8
+  for (let k = 0; k < cands.length; k += 8) {
+    lote.rodando = "medindo as fotos… " + Math.min(k + 8, cands.length) + " de " + cands.length;
+    desenha();
+    await Promise.all(cands.slice(k, k + 8).map(mede));
+  }
+  const escolhas = {}, chaves = [];
+  let metades = 0, sem = 0;
+  for (const d of alvo) {
+    const s = sugestao(d);
+    if (!s) { sem++; continue; }
+    if (!aberta(s.id)) { metades++; continue; }
+    escolhas[d.key] = [s.id]; chaves.push(d.key);
+  }
+  if (chaves.length) await fetch("/revisao-lote", { method: "POST", body: JSON.stringify({ escolhas }) });
+  for (const key of chaves) { D.dentro[key] = escolhas[key]; agora.add(key); }
+  lote.ultimo = chaves; lote.rodando = "";
+  lote.aviso = chaves.length + " marcados pela sugestão · " + metades + " de meia página e " + sem + " sem sugestão ficaram pra ti";
+  desenha();
+}
+async function desfazLote() {
+  const escolhas = Object.fromEntries(lote.ultimo.map((key) => [key, null]));
+  await fetch("/revisao-lote", { method: "POST", body: JSON.stringify({ escolhas }) });
+  for (const key of lote.ultimo) delete D.dentro[key];
+  lote.aviso = lote.ultimo.length + " desfeitos"; lote.ultimo = [];
+  desenha();
+}
 
 function livro(d, ids) {
   const c = ids.map((id) => d.candidatas.find((x) => x.id === id)).filter(Boolean);
@@ -130,6 +191,9 @@ function desenha() {
   document.getElementById("barra").innerHTML =
     [["falta", "a revisar"], ["feito", "revisados"], ["todos", "todos"]].map(([k, t]) => '<button data-estado="' + k + '" aria-pressed="' + (filtro.estado === k) + '">' + t + "</button>").join("")
     + " · " + Object.entries(TIPO).map(([k, t]) => '<button data-tipo="' + esc(k) + '" aria-pressed="' + filtro.tipos.has(k) + '">' + t + " (" + D.discos.filter((d) => d.tipo === k).length + ")</button>").join("")
+    + ' · <button class="lote" data-lote' + (lote.rodando ? " disabled" : "") + ">" + (lote.rodando ? esc(lote.rodando) : "aplicar a sugestão em todos") + "</button>"
+    + (lote.ultimo.length && !lote.rodando ? ' <button data-deslote>desfazer o lote (' + lote.ultimo.length + ")</button>" : "")
+    + (lote.aviso ? ' <span class="conta" style="margin-left:0">' + esc(lote.aviso) + "</span>" : "")
     + '<span class="conta">' + feitos + " de " + D.discos.length + " revisados · " + lista.length + " na tela</span>";
   document.getElementById("lista").innerHTML = lista.map((d) => {
     const ids = pendente[d.key] ?? D.dentro[d.key] ?? [], sug = sugestao(d);
@@ -170,6 +234,8 @@ const agenda = () => { cancelAnimationFrame(vez); vez = requestAnimationFrame(()
 document.addEventListener("click", (e) => {
   const t = e.target;
   if (t.closest("a")) return;
+  if ("lote" in t.dataset) { if (!lote.rodando) void aplicaTodas(); return; }
+  if ("deslote" in t.dataset) { void desfazLote(); return; }
   if (t.dataset.estado) { filtro.estado = t.dataset.estado; agora.clear(); return desenha(); }
   if (t.dataset.tipo) { filtro.tipos.has(t.dataset.tipo) ? filtro.tipos.delete(t.dataset.tipo) : filtro.tipos.add(t.dataset.tipo); return desenha(); }
   const sec = t.closest("section"); if (!sec) return;
