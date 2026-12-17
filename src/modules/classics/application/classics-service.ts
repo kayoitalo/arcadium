@@ -260,7 +260,11 @@ export class ClassicsService {
   constructor(
     private catalog: AlbumEditionProvider & Partial<Pick<ItunesCatalogAdapter, "artistEditions">> = new ItunesCatalogAdapter(),
     private spotify: ClassicSpotifyPort = spotifyDoClassico,
-  ) {}
+    /** false na visita: a folha sai sem a conta do Spotify do dono e sem o que toca agora. */
+    private aoVivo = true,
+  ) {
+    if (!aoVivo) this.spotify = { ...spotify, conta: async () => null };
+  }
 
   async view(userId: string, now = new Date()): Promise<ClassicsView> {
     // o que não depende de nada sai junto: cada ida ao banco ou ao Spotify em fila somava na espera da folha
@@ -310,7 +314,7 @@ export class ClassicsService {
         agora = lidoAgora;
       }
       listens = comOuvidas(listens, [today, primeira]);
-      tocando = agora ?? await loadNowPlaying(userId).catch(() => null);
+      tocando = agora ?? (this.aoVivo ? await loadNowPlaying(userId).catch(() => null) : null);
     }
     // as voltas andam junto com o resto da folha: uma falha aqui não derruba a folha, só deixa a nota de fora
     const voltando = this.guardarVoltas(userId, rows, hist, plays, window, now).catch(() => []);

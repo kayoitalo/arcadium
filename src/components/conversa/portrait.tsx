@@ -16,10 +16,12 @@ import { Janela } from "@/components/amigo/janela";
 import { coverProxyUrl } from "@/lib/cover";
 import { Risquinhos } from "@/components/amigo/risquinhos";
 import { Esperando } from "@/components/amigo/esperando";
+import { useVisita } from "@/components/layout/visita";
 type Data = Awaited<ReturnType<PortraitService["load"]>>;
 const count = (n: number) => n.toLocaleString("pt-BR");
 const PERSPECTIVES = [{ key: "all", label: "desde o começo" }, { key: "recent", label: "os últimos 30 dias" }] as const;
 export function Portrait() {
+  const visita = useVisita() !== null;
   const [data, setData] = useState<Data | null>(null); const [topics, setTopics] = useState<Array<{ key: string; headline: string }>>([]);
   const [error, setError] = useState(false); const [attempt, setAttempt] = useState(0); const [restoring, setRestoring] = useState(false);
   const [visit,setVisit]=useState(0); const [loadedPhoto,setLoadedPhoto]=useState<string|null>(null); const [failedPhoto,setFailedPhoto]=useState<string|null>(null);
@@ -47,13 +49,14 @@ export function Portrait() {
   function choose(name:string){setChosen(name);setVisit(n=>n+1);if(window.matchMedia("(max-width:700px)").matches)requestAnimationFrame(()=>{artistHeading.current?.focus({preventScroll:true});artistHeading.current?.scrollIntoView({block:"start",behavior:reduced?"instant":"smooth"});});}
   useEffect(() => {
     const controller = new AbortController(); setError(false);
-    void Promise.all([privateFetch("/api/portrait", { signal: controller.signal }), privateFetch("/api/editorial", { signal: controller.signal })])
-      .then(async ([portrait, editorial]) => { if (!portrait.ok || !editorial.ok) throw new Error("portrait");
-        const [report, memory] = await Promise.all([portrait.json(), editorial.json()]);
+    // os assuntos silenciados são escolha do dono: a visita não lê nem devolve nenhum
+    void Promise.all([privateFetch("/api/portrait", { signal: controller.signal }), visita ? null : privateFetch("/api/editorial", { signal: controller.signal })])
+      .then(async ([portrait, editorial]) => { if (!portrait.ok || (editorial && !editorial.ok)) throw new Error("portrait");
+        const [report, memory] = await Promise.all([portrait.json(), editorial ? editorial.json() : { topics: [] }]);
         if (!controller.signal.aborted) { setData(report); setTopics(memory.topics); }
       }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, visita]);
   const restore = async (key: string) => {
     if (restoring) return; setRestoring(true);
     try { const response = await privateFetch("/api/editorial", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, action: "RESTORE" }) });

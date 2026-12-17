@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { previewPath } from "@/lib/music/preview-path";
 import { localDayBounds } from "@/modules/statistics/domain/month-calendar";
+import { VISITOR_HISTORY_DELAY_MS } from "@/lib/security/visitor-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -12,18 +13,19 @@ export const dynamic = "force-dynamic";
  * mesmo filtro da listagem, e no fuso do usuário — em UTC a madrugada
  * de quem ouve à noite apareceria no lugar errado.
  */
-async function hourHistogram(userId: string, timezone: string, search: string, day: { start: Date; end: Date } | null): Promise<number[]> {
+async function hourHistogram(userId: string, timezone: string, search: string, day: { start: Date; end: Date } | null, before: Date | null): Promise<number[]> {
   const term = `%${search.trim()}%`;
   const filter = search.trim()
     ? Prisma.sql`AND ("rawArtistName" ILIKE ${term} OR "rawTrackName" ILIKE ${term} OR "rawAlbumName" ILIKE ${term})`
     : Prisma.empty;
   const within = day ? Prisma.sql`AND "playedAt" >= ${day.start} AND "playedAt" < ${day.end}` : Prisma.empty;
+  const delayed = before ? Prisma.sql`AND "playedAt" < ${before}` : Prisma.empty;
 
   const rows = await prisma.$queryRaw<Array<{ hour: number; plays: number }>>`
     SELECT EXTRACT(HOUR FROM "playedAt" AT TIME ZONE ${timezone})::int AS hour,
            COUNT(*)::int AS plays
     FROM "ListeningEvent"
-    WHERE "userId" = ${userId} ${filter} ${within}
+    WHERE "userId" = ${userId} ${filter} ${within} ${delayed}
     GROUP BY 1
   `;
 
@@ -49,8 +51,11 @@ export async function GET(request: Request) {
 
     // um dia do calendário de capas: o registro e as horas ficam só com ele, no fuso de quem ouve
     const day = localDayBounds(searchParams.get("day") ?? "", user.timezone);
+    // na visita, as últimas horas ficam de fora: o histórico não vira um "o que o dono ouve agora"
+    const before = access.visitor ? new Date(Date.now() - VISITOR_HISTORY_DELAY_MS) : null;
+    const end = day && before ? (day.end < before ? day.end : before) : day?.end ?? before;
     const where: Prisma.ListeningEventWhereInput = { userId: user.id };
-    if (day) where.playedAt = { gte: day.start, lt: day.end };
+    if (day || end) where.playedAt = { ...(day ? { gte: day.start } : {}), ...(end ? { lt: end } : {}) };
     if (search.trim()) {
       where.OR = [
         { rawArtistName: { contains: search, mode: "insensitive" } },
@@ -79,7 +84,7 @@ export async function GET(request: Request) {
           track: { select: { id: true, previewUrl: true, appleMusicUrl: true } },
         },
       }),
-      hourHistogram(user.id, user.timezone, search, day),
+      hourHistogram(user.id, user.timezone, search, day, before),
       // desde quando ele te conhece: a primeira audição que o histórico tem
       prisma.listeningEvent.findFirst({ where: { userId: user.id }, orderBy: { playedAt: "asc" }, select: { playedAt: true } }),
     ]);
@@ -100,8 +105,9 @@ export async function GET(request: Request) {
       // o fuso das horas do gráfico: a lista agrupa e mostra no mesmo
       timezone: user.timezone,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("History API error:", error);
-    return NextResponse.json({ error: error?.message || "Failed to fetch history" }, { status: 500 });
+    // a mensagem do banco fica no log: quem chama, visitante inclusive, não vê detalhe interno
+    return NextResponse.json({ error: "Não consegui abrir o histórico." }, { status: 500 });
   }
 }

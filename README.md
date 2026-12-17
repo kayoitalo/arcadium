@@ -6,6 +6,21 @@
 
 The interpretive texts are the heart of the product. Charts, rankings and numbers exist to back them up.
 
+## ✦ Take the tour
+
+Arcadium is a one-owner app, but the owner can hand out a **visit link**. A visitor lands on a short welcome, enters through **the Classic of the day** and can read everything the friend wrote about the owner's listening — without seeing what is playing right now, without spending the owner's AI or provider quota, and without changing anything. Links are named, expire (a day, a week, a month, or until revoked) and can be revoked from settings, which ends open visits at once. How it works, and the plan for friends and a public version: [outside access](docs/acesso-externo.md).
+
+**The Classic** is the part made for people other than the owner: one canonical album a day, meant to be heard from the first track to the last, reported as a newspaper. The front page tracks the day's progress track by track (heard, skipped, in one sitting), the listening room opens the original edition's sleeve, and the shelf keeps every album that came out, with collections to complete. Each album has a written story in the repository, so the Classic never needs the AI to speak.
+
+```
+ visitor ──link──▶ /v/[token] ──POST──▶ visitor session (24 h, bound to the invite)
+                                             │
+                     every API route ──▶ authorizeApi ──▶ visitor policy (closed by default)
+                                             │                 └─ per-visit rate limit (PostgreSQL)
+                                             ▼
+          owner's data, read-only: Classic · conversation · portrait · year · history (minus the last 12 h)
+```
+
 ## ✦ Interface
 
 Six screens, one narrator. The home screen is **the conversation**: the readings the friend already wrote, each one with the proof it cites, pulled from the database and always on screen at rest. A reading whose numbers do not match the data (`N vezes`, `N%`, a "comeback" across a gap in the history) never reaches the screen.
@@ -69,6 +84,9 @@ Next.js 16 (Turbopack) · React 19 · TypeScript 7 · Tailwind CSS v4 · Prisma 
 | `/api/spotify/connect` · `/callback` · `/export` | various | Spotify OAuth and playlist export |
 | `/api/user/data` | `GET` `DELETE` | JSON export of all data; full purge |
 | `/api/user/preferences` | `GET` `PUT` | How the readings address you |
+| `/api/classics` | `GET` `POST` | The Classic: today's paper, a month, a past day, the shelf; choosing tomorrow's section, reviews, favourite tracks |
+| `/api/visitor-invites` | `GET` `POST` `DELETE` | Visit links: list, create (the full link is shown once), revoke |
+| `/api/auth/visit` | `POST` | Enters a visit from an invite link |
 
 ---
 
@@ -130,6 +148,14 @@ Only `POST /api/sync`, `POST /api/enrichment` and `POST /api/ai/refresh` accept 
 credentials via `CRON_SECRET`; they use the explicitly configured `AUTH_USER_ID`. The "buscar agora"
 button requires a signed-in session. There is no development or missing-secret
 bypass. Spotify OAuth is an optional provider connection, separate from app login.
+
+Visit links open a read-only session on the owner's data. A visitor passes the same
+`authorizeApi` gate, which only lets through the routes listed in
+`src/lib/security/visitor-policy.ts` (closed by default; a test makes every route
+declare its decision), counts each call against a per-visit limit, and never exposes
+live listening, exports, settings, discovery or anything that writes or spends quota.
+Revoking or expiring the invite, or rotating the owner's password, ends the visit.
+See [outside access](docs/acesso-externo.md).
 
 Login is limited to ten attempts per fixed fifteen-minute window in PostgreSQL,
 shared across server instances. This deliberately conservative personal-account

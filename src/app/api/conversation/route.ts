@@ -28,7 +28,9 @@ export async function GET(request: Request) {
     // ?scope=lasting: as leituras do ano e de tudo, que moram no retrato
     const scope = new URL(request.url).searchParams.get("scope") === "lasting" ? "lasting" : "recent";
     const { view, refresh } = await new ConversationService().load(user.id, scope);
-    if (refresh && automaticAiAllowed()) {
+    // a visita lê o que já foi escrito: nunca gasta a cota de IA do dono
+    const writes = automaticAiAllowed() && !access.visitor;
+    if (refresh && writes) {
       after(async () => {
         await new AIAnalysisService()
           .refreshPack(user.id, refresh)
@@ -38,7 +40,7 @@ export async function GET(request: Request) {
       });
     }
     const presented = await new EditorialService().present(user.id, view, new URL(request.url).searchParams.get("revisit") === "1");
-    return NextResponse.json(automaticAiAllowed() ? presented : { ...presented, writing: false }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json(writes ? presented : { ...presented, writing: false }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     logAi("ai.route_failed", { route: "conversation", message: String(error).slice(0, 200) }, "error");
     return NextResponse.json({ error: "Não foi possível montar a conversa." }, { status: 500 });

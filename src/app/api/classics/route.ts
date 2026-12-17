@@ -27,7 +27,8 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams, mes = params.get("mes"), dia = params.get("dia");
   if ((mes !== null && !isMonthKey(mes)) || (dia !== null && !isDayKey(dia))) return NextResponse.json({ error: "Data fora do calendário." }, { status: 400, headers });
   try {
-    const service = new ClassicsService();
+    // na visita a folha sai sem o Spotify do dono e sem o que toca agora
+    const service = access.visitor ? new ClassicsService(undefined, undefined, false) : new ClassicsService();
     if (mes) return NextResponse.json({ month: await service.month(access.userId, mes) }, { headers });
     if (params.has("estante")) return NextResponse.json({ estante: await service.estante(access.userId) }, { headers });
     if (dia) {
