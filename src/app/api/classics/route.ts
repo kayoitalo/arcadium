@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
 import { json, fail, serverError } from "@/lib/http/api";
-import { ClassicsService, isDayKey, isMonthKey } from "@/modules/classics/application/classics-service";
+import { ClassicsService } from "@/modules/classics/application/classics-service";
+import { isDayKey, isMonthKey } from "@/modules/classics/domain/calendar";
 import { CLASSIC_GENRES } from "@/modules/classics/domain/catalog";
 import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
 import { FAVORITA_NOTA_MAX } from "@/modules/classics/domain/favoritas";

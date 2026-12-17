@@ -17,6 +17,10 @@ export const molaPesada = (fator = 0.45, amortece = 1) => ({ ...MOLA, stiffness:
 
 export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 export const dois = (n: number) => String(n).padStart(2, "0");
+/** Fora do React (efeitos, canvas, rolagem): a pessoa pediu menos movimento? */
+export const reduzido = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** A fonte do corpo, pra desenhar no canvas com a mesma letra da folha. */
+export const familia = () => (typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily : "sans-serif");
 
 /** Grão de papel em SVG (feTurbulence), pra fundo parado: nunca animado. */
 export const grao = (freq = 0.85, alpha = 0.5, seed = 3) =>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useTransform, type MotionValue } from "framer-motion";
-import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/classics-service";
+import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/classics-view";
 import type { ClassicTrack } from "@/modules/classics/domain/progress";
 import { MOLA, Relogio, dois, mmss } from "./kit";
 import { PLAY_TEXTO, pedeAoSpotify } from "./no-spotify";

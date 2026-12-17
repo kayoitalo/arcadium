@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
 import { json, fail, serverError } from "@/lib/http/api";
-import { ClassicsService, isDayKey } from "@/modules/classics/application/classics-service";
+import { ClassicsService } from "@/modules/classics/application/classics-service";
+import { isDayKey } from "@/modules/classics/domain/calendar";
 import { spotifyPause, spotifyPlayAlbum, spotifySaveAlbum } from "@/modules/spotify/application/spotify-player";
 
 export const dynamic = "force-dynamic";

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
-const { ClassicsService, isDayKey, originalTracks, partirAudicoes, pickAlbum, proximoDisco, sequencia, sortear, repescagens, REPESCAGEM_DIAS } = await import("./classics-service");
+const { ClassicsService } = await import("./classics-service");
+const { isDayKey } = await import("../domain/calendar");
+const { originalTracks, partirAudicoes, pickAlbum, proximoDisco, sequencia, sortear, repescagens, REPESCAGEM_DIAS } = await import("../domain/selecao");
 const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
 const { manchetesDoDisco } = await import("../domain/materias");
 
