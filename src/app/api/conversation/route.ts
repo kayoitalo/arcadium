@@ -1,6 +1,6 @@
-import { after, NextResponse } from "next/server";
+import { after } from "next/server";
 import { authorizeApi } from "@/lib/security/api-auth";
-import { prisma } from "@/lib/db/prisma";
+import { json, fail } from "@/lib/http/api";
 import { AIAnalysisService } from "@/modules/ai-analysis/application/ai-analysis-service";
 import { logAi } from "@/modules/ai-analysis/application/ai-log";
 import { ConversationService } from "@/modules/conversation/application/conversation-service";
@@ -21,26 +21,21 @@ export const maxDuration = 180;
 export async function GET(request: Request) {
   const access = await authorizeApi(request);
   if (access.response) return access.response;
+  const userId = access.userId;
+  const params = new URL(request.url).searchParams;
   try {
-    const user = await prisma.user.findUnique({ where: { id: access.userId }, select: { id: true } });
-    if (!user) return NextResponse.json({ moments: [], writing: false, hasHistory: false });
-
     // ?scope=lasting: as leituras do ano e de tudo, que moram no retrato
-    const scope = new URL(request.url).searchParams.get("scope") === "lasting" ? "lasting" : "recent";
-    const { view, refresh } = await new ConversationService().load(user.id, scope);
-    if (refresh && automaticAiAllowed()) {
-      after(async () => {
-        await new AIAnalysisService()
-          .refreshPack(user.id, refresh)
-          .catch((error) =>
-            logAi("ai.background_failed", { kind: `PACK:${refresh}`, message: String(error).slice(0, 200) }, "error"),
-          );
-      });
+    const scope = params.get("scope") === "lasting" ? "lasting" : "recent";
+    const { view, refresh } = await new ConversationService().load(userId, scope);
+    const writing = automaticAiAllowed();
+    if (refresh && writing) {
+      after(() => new AIAnalysisService().refreshPack(userId, refresh).catch((error) =>
+        logAi("ai.background_failed", { kind: `PACK:${refresh}`, message: String(error).slice(0, 200) }, "error")));
     }
-    const presented = await new EditorialService().present(user.id, view, new URL(request.url).searchParams.get("revisit") === "1");
-    return NextResponse.json(automaticAiAllowed() ? presented : { ...presented, writing: false }, { headers: { "Cache-Control": "private, no-store" } });
+    const presented = await new EditorialService().present(userId, view, params.get("revisit") === "1");
+    return json(writing ? presented : { ...presented, writing: false });
   } catch (error) {
     logAi("ai.route_failed", { route: "conversation", message: String(error).slice(0, 200) }, "error");
-    return NextResponse.json({ error: "Não foi possível montar a conversa." }, { status: 500 });
+    return fail("Não foi possível montar a conversa.", 500);
   }
 }

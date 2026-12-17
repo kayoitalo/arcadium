@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { json, fail } from "@/lib/http/api";
 import { loadGenreMovers } from "@/modules/statistics/application/genre-movers";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +13,8 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const period = params.get("period") === "1y" ? "1y" : "30d";
   try {
-    return NextResponse.json(await loadGenreMovers(access.userId, period, clean(params.get("rising")), clean(params.get("falling"))), { headers: { "Cache-Control": "private, no-store" } });
+    return json(await loadGenreMovers(access.userId, period, clean(params.get("rising")), clean(params.get("falling"))));
   } catch {
-    return NextResponse.json({ error: "Não consegui achar quem puxou a mudança." }, { status: 503 });
+    return fail("Não consegui achar quem puxou a mudança.", 503);
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { PRIVATE_HEADERS, json } from "@/lib/http/api";
 import { prisma } from "@/lib/db/prisma";
 import { ItunesPreviewAdapter } from "@/modules/recommendations/infrastructure/itunes-preview-adapter";
 
@@ -19,10 +20,10 @@ export async function GET(request: Request, context: { params: Promise<{ trackId
     where: { id: trackId, listeningEvents: { some: { userId: access.userId } } },
     select: { name: true, artist: { select: { name: true } } },
   });
-  if (!track) return NextResponse.json({ error: "Faixa não encontrada." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (!track) return json({ error: "Faixa não encontrada." }, { status: 404, headers: { "Cache-Control": "no-store" } });
   let preview;
   try { preview = await previews.findPreview(track.artist.name, track.name, { anyEdition: true }); }
-  catch { return NextResponse.json({ error: "Prévia temporariamente indisponível." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
-  if (!preview) return NextResponse.json({ error: "Prévia compatível indisponível." }, { status: 404, headers: { "Cache-Control": "no-store" } });
-  return NextResponse.redirect(preview.url, { status: 307, headers: { "Cache-Control": "private, no-store" } });
+  catch { return json({ error: "Prévia temporariamente indisponível." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
+  if (!preview) return json({ error: "Prévia compatível indisponível." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.redirect(preview.url, { status: 307, headers: PRIVATE_HEADERS });
 }
