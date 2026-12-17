@@ -15,6 +15,7 @@ import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta,
 import { PLAY_TEXTO, pedeAoSpotify, useNoAr } from "./no-spotify";
 import { esqueceNaPorta, recebeNaPorta } from "./chegada";
 import { useParteDeDentro } from "./parte-de-dentro";
+import { useCapaBorrada } from "./borrada";
 import { preparaEstante } from "./previa-estante";
 import styles from "./sala.module.css";
 
@@ -124,6 +125,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
   // ── as imagens: a edição original no Cover Art Archive; sem ela, a capa do Clássico ──
   const originais = ed.originais;
   const frente = coverProxyUrl(originais?.frente ?? ed.edition?.artworkUrl);
+  const nuvem = useCapaBorrada(frente);
   const verso = coverProxyUrl(originais?.verso);
   // a capa dupla só abre como disco de verdade com a parte de dentro já carregada; sem ela, sai o encarte do Arcadium
   const { dupla, esq: dentroEsq, dir: dentroDir } = useParteDeDentro(originais?.dentro, originais?.dentroDir);
@@ -215,6 +217,13 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
   const ry = useTransform<number, number>([sx, abre], ([x, a]) => x * 5 * a + x * 11 * (1 - a));
   // a capa dupla: a frente gira pela lombada da esquerda e mostra o lado de dentro
   const giro = useSpring(0, molaPesada(0.3, 0.95));
+  // enquanto o encarte gira, o papel fica sem o filtro de tinta: ninguém lê o grão com a folha em movimento
+  const [girando, setGirando] = useState(false);
+  useEffect(() => {
+    const comeca = giro.on("animationStart", () => setGirando(true));
+    const para = giro.on("animationComplete", () => setGirando(false));
+    return () => { comeca(); para(); };
+  }, [giro]);
   useEffect(() => { giro.set(aberto && dupla ? -180 : 0); }, [aberto, dupla, giro]);
   const frenteVis = useTransform(giro, (v) => (v > -90 ? 1 : 0));
   const dentroVis = useTransform(giro, (v) => (v <= -90 ? 1 : 0));
@@ -226,12 +235,22 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
 
   const fichaDe: Array<[string, string]> = [["Gênero", ed.album.genre], ["Faixas", String(tracks.length)], ["Duração", mmss(total)], ...(originais ? [["Edição", originais.edicao] as [string, string]] : [])];
   const versoEl = <VersoReal src={verso} alt={`Verso de ${ed.album.title}`} reserva={<Contracapa titulo={ed.album.title} artista={ed.album.artist} ano={ed.album.year} faixas={tracks} ficha={fichaDe} />} />;
+  // a sala ocupa a tela que sobra embaixo da barra, medida de verdade: a barra muda de altura com a largura
+  const salaRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = salaRef.current;
+    if (!el) return;
+    const mede = () => el.style.setProperty("--topo", `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`);
+    mede();
+    window.addEventListener("resize", mede);
+    return () => window.removeEventListener("resize", mede);
+  }, []);
   const fonte = !originais ? "a capa é a que o Clássico já usa" : `imagens do Cover Art Archive · ${originais.edicao}`;
 
   return (
-    <div className={styles.sala} data-aberto={aberto || undefined} data-dupla={dupla || undefined}
+    <div ref={salaRef} className={styles.sala} data-aberto={aberto || undefined} data-dupla={dupla || undefined} data-girando={girando || undefined}
       onPointerMove={(e) => { mx.set(e.clientX / window.innerWidth - 0.5); my.set(e.clientY / window.innerHeight - 0.5); }}>
-      <motion.div className={styles.ambiente} style={{ backgroundImage: frente ? `url(${frente})` : `radial-gradient(circle at 40% 40%, ${rotulo}, #050403 70%)`, scale: escala, opacity: opac }} />
+      <motion.div className={styles.ambiente} data-pronta={nuvem ? true : undefined} style={{ backgroundImage: nuvem ? `url(${nuvem})` : frente ? `url(${frente})` : `radial-gradient(circle at 40% 40%, ${rotulo}, #050403 70%)`, scale: escala, opacity: opac }} />
       <div className={styles.veu} />
       {/* vindo pela porta, a sala nasce do mesmo escuro da tinta que cobriu o jornal */}
       {chegou && !reduzido && <motion.div className={styles.chegada} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1.1, delay: 0.15, ease: [0.3, 0, 0.2, 1] }} aria-hidden="true" />}

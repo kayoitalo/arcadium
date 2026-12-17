@@ -6,7 +6,7 @@
   --amarelo: #f3d31b;
   position: relative; isolation: isolate; overflow: clip;
   margin: 0 calc(-1 * var(--gutter, 16px));
-  min-height: calc(100dvh - 64px);
+  min-height: calc(100dvh - var(--topo, 64px));
   background: #050403; color: var(--creme);
   display: flex; flex-direction: column;
 }
@@ -31,6 +31,8 @@
 /* ── a nuvem e o véu ── */
 /* will-change: o desfoque é pintado uma vez; respirar mexe só na escala e na opacidade da camada pronta */
 .ambiente { position: absolute; inset: -12%; z-index: -2; background-size: cover; background-position: center; filter: blur(46px) saturate(1.3); will-change: transform, opacity; }
+/* com a capa já borrada de antemão (borrada.ts), o blur sai: era o maior custo da Sala a cada quadro */
+.ambiente[data-pronta] { filter: none; }
 /* a tinta da porta, que se abre em sala */
 .chegada { position: fixed; inset: 0; z-index: 70; pointer-events: none; background: radial-gradient(70% 60% at 50% 42%, #3a2a1c, #140e09 70%, #090605); }
 .veu {
@@ -47,7 +49,8 @@
 /* ── o centro: o disco e a legenda ── */
 .centro { flex: 1; display: grid; justify-items: center; align-content: center; gap: 4vh; padding: 5vh 16px 3vh; }
 .livroPalco { position: relative; perspective: 2000px; z-index: 2; }
-.palco { position: relative; width: min(50vh, 72vw); aspect-ratio: 1; perspective: 1700px; }
+/* o disco cabe na tela que sobra (barra, legenda e rodapé somam uns 390px), sem rolagem fantasma; abaixo de 260px, rola */
+.palco { position: relative; width: min(50vh, 72vw, max(260px, calc(100dvh - var(--topo, 64px) - 390px))); aspect-ratio: 1; perspective: 1700px; }
 /* a sombra é de um círculo que não gira: um drop-shadow no disco girando era refeito a cada quadro */
 .vinil { position: absolute; inset: 3%; z-index: 1; perspective: 900px; }
 .vinil::before { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 30px rgba(0, 0, 0, .6); }
@@ -55,7 +58,8 @@
 .vinilLado > div { width: 100%; height: 100%; }
 .livroSombra {
   position: absolute; left: -4%; top: 6%; width: 208%; height: 100%; z-index: 0; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, .7), transparent); filter: blur(22px); transform: translateY(5%);
+  /* um degradê de várias paradas já dá a borda macia, sem blur andando junto com o giro do encarte */
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .7), rgba(0, 0, 0, .5) 35%, rgba(0, 0, 0, .22) 65%, rgba(0, 0, 0, .06) 85%, transparent); transform: translateY(5%);
 }
 .sala[data-dupla] .livroSombra { left: -104%; }
 
@@ -98,7 +102,7 @@
 .papelNota { border-top: 1px solid rgba(29, 25, 21, .3); padding-top: 3%; overflow: hidden; min-height: 0; }
 .papelNota h5 { margin: 0; font-weight: inherit; font-size: clamp(14px, 1.8vw, 26px); line-height: 1; text-transform: uppercase; font-variation-settings: "wdth" 64, "wght" 900; }
 .papelNota p { margin: 6px 0 0; font-size: clamp(10px, 1.1vw, 14px); line-height: 1.4; max-width: 46ch; }
-:global(html[data-leve]) .tinta { filter: none; }
+:global(html[data-leve]) .tinta, .sala[data-girando] .tinta { filter: none; }
 .tinta { filter: url(#arc-tinta-papel); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .papelTres { color: #8a3a1a; font-style: italic; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .papelFicha { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; border-top: 3px double currentColor; padding-top: 4px; font-size: clamp(8px, .85vw, 10.5px); }

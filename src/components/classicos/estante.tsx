@@ -216,7 +216,7 @@ function Lombada({ d, divisoria, cor, oculto, salaRef, onAbrir, onLuz }: {
         <span className={styles.lombAno}>{d.year}</span>
         {lacrado && <i className={styles.celofane} />}
       </motion.button>
-      <motion.i className={styles.lombSombra} animate={{ opacity: sobre ? 0.9 : 0.5, scaleX: sobre ? 1.3 : 1 }} transition={MOLA} style={{ width: w }} />
+      <motion.i className={styles.lombSombra} data-solto={sobre || undefined} animate={{ opacity: sobre ? 0.55 : 0.85, scaleX: sobre ? 1.3 : 1 }} transition={MOLA} style={{ width: w }} />
       <AnimatePresence>
         {sobre && !oculto && (
           <motion.div className={styles.selo} initial={{ opacity: 0, y: 10, rotate: -6, scale: 0.9 }} animate={{ opacity: 1, y: 0, rotate: -2, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.95 }}
@@ -237,6 +237,11 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   const [tela] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const S = Math.min(tela.w * 0.72, tela.h * 0.62, 460);
   const T = Math.max(6, rect.width * (S / rect.height));
+  // na prateleira a lombada é grossa pra caber o título; na mão, o disco afina até a grossura de um LP
+  // (o duplo, um pouco mais), e engrossa de novo antes de voltar pro lugar
+  const fino = Math.max(14, Math.min(T, S * 0.095 * (rect.width / 64)));
+  const espessura = useSpring(T, molaPesada(0.5, 0.95));
+  const varT = useTransform(espessura, (v) => `${v}px`);
   const de = { x: rect.left + rect.width / 2 - tela.w / 2, y: rect.top + rect.height / 2 - tela.h / 2, scale: rect.height / S, rotateY: 90, rotateX: 0 };
   const [verso, setVerso] = useState(false);
   const [saindo, setSaindo] = useState(false);
@@ -259,7 +264,8 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   useEffect(() => {
     ctl.set(deRef.current);
     void ctl.start({ x: 0, y: -10, scale: 1, rotateY: 0, transition: molaPesada(0.55, 0.95) });
-  }, [ctl]);
+    espessura.set(fino);
+  }, [ctl, espessura, fino]);
   useEffect(() => { if (!saindo) void ctl.start({ rotateY: verso ? 180 : 0, transition: MOLA }); }, [verso, saindo, ctl]);
   const primeiro = useRef(true);
   useEffect(() => {
@@ -271,6 +277,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
     if (saindo) return;
     if (aberto) { setAberto(false); await new Promise((r) => setTimeout(r, 380)); }
     setSaindo(true);
+    espessura.set(T);
     await ctl.start({ ...deRef.current, transition: molaPesada(0.7) });
     onFechar();
   };
@@ -294,7 +301,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
       onPointerMove={(ev) => { mx.set(ev.clientX / tela.w - 0.5); my.set(ev.clientY / tela.h - 0.5); }}>
       <button type="button" className={styles.maoFundo} onClick={() => void fechar()} aria-label="Devolver o disco pra estante" tabIndex={-1} />
       <motion.div className={styles.inclina} style={{ rotateY: tx, rotateX: ty }}>
-        <motion.div className={styles.caixa} animate={ctl} style={{ width: S, height: S, marginLeft: -S / 2, marginTop: -S / 2, "--T": `${T}px`, "--S": `${S}px` } as React.CSSProperties}>
+        <motion.div className={styles.caixa} animate={ctl} style={{ width: S, height: S, marginLeft: -S / 2, marginTop: -S / 2, "--T": varT, "--S": `${S}px` } as unknown as React.CSSProperties}>
           <div className={`${styles.cx} ${styles.frente}`}>
             <Capa src={coverProxyUrl(d.artworkUrl)} titulo={d.title} artista={d.artist} />
             <div className={styles.brilho} />
