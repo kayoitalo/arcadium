@@ -15,6 +15,7 @@ import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta,
 import { PLAY_TEXTO, pedeAoSpotify, useNoAr } from "./no-spotify";
 import { esqueceNaPorta, recebeNaPorta } from "./chegada";
 import { useParteDeDentro } from "./parte-de-dentro";
+import { preparaEstante } from "./previa-estante";
 import styles from "./sala.module.css";
 
 type Edicao = ClassicsView["today"];
@@ -196,7 +197,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
   const palco = useRef<HTMLDivElement>(null);
   const [cabe, setCabe] = useState(1);
   useEffect(() => {
-    const mede = () => { const w = palco.current?.offsetWidth || 1; setCabe(Math.min(1, (window.innerWidth * 0.94) / (w * 2))); };
+    const mede = () => { const w = palco.current?.offsetWidth || 1; setCabe(Math.min(1, (window.innerWidth * 0.9) / (w * 2))); };
     mede(); window.addEventListener("resize", mede); return () => window.removeEventListener("resize", mede);
   }, []);
   useEffect(() => {
@@ -209,8 +210,9 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
   useEffect(() => { abre.set(aberto ? 1 : 0); }, [aberto, abre]);
   const mx = useMotionValue(0), my = useMotionValue(0);
   const sx = useSpring(mx, { stiffness: 60, damping: 16 }), sy = useSpring(my, { stiffness: 60, damping: 16 });
-  const rx = useTransform<number, number>([sy, abre], ([y, a]) => (9 - y * 10) * a - y * 8 * (1 - a));
-  const ry = useTransform<number, number>([sx, abre], ([x, a]) => x * 10 * a + x * 11 * (1 - a));
+  // aberto, inclina menos: o encarte é duas vezes mais largo e a borda de perto sairia da tela
+  const rx = useTransform<number, number>([sy, abre], ([y, a]) => (7 - y * 6) * a - y * 8 * (1 - a));
+  const ry = useTransform<number, number>([sx, abre], ([x, a]) => x * 5 * a + x * 11 * (1 - a));
   // a capa dupla: a frente gira pela lombada da esquerda e mostra o lado de dentro
   const giro = useSpring(0, molaPesada(0.3, 0.95));
   useEffect(() => { giro.set(aberto && dupla ? -180 : 0); }, [aberto, dupla, giro]);
@@ -236,7 +238,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
       <nav className={styles.topo} aria-label="Sala de Escuta">
         <Link href="/classicos" className={styles.fio}>← o jornal</Link>
         <span>{passado ? `Reouvindo · edição de ${curta(ed.dayKey)}` : ed.slot > 0 ? "A Sala · 2ª edição de hoje" : "A Sala · o disco de hoje"}</span>
-        <Link href="/classicos/estante" className={styles.fio}>tua estante →</Link>
+        <Link href="/classicos/estante" className={styles.fio} onPointerEnter={preparaEstante} onFocus={preparaEstante} onTouchStart={preparaEstante}>tua estante →</Link>
       </nav>
       <div className={styles.centro}>
         <motion.div className={styles.livroPalco} animate={{ scale: aberto ? cabe : 1, y: aberto ? "4vh" : 0 }} transition={molaPesada(0.45)}>
@@ -272,7 +274,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
             )}
           </motion.div>
         </motion.div>
-        <motion.div className={styles.legenda} animate={{ opacity: aberto ? 0 : 1, y: aberto ? 16 : 0 }} transition={MOLA} aria-hidden={aberto} aria-live="polite">
+        <motion.div className={styles.legenda} animate={{ opacity: aberto || caderno ? 0 : 1, y: aberto || caderno ? 16 : 0 }} transition={MOLA} aria-hidden={aberto || caderno} aria-live="polite">
           <AnimatePresence mode="wait">
             <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
               <p className={styles.legendaFaixa}><span>{dois(index + 1)}</span>{f.name}{tres.has(index) && <em>uma das três</em>}</p>
@@ -287,7 +289,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
           <span className={styles.tempo}>{noArIndex === index && !pedido ? <><Relogio valor={pos} /> de {mmss(f.durationSec)}</> : mmss(f.durationSec)}</span>
           {(controla || ed.spotify) && <button type="button" className={styles.fio} disabled={ocupado} onClick={() => (tocando ? (controla ? void pede("parar") : setEmbed(false)) : void pede("tocar"))}>{tocando ? "pausar" : passado && ed.progress.complete ? "reouvir" : "tocar"}</button>}
           <button type="button" className={styles.fio} onClick={() => (aberto ? setAberto(false) : abrir())} aria-expanded={aberto}>{aberto ? "fechar o encarte" : "abrir o encarte"}</button>
-          {!aberto && <button type="button" className={styles.fio} onClick={() => setVirada((v) => !v)}>{virada ? "ver a frente" : "virar a capa"}</button>}
+          <button type="button" className={styles.fioParado} disabled={aberto} onClick={() => setVirada((v) => !v)}>{virada ? "ver a frente" : "virar a capa"}</button>
           <button type="button" className={styles.fio} onClick={() => setCaderno((c) => !c)} aria-expanded={caderno}>{caderno ? "fechar o caderno" : "abrir o caderno"}</button>
           {aviso && <span className={styles.aviso} role="status">{aviso}{ed.spotify && <> · <a href={ed.spotify.url} target="_blank" rel="noreferrer">abrir no Spotify</a></>}</span>}
           {!ed.spotify && <span className={styles.aviso}>esse disco não achou edição no Spotify</span>}
@@ -302,8 +304,9 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
         </AnimatePresence>
       </div>
       <AnimatePresence>
+        {caderno && <motion.div key="veu" className={styles.cadernoVeu} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }} onClick={() => setCaderno(false)} aria-hidden="true" />}
         {caderno && (
-          <motion.div className={styles.cadernoLugar} initial={{ y: 60, opacity: 0, rotate: 2 }} animate={{ y: 0, opacity: 1, rotate: -1 }} exit={{ y: 60, opacity: 0 }} transition={MOLA}>
+          <motion.div key="caderno" className={styles.cadernoLugar} initial={{ y: 60, opacity: 0, rotate: 2 }} animate={{ y: 0, opacity: 1, rotate: -1 }} exit={{ y: 60, opacity: 0 }} transition={MOLA}>
             <Caderno ed={ed} fechou={fechou} onAvaliar={onAvaliar} />
           </motion.div>
         )}

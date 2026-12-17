@@ -83,7 +83,7 @@ export function Visor({ tracks, index, tocando, pos, disco, conta, slot, leitura
           </div>
         ) : <span className={styles.semCtl} aria-hidden="true" />}
         <div className={styles.txt}>
-          <span className={styles.sup}>{sup} · faixa {dois(i + 1)} de {tracks.length}</span>
+          <span className={styles.sup}><span>{sup}</span><span>&nbsp;· faixa {dois(i + 1)} de {tracks.length}</span></span>
           <AnimatePresence mode="wait" initial={false}>
             <motion.b key={`${i}${f.name}`} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={MOLA}>{f.name}</motion.b>
           </AnimatePresence>

@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useAnimationControls, useMotionTemplate, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import { inkOn, readTint, type Tint } from "@/lib/cover-tint";
-import { privateFetch } from "@/lib/http/private-fetch";
 import type { AlbumState, ClassicEstante } from "@/modules/classics/application/classics-service";
 import { carrega } from "./foto";
 import { useParteDeDentro } from "./parte-de-dentro";
+import { leEstante } from "./previa-estante";
 import { Capa, Filtros, MOLA, NOTAS, grao, madeira, molaPesada } from "./kit";
 import styles from "./estante.module.css";
 
@@ -46,7 +46,8 @@ function matiz(tint: Tint | undefined) {
   return (h * 60 + 360) % 360;
 }
 
-type Item = Disco | { divisoria: string; key: string };
+/** Cada disco na ordem da estante; o primeiro de cada grupo leva a divisória junto, pra ela não ficar sozinha no fim da prateleira. */
+type Item = { d: Disco; divisoria: string | null };
 function ordena(lista: Disco[], modo: Modo, cores: Record<string, Tint>): Item[] {
   const l = [...lista];
   const fila = (d: Disco) => (d.lugar === "fila" ? 1 : 0);
@@ -62,7 +63,7 @@ function ordena(lista: Disco[], modo: Modo, cores: Record<string, Tint>): Item[]
   };
   const out: Item[] = [];
   let antes: string | null = null;
-  for (const d of l) { const g = grupo(d); if (g && g !== antes) { out.push({ divisoria: g, key: `div-${g}` }); antes = g; } out.push(d); }
+  for (const d of l) { const g = grupo(d); out.push({ d, divisoria: g && g !== antes ? g : null }); if (g) antes = g; }
   return out;
 }
 
@@ -85,9 +86,8 @@ export function Estante() {
   const carregar = async () => {
     setErro(null);
     try {
-      const response = await privateFetch("/api/classics?estante", { cache: "no-store" });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.estante) throw new Error(payload?.error ?? "A estante não abriu agora.");
+      const { ok, payload } = await leEstante();
+      if (!ok || !payload?.estante) throw new Error(payload?.error ?? "A estante não abriu agora.");
       setDiscos((payload.estante as ClassicEstante).discos);
     } catch (error) { setErro((error as Error).message); }
   };
@@ -143,7 +143,7 @@ export function Estante() {
         <div className={styles.parede} style={{ backgroundImage: grao(0.55, 0.3, 5) }} />
         <motion.div className={styles.foco} style={{ background: foco }} />
         <AnimatePresence>
-          {luz && <motion.div key={`${luz.c}${luz.x}`} className={styles.paredeCor} style={{ background: `radial-gradient(22% 46% at ${luz.x}% ${luz.y}px, ${luz.c}, transparent 75%)` }}
+          {luz && <motion.div key={`${luz.c}${luz.x}`} className={styles.paredeCor} style={{ background: `radial-gradient(26% 54% at ${luz.x}% ${luz.y}px, ${luz.c}, color-mix(in srgb, ${luz.c} 45%, transparent) 38%, color-mix(in srgb, ${luz.c} 12%, transparent) 62%, transparent 82%)` }}
             initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0, transition: { duration: 0.9 } }} transition={{ duration: 0.7 }} />}
         </AnimatePresence>
         <header className={styles.cab}>
@@ -171,11 +171,7 @@ export function Estante() {
             <div className={styles.prateleiras}>
               <div className={styles.tabuas} style={{ backgroundImage: madeira(0.55) }} />
               <AnimatePresence mode="popLayout" initial={false}>
-                {itens.map((e) => "divisoria" in e
-                  ? <motion.div key={e.key} layout className={`${styles.slot} ${styles.divisoria}`} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={MOLA}>
-                      <div className={styles.divCartao}><span>{e.divisoria}</span></div>
-                    </motion.div>
-                  : <Lombada key={e.key} d={e} cor={corDe(e, cores[e.key])} oculto={aberto?.d.key === e.key} salaRef={salaRef} onAbrir={(rect) => setAberto({ d: e, rect })} onLuz={setLuz} />)}
+                {itens.map(({ d: e, divisoria }) => <Lombada key={e.key} d={e} divisoria={divisoria} cor={corDe(e, cores[e.key])} oculto={aberto?.d.key === e.key} salaRef={salaRef} onAbrir={(rect) => setAberto({ d: e, rect })} onLuz={setLuz} />)}
               </AnimatePresence>
             </div>
           </LayoutGroup>
@@ -186,8 +182,8 @@ export function Estante() {
   );
 }
 
-function Lombada({ d, cor, oculto, salaRef, onAbrir, onLuz }: {
-  d: Disco; cor: ReturnType<typeof corDe>; oculto: boolean; salaRef: React.RefObject<HTMLDivElement | null>;
+function Lombada({ d, divisoria, cor, oculto, salaRef, onAbrir, onLuz }: {
+  d: Disco; divisoria: string | null; cor: ReturnType<typeof corDe>; oculto: boolean; salaRef: React.RefObject<HTMLDivElement | null>;
   onAbrir: (rect: DOMRect) => void; onLuz: (luz: { c: string; x: number; y: number } | null) => void;
 }) {
   const [sobre, setSobre] = useState(false);
@@ -201,7 +197,14 @@ function Lombada({ d, cor, oculto, salaRef, onAbrir, onLuz }: {
   };
   const apaga = () => { setSobre(false); onLuz(null); };
   return (
-    <motion.div layout className={styles.slot} transition={MOLA} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} style={{ zIndex: sobre ? 5 : 1 }}>
+    <motion.div layout className={styles.slot} transition={MOLA} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} style={{ zIndex: sobre ? 5 : 1, paddingLeft: divisoria ? 30 : 0 }}>
+      <AnimatePresence initial={false}>
+        {divisoria && (
+          <motion.div key={divisoria} className={styles.divisoria} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40, transition: { duration: 0.15 } }} transition={MOLA}>
+            <div className={styles.divCartao}><span>{divisoria}</span></div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <motion.button ref={ref} type="button" className={styles.lombada} data-lacrado={lacrado || undefined} data-hoje={d.lugar === "hoje" || undefined}
         style={{ width: w, height: h, "--c": cor.fundo, "--t": cor.tinta, "--a": cor.acento, opacity: oculto ? 0 : 1 } as React.CSSProperties}
         onPointerEnter={acende} onPointerLeave={apaga} onFocus={acende} onBlur={apaga}
@@ -284,6 +287,8 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   useEffect(() => { virarRef.current?.focus({ preventScroll: true }); }, []);
   const sala = salaDe(d);
   const versoImg = coverProxyUrl(d.verso);
+  // o verso vem do Cover Art Archive, que demora: pede assim que o disco sai da prateleira, não quando vira
+  useEffect(() => { void carrega(versoImg); }, [versoImg]);
   return (
     <motion.div className={styles.mao} role="dialog" aria-modal="true" aria-label={`${d.title}, ${d.artist}`} initial={{ opacity: 0 }} animate={{ opacity: saindo ? 0 : 1 }} transition={{ duration: 0.5 }}
       onPointerMove={(ev) => { mx.set(ev.clientX / tela.w - 0.5); my.set(ev.clientY / tela.h - 0.5); }}>

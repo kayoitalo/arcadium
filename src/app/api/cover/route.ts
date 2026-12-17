@@ -72,7 +72,9 @@ export async function GET(request: Request) {
     return new NextResponse(upstream.body, {
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": "public, max-age=604800, immutable",
+        // a capa de uma edição não muda: o CDN guarda também (s-maxage), e o verso que o Cover Art Archive
+        // leva segundos pra mandar sai na hora pra quem pedir de novo
+        "Cache-Control": "public, max-age=604800, s-maxage=31536000, immutable",
       },
     });
   } catch {

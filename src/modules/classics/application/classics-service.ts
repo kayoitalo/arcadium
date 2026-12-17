@@ -251,18 +251,24 @@ export class ClassicsService {
   ) {}
 
   async view(userId: string, now = new Date()): Promise<ClassicsView> {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    // o que não depende de nada sai junto: cada ida ao banco ou ao Spotify em fila somava na espera da folha
+    const [user, conta] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } }),
+      this.spotify.conta(userId).catch(() => null),
+    ]);
     const window = dayWindow(now, user?.timezone);
     // as tocadas do Spotify, lidas uma vez: primeiro entram nos dias que ainda não fecharam, senão um dia fecharia sem as últimas delas
-    const conta = await this.spotify.conta(userId).catch(() => null);
     const plays = conta === "conta" ? await this.spotify.recentes(userId).catch(() => null) : null;
     await this.guardarAbertos(userId, plays, window.dayKey);
     // fecha os dias passados antes de escolher o de hoje: a repescagem precisa saber o que ficou na banca
     await this.closePastDays(userId, window.dayKey);
     // a edição que está na folha: a 2ª, se já saiu; senão, o disco do dia; com o disco achado no Spotify
     let today = await this.ensureSpotifyAlbum(await this.currentEdition(userId, window.dayKey, window.timezone));
-    const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
-    const reviews = new Map((await prisma.classicReview.findMany({ where: { userId } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
+    const [rows, reviewRows] = await Promise.all([
+      prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] }),
+      prisma.classicReview.findMany({ where: { userId } }),
+    ]);
+    const reviews = new Map(reviewRows.map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
 
     const editionNo = (row: Row) => rows.findIndex((other) => other.id === row.id) + 1;
     const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
@@ -270,23 +276,30 @@ export class ClassicsService {
     let primeira = today.slot > 0 ? rows.find((row) => row.dayKey === today.dayKey && row.slot === 0) ?? null : null;
 
     // as audições do dia e o que toca agora, lidos uma vez pras duas edições
+    // as duas edições de hoje numa chamada só: cada aba mostra se o disco dela já está na biblioteca (sai junto com as audições)
+    const uris = [...new Set([today, primeira].flatMap((row) => (row && readDaySpotify(row.spotify)?.uri) || []))];
+    const lendoGuardado = conta === "conta" && uris.length ? this.spotify.guardado(userId, uris).catch(() => null) : Promise.resolve(null);
     let listens: Listen[] = [], liveDown = false;
     let tocando: { artist: string; track: string } | null = null, agora: SpotifyNowPlaying | null = null;
     if (editionOf(today) || (primeira && editionOf(primeira))) {
-      const read = await this.dayListens(userId, window.start, window.end);
-      listens = read.listens; liveDown = !read.liveOk;
+      const [read, lidoAgora] = await Promise.all([
+        this.dayListens(userId, window.start, window.end),
+        conta === "conta" ? this.spotify.agora(userId).catch(() => null) : Promise.resolve(null),
+      ]);
+      // com as tocadas do Spotify à mão, o histórico fora do ar não deixa a folha sem sinal
+      listens = read.listens; liveDown = !read.liveOk && plays === null;
       // com o Spotify contando: as tocadas de lá entram no dia de cada edição, e o que toca agora vem de lá, com a posição
       if (conta === "conta") {
-        today = await this.guardarOuvidas(today, plays, window.start, window.end);
-        if (primeira) primeira = await this.guardarOuvidas(primeira, plays, window.start, window.end);
-        agora = await this.spotify.agora(userId).catch(() => null);
+        [today, primeira] = await Promise.all([
+          this.guardarOuvidas(today, plays, window.start, window.end),
+          primeira ? this.guardarOuvidas(primeira, plays, window.start, window.end) : Promise.resolve(null),
+        ]);
+        agora = lidoAgora;
       }
       listens = comOuvidas(listens, [today, primeira]);
       tocando = agora ?? await loadNowPlaying(userId).catch(() => null);
     }
-    // as duas edições de hoje numa chamada só: cada aba mostra se o disco dela já está na biblioteca
-    const uris = [...new Set([today, primeira].flatMap((row) => (row && readDaySpotify(row.spotify)?.uri) || []))];
-    const lidos = conta === "conta" && uris.length ? await this.spotify.guardado(userId, uris).catch(() => null) : null;
+    const lidos = await lendoGuardado;
     const guardado = new Map(uris.map((uri, i) => [uri, lidos?.[i] ?? null]));
 
     // com duas edições, cada uma conta as suas audições: a 1ª não muda depois de congelada

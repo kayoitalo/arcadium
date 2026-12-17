@@ -12,7 +12,10 @@
 .ctl .play svg path { fill: currentColor; }
 .semCtl { width: 0; }
 .txt { display: grid; overflow: hidden; }
-.sup { font-size: 10.5px; text-transform: uppercase; letter-spacing: .14em; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sup { display: flex; min-width: 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .14em; opacity: .62; white-space: nowrap; }
+/* sem espaço, encolhe de onde vem o som; a faixa e o total ficam sempre inteiros */
+.sup > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sup > span:last-child { flex: none; }
 .txt b { font-weight: inherit; font-size: 20px; line-height: 1.12; font-variation-settings: "wdth" 72, "wght" 820; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t { font-variant-numeric: tabular-nums; font-size: 14px; font-variation-settings: "wdth" 86, "wght" 640; white-space: nowrap; }
 .t i { font-style: normal; opacity: .55; }

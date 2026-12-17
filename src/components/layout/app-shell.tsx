@@ -146,7 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ul>
             {SECTIONS.map((section, index) => (
               <li key={section.href} style={{ animationDelay: `${index * 45}ms` }} data-grupo={section.group}
-                data-abre={section.group && SECTIONS[index - 1]?.group !== section.group ? (section.group === "conta" ? "conta" : GRUPOS[section.group]) : undefined}>
+                data-abre={SECTIONS[index - 1]?.group !== section.group ? (!section.group ? "" : section.group === "conta" ? "conta" : GRUPOS[section.group]) : undefined}>
                 <Link href={section.href} aria-current={section.href === current.href ? "page" : undefined} onClick={() => setOpen(false)}>
                   <span className={styles.cadernoNome}>{section.label}</span>
                   {notes[section.href] && <span className={styles.cadernoNota}>{notes[section.href]}</span>}

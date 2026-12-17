@@ -28,7 +28,21 @@ export const madeira = (alpha = 0.55) =>
   `url("data:image/svg+xml,${encodeURIComponent(MADEIRA.replace("A1", (alpha * 2.1).toFixed(2)).replace("A2", (alpha * 0.9).toFixed(2)).replace("B1", (alpha * 1.1).toFixed(2)).replace("B2", (alpha * 0.58).toFixed(2)))}")`;
 
 /** Os filtros de tinta, uma vez por tela: o carimbo que não pega por igual e a caneta que espalha no papel. */
+/**
+ * Aparelho leve: celular, ou computador com pouco núcleo ou pouca memória. Nele, os filtros
+ * de tinta em texto que se mexe e o desfoque palavra por palavra saem; o resto fica igual.
+ * Marca o <html> com data-leve, que as folhas de estilo leem.
+ */
+export function aparelhoLeve(): boolean {
+  if (typeof window === "undefined") return false;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return window.matchMedia("(pointer: coarse)").matches || (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
+}
+
 export function Filtros() {
+  useEffect(() => {
+    if (aparelhoLeve()) document.documentElement.dataset.leve = "";
+  }, []);
   return (
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
       <defs>
@@ -244,12 +258,15 @@ export function Roda({ semente, ativo = true, folga = 8, espessura = 2.6, atraso
 /** Texto que entra palavra por palavra, como tinta assentando no papel. */
 export function Tinta({ texto, atraso = 0, passo = 0.028, className }: { texto: string; atraso?: number; passo?: number; className?: string }) {
   const reduzido = useReducedMotion();
+  const [leve] = useState(aparelhoLeve);
   if (reduzido) return <span className={className}>{texto}</span>;
   const pal = texto.split(/(\s+)/);
+  // no aparelho leve a palavra chega sem o desfoque: um filtro por palavra, a cada quadro, travava a troca de faixa
+  const de = leve ? { opacity: 0, y: 6 } : { opacity: 0, y: 6, filter: "blur(3px)" }, para = leve ? { opacity: 1, y: 0 } : { opacity: 1, y: 0, filter: "blur(0px)" };
   return (
     <span className={className}>
       {pal.map((p, i) => (/^\s+$/.test(p) ? p : (
-        <motion.span key={`${i}${p}`} className={styles.palavra} initial={{ opacity: 0, y: 6, filter: "blur(3px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        <motion.span key={`${i}${p}`} className={styles.palavra} initial={de} animate={para}
           transition={{ type: "spring", stiffness: 140, damping: 20, delay: atraso + i * passo }}>{p}</motion.span>
       )))}
     </span>

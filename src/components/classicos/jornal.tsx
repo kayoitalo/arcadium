@@ -26,6 +26,7 @@ import { CartaoMes, MESES, chaveDoMes, estadoTexto, type Navega } from "./cartao
 import { Carimbo, Contracapa, Filtros, Roda, VersoReal } from "./kit";
 import { PortaSala } from "./porta-sala";
 import { entregaNaPorta } from "./chegada";
+import { preparaEstante } from "./previa-estante";
 import { Visor } from "./visor";
 import styles from "./jornal.module.css";
 
@@ -582,7 +583,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
                 {!leitura && <button type="button" className={`${styles.edicao2} ${styles.manda}`} onClick={mandar}>mandar a primeira página</button>}
               </section>
               <section><CartaoMes month={view.month} papel={papel} aberto={today.dayKey} q={leitura ? 0 : today.slot > 0 ? 1 : ouvido} cal={cal} /></section>
-              <section><Link className={styles.estanteLink} href="/classicos/estante">tua estante <span aria-hidden="true">→</span></Link></section>
+              <section><Link className={styles.estanteLink} href="/classicos/estante" onPointerEnter={preparaEstante} onFocus={preparaEstante} onTouchStart={preparaEstante}>tua estante <span aria-hidden="true">→</span></Link></section>
             </aside>
           </div>
 
@@ -844,9 +845,20 @@ function desenhaCartao(dst: HTMLCanvasElement, view: ClassicsView, papel: string
     if (linhas.length <= (p.extra ? 2 : 3)) break;
   }
   fonte(900, tam, "extra-condensed"); const sp = x.measureText(" ").width, lh = tam * 0.9, y0 = yR + 86, caixas: Rect[] = [];
-  linhas.forEach((ln, li) => { let xx = M + rec; const yy = y0 + lh * (li + 1) - lh * 0.12; ln.forEach((pw) => {
-    if (pw.m) { x.save(); x.strokeStyle = "#f3d31b"; x.globalAlpha = 0.92; x.lineCap = "round"; x.lineWidth = tam * 0.46; x.beginPath(); x.moveTo(xx - 6, yy - tam * 0.3); x.lineTo(xx + pw.ww + 6, yy - tam * 0.34); x.stroke(); x.restore(); }
-    x.textAlign = "left"; x.fillText(pw.w, xx, yy); caixas.push({ x: xx, y: yy - tam * 0.74, w: pw.ww, h: tam * 0.76 }); xx += pw.ww + sp; }); });
+  linhas.forEach((ln, li) => {
+    const yy = y0 + lh * (li + 1) - lh * 0.12;
+    let xx = M + rec; const pos = ln.map((pw) => { const p0 = xx; xx += pw.ww + sp; return p0; });
+    // o marca-texto passa uma vez por palavras seguidas, e a ponta redonda não invade a palavra de fora
+    const lw = tam * 0.46, r = lw / 2;
+    for (let i = 0; i < ln.length; i++) {
+      if (!ln[i].m) continue;
+      let j = i; while (j + 1 < ln.length && ln[j + 1].m) j++;
+      const ini = pos[i] - 6 + r, fim = pos[j] + ln[j].ww + 6 - r;
+      x.save(); x.strokeStyle = "#f3d31b"; x.globalAlpha = 0.92; x.lineCap = "round"; x.lineWidth = lw; x.beginPath(); x.moveTo(ini, yy - tam * 0.3); x.lineTo(Math.max(ini, fim), yy - tam * 0.34); x.stroke(); x.restore();
+      i = j;
+    }
+    ln.forEach((pw, k) => { x.textAlign = "left"; x.fillText(pw.w, pos[k], yy); caixas.push({ x: pos[k], y: yy - tam * 0.74, w: pw.ww, h: tam * 0.76 }); });
+  });
   if (p.extra && caixas.length) { const u = uniao(caixas); x.save(); x.strokeStyle = "#f3d31b"; x.lineWidth = 9; x.lineCap = "round"; x.stroke(new Path2D(roda(u.x + u.w / 2, u.y + u.h / 2, u.w / 2 + 26, u.h / 2 + 22, 1.3))); x.restore(); }
   const yM = y0 + lh * linhas.length + (p.extra ? 30 : 8);
   fonte(500, 32); x.textAlign = "left"; x.fillStyle = "#34312c"; const fl: string[] = []; let cur = "";
