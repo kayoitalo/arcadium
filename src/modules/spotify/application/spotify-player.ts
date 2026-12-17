@@ -139,11 +139,6 @@ async function call(userId: string, token: string, path: string, init: RequestIn
   }
 }
 
-/** O Spotify conta o Clássico desta pessoa? */
-export async function spotifyCountsClassic(userId: string): Promise<boolean> {
-  return (await classicToken(userId)) !== null;
-}
-
 /**
  * As últimas 50 tocadas, o máximo que o Spotify entrega; null quando não deu
  * pra ler. Sem cursor: com `after`, um dia de muita música poderia trazer as

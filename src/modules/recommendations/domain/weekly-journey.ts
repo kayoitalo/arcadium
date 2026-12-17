@@ -5,7 +5,7 @@ import { lastFmSourceURL } from "./cultural-context";
 
 export const WEEKLY_VERSION = 1;
 export const WEEKLY_ROLES = ["NEAR", "BRIDGE", "TERRITORY"] as const;
-export const weeklyRole = z.enum(WEEKLY_ROLES);
+const weeklyRole = z.enum(WEEKLY_ROLES);
 export type WeeklyRole = z.infer<typeof weeklyRole>;
 export const WEEKLY_TITLES: Record<WeeklyRole, string> = { NEAR: "Perto do teu gosto", BRIDGE: "Uma ponte", TERRITORY: "Outro universo" };
 

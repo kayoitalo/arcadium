@@ -51,8 +51,6 @@ const lastfmRecentTracksResponseSchema = z.object({
  * às vezes com 200 e o erro no corpo. Não é falha passageira, então não se
  * repete a chamada, e a mensagem que fica guardada é a que a pessoa entende.
  */
-export { LASTFM_PRO_REQUIRED } from "@/lib/lastfm/pro-gate";
-
 export class LastFmProRequiredError extends Error {
   readonly code = "LASTFM_PRO_REQUIRED";
   constructor() {

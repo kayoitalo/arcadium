@@ -16,7 +16,7 @@ const retryMs = 3 * 60_000;
 
 type StoredWeek = WeeklyJourney & { entries: WeeklyJourneyEntry[] };
 
-export function weeklyView(row: StoredWeek | null): WeeklyView | null {
+function weeklyView(row: StoredWeek | null): WeeklyView | null {
   if (!row) return null;
   const status = row.status === "READY" || row.status === "EMPTY" || row.status === "PREPARING" ? row.status : "FAILED";
   const entries = row.entries.flatMap((item) => {

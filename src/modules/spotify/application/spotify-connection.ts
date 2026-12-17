@@ -7,13 +7,13 @@ const AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
 const TOKEN_URL = "https://accounts.spotify.com/api/token";
 
 /** Criar playlists e ler as Curtidas — que viram ponto de partida do Descobrir. */
-export const LIBRARY_SCOPE = "user-library-read";
+const LIBRARY_SCOPE = "user-library-read";
 /**
  * O Clássico: o que tocou e o que toca agora contam o disco do dia; tocar o
  * disco no aparelho da pessoa e guardar ele na biblioteca dela.
  */
-export const CLASSIC_SCOPES = ["user-read-recently-played", "user-read-currently-playing", "user-read-playback-state", "user-modify-playback-state", "user-library-modify"];
-export const SPOTIFY_SCOPES = ["playlist-modify-private", "playlist-modify-public", LIBRARY_SCOPE, ...CLASSIC_SCOPES];
+const CLASSIC_SCOPES = ["user-read-recently-played", "user-read-currently-playing", "user-read-playback-state", "user-modify-playback-state", "user-library-modify"];
+const SPOTIFY_SCOPES = ["playlist-modify-private", "playlist-modify-public", LIBRARY_SCOPE, ...CLASSIC_SCOPES];
 
 const REFRESH_MARGIN_MS = 60_000;
 
@@ -136,7 +136,7 @@ export async function completeConnection(userId: string, code: string): Promise<
   return stored.displayName;
 }
 
-export async function readTokens(userId: string): Promise<StoredTokens | null> {
+async function readTokens(userId: string): Promise<StoredTokens | null> {
   const connection = await prisma.providerConnection.findUnique({
     where: { userId_provider: { userId, provider: PROVIDER } },
   });

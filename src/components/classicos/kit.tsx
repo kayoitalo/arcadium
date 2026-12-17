@@ -33,7 +33,7 @@ export const madeira = (alpha = 0.55) =>
  * de tinta em texto que se mexe e o desfoque palavra por palavra saem; o resto fica igual.
  * Marca o <html> com data-leve, que as folhas de estilo leem.
  */
-export function aparelhoLeve(): boolean {
+function aparelhoLeve(): boolean {
   if (typeof window === "undefined") return false;
   const nav = navigator as Navigator & { deviceMemory?: number };
   return window.matchMedia("(pointer: coarse)").matches || (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
@@ -222,7 +222,7 @@ export function Carimbo({ texto, sub, giro = -7, cor = "#b3261e", onBate, gotas 
 }
 
 /** Um círculo feito à mão, de uma volta e um pouco, sempre igual pra mesma semente. */
-export function rodaPath(semente: string, cx: number, cy: number, rx: number, ry: number) {
+function rodaPath(semente: string, cx: number, cy: number, rx: number, ry: number) {
   let h = 2166136261; for (const c of semente) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const r = () => { h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h >>> 0) % 1000) / 1000; };
   const a0 = -Math.PI * (0.55 + r() * 0.3), voltas = 1.1 + r() * 0.08, fase = r() * 6, pts: string[] = [];

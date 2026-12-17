@@ -35,7 +35,7 @@ export interface ClassicSpotifyPort {
   guardado(userId: string, uris: string[]): Promise<Array<boolean | null> | null>;
 }
 
-export const spotifyDoClassico: ClassicSpotifyPort = {
+const spotifyDoClassico: ClassicSpotifyPort = {
   catalogo: isSpotifyCatalogConfigured,
   async conta(userId) {
     const status = await getConnectionStatus(userId).catch(() => null);
@@ -165,7 +165,7 @@ const stateOf = (result: DayResult | null): AlbumState =>
   !result || result.heard === 0 ? null : result.tacada ? "tacada" : result.complete ? "inteiro" : { heard: result.heard, total: result.total };
 const rank = (state: AlbumState) => (state === "tacada" ? 3 : state === "inteiro" ? 2 : state ? 1 + state.heard / Math.max(1, state.total) / 2 : 0);
 const fraction = (state: AlbumState) => (state === "tacada" || state === "inteiro" ? 1 : state ? state.heard / Math.max(1, state.total) : 0);
-export const isGenre = (value: unknown): value is ClassicGenre => typeof value === "string" && (CLASSIC_GENRES as readonly string[]).includes(value);
+const isGenre = (value: unknown): value is ClassicGenre => typeof value === "string" && (CLASSIC_GENRES as readonly string[]).includes(value);
 
 /** Título de outro disco com o mesmo nome: remixado, ao vivo, tributo, karaokê. */
 const anoDe = (date: string | null) => (date ? Number(date.slice(0, 4)) : null);
@@ -177,7 +177,7 @@ const OUTRO_SEM_VIVO = /\b(remix(es|ed)?|reworks?|tribute|tributo|karaoke|instru
 export const REPESCAGEM_DIAS = 7;
 
 /** Quantas edições a mais um dia pode ter: uma, a 2ª edição. */
-export const MAX_SLOT = 1;
+const MAX_SLOT = 1;
 
 /** Um dia da história do leitor: o disco e, se o dia já fechou, quantas faixas foram ouvidas. */
 export interface PickHistory { albumKey: string; dayKey: string; heard?: number | null }

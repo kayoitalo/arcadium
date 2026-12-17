@@ -36,7 +36,7 @@ export function fameOf(listeners?: number): number {
 }
 
 /** Distância do gosto atual: é a própria afinidade medida pelo provedor. */
-export function proximityOf(candidate: RawCandidate): number {
+function proximityOf(candidate: RawCandidate): number {
   if (typeof candidate.match === "number") return Math.min(1, Math.max(0, candidate.match));
   if (candidate.source === "top_artist_deep_cut") return 0.95;
   if (candidate.source === "artist_graph") return 0.6;

@@ -20,7 +20,8 @@
     "db:validate": "prisma validate",
     "db:studio": "prisma studio",
     "typecheck": "tsc --noEmit",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm knip && pnpm test",
+    "knip": "knip"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
@@ -39,6 +40,7 @@
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
+    "knip": "^6.56.2",
     "oxlint": "^1.98.0",
     "postcss": "^8.5.25",
     "prisma": "^7.9.1",

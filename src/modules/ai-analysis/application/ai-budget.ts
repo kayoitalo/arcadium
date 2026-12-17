@@ -13,8 +13,8 @@ import { prisma } from "@/lib/db/prisma";
  * Padrão conservador de 12 por 24h e 3 por hora. Não representa a cota
  * global nem preços do provedor, que dependem da configuração externa.
  */
-export const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 12);
-export const HOURLY_LIMIT = Number(process.env.AI_HOURLY_LIMIT ?? 3);
+const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 12);
+const HOURLY_LIMIT = Number(process.env.AI_HOURLY_LIMIT ?? 3);
 
 export interface BudgetState {
   usedToday: number;
@@ -48,7 +48,7 @@ export async function readBudget(userId: string): Promise<BudgetState> {
   };
 }
 
-export class AiBudgetError extends Error { readonly reason = "quota"; constructor() { super("A cota de tentativas de IA foi atingida."); } }
+class AiBudgetError extends Error { readonly reason = "quota"; constructor() { super("A cota de tentativas de IA foi atingida."); } }
 export function budgetRefused(error: unknown) {
   let cause = error;
   for (let depth = 0; depth < 4 && cause && typeof cause === "object"; depth++) {

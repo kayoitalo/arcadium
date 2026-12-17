@@ -1,4 +1,4 @@
-export interface DecadeItem {
+interface DecadeItem {
   /** Primeiro ano da década: 1990, 2000… */
   decade: number;
   plays: number;

@@ -21,7 +21,7 @@ import type { ArtistReach, ExternalTrack, SimilarArtist, SimilarArtistProvider }
  * desconhecido.
  */
 
-export const SIMILAR_ARTISTS_ALGORITHM = "session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30";
+const SIMILAR_ARTISTS_ALGORITHM = "session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30";
 
 const mbid = z.string().uuid().transform((id) => id.toLowerCase());
 const similarRow = z.object({ artist_mbid: mbid, name: z.string().trim().min(1), score: z.number().finite().nonnegative(), reference_mbid: mbid.optional() });
