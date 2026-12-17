@@ -9,6 +9,7 @@ import { inkOn, readTint, type Tint } from "@/lib/cover-tint";
 import { privateFetch } from "@/lib/http/private-fetch";
 import type { AlbumState, ClassicEstante } from "@/modules/classics/application/classics-service";
 import { carrega } from "./foto";
+import { useParteDeDentro } from "./parte-de-dentro";
 import { Capa, Filtros, MOLA, NOTAS, grao, madeira, molaPesada } from "./kit";
 import styles from "./estante.module.css";
 
@@ -242,14 +243,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   const deRef = useRef(de);
 
   // o encarte: a capa dupla de verdade, quando a imagem de dentro carrega; sem ela, o encarte do Arcadium sai da capa
-  const dentro = coverProxyUrl(d.dentro);
-  const [dentroOk, setDentroOk] = useState(false);
-  useEffect(() => {
-    let vivo = true;
-    if (dentro) void carrega(dentro).then((img) => { if (vivo) setDentroOk(Boolean(img)); });
-    return () => { vivo = false; };
-  }, [dentro]);
-  const dupla = Boolean(dentro) && dentroOk;
+  const { dupla, esq: dentroEsq, dir: dentroDir } = useParteDeDentro(d.dentro, d.dentroDir);
   const podeAbrir = d.lugar !== "fila";
   const [aberto, setAberto] = useState(false);
   // aberta, a capa ocupa duas: o disco anda meio passo pro lado e diminui pra caber na tela
@@ -316,7 +310,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
           {podeAbrir && (
             <div className={styles.folha} inert={verso} data-aberto={aberto || undefined} onClick={() => { if (!aberto && !verso) abrir(); }}>
               {dupla && (
-                <motion.div className={styles.gfBase} style={{ opacity: baseVis, backgroundImage: `url(${dentro})` }} aria-hidden="true">
+                <motion.div className={styles.gfBase} style={{ ...dentroDir, opacity: baseVis }} aria-hidden="true">
                   <i className={styles.gfBaseLombada} />
                   <motion.i className={styles.gfBaseLuz} style={{ opacity: sombraGiro }} />
                 </motion.div>
@@ -324,7 +318,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
               {dupla && (
                 <motion.div className={styles.gfCapa} style={{ rotateY: giro }} aria-hidden="true">
                   <div className={styles.gfFrente}><Capa src={coverProxyUrl(d.artworkUrl)} titulo={d.title} artista={d.artist} /><div className={styles.brilho} /></div>
-                  <div className={styles.gfDentro} style={{ backgroundImage: `url(${dentro})` }}><i /></div>
+                  <div className={styles.gfDentro} style={dentroEsq}><i /></div>
                 </motion.div>
               )}
               {!dupla && (

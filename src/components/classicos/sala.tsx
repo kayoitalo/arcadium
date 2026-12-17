@@ -14,6 +14,7 @@ import { carrega, tintaDe } from "./foto";
 import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, mmss, molaPesada } from "./kit";
 import { PLAY_TEXTO, pedeAoSpotify, useNoAr } from "./no-spotify";
 import { esqueceNaPorta, recebeNaPorta } from "./chegada";
+import { useParteDeDentro } from "./parte-de-dentro";
 import styles from "./sala.module.css";
 
 type Edicao = ClassicsView["today"];
@@ -123,16 +124,8 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
   const originais = ed.originais;
   const frente = coverProxyUrl(originais?.frente ?? ed.edition?.artworkUrl);
   const verso = coverProxyUrl(originais?.verso);
-  const dentro = coverProxyUrl(originais?.dentro);
-  // a capa dupla só abre como disco de verdade com a imagem de dentro já carregada; sem ela, sai o encarte do Arcadium
-  const [dentroOk, setDentroOk] = useState(false);
-  useEffect(() => {
-    let vivo = true;
-    setDentroOk(false);
-    if (dentro) void carrega(dentro).then((img) => { if (vivo) setDentroOk(Boolean(img)); });
-    return () => { vivo = false; };
-  }, [dentro]);
-  const dupla = Boolean(dentro) && dentroOk;
+  // a capa dupla só abre como disco de verdade com a parte de dentro já carregada; sem ela, sai o encarte do Arcadium
+  const { dupla, esq: dentroEsq, dir: dentroDir } = useParteDeDentro(originais?.dentro, originais?.dentroDir);
   const [rotulo, setRotulo] = useState("#c9b98f");
   useEffect(() => {
     let vivo = true;
@@ -257,7 +250,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
               </AnimatePresence>
             </motion.div>
             {dupla && (
-              <motion.div className={styles.gfBase} style={{ opacity: baseVis, backgroundImage: `url(${dentro})` }} onClick={() => setAberto(false)}>
+              <motion.div className={styles.gfBase} style={{ ...dentroDir, opacity: baseVis }} onClick={() => setAberto(false)}>
                 <i className={styles.gfBaseLombada} />
                 <motion.i className={styles.gfBaseLuz} style={{ opacity: sombraGiro }} />
               </motion.div>
@@ -268,7 +261,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
                 <Manga frente={<Capa src={frente} titulo={ed.album.title} artista={ed.album.artist} />} alt={`Capa de ${ed.album.title}`} virada={virada} verso={versoEl} vivo={tocando} inclina={!aberto} />
                 {!dupla && <motion.i className={styles.dobra} style={{ opacity: abre }} />}
               </motion.div>
-              {dupla && <motion.div className={styles.gfDentro} style={{ opacity: dentroVis, backgroundImage: `url(${dentro})` }} onClick={() => setAberto(false)}><i /></motion.div>}
+              {dupla && <motion.div className={styles.gfDentro} style={{ ...dentroEsq, opacity: dentroVis }} onClick={() => setAberto(false)}><i /></motion.div>}
             </motion.div>
             {!dupla && (
               <motion.div className={styles.livroDir} initial={false} animate={{ rotateY: aberto ? 0 : -179 }}

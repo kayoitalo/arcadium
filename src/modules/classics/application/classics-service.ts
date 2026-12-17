@@ -122,6 +122,8 @@ export interface ClassicEstante {
     verso: string | null;
     /** A parte de dentro da capa dupla, aberta: com ela, o disco abre na mão como o de verdade. */
     dentro: string | null;
+    /** A metade da direita, quando a parte de dentro veio em duas fotos. */
+    dentroDir: string | null;
     /** A edição original, como a ficha mostra; e a linha nossa do catálogo, que vai no encarte. */
     edicao: string | null; why: string;
     /** As faixas da edição que saiu no jornal, pro encarte do Arcadium; na fila, ainda nada. */
@@ -537,7 +539,7 @@ export class ClassicsService {
         key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], collection: colecao(album.key),
         minutes: minutos(edition?.tracks, album),
         artworkUrl: edition?.artworkUrl ?? antes?.artworkUrl ?? originais?.frente ?? null,
-        verso: originais?.verso ?? null, dentro: originais?.dentro ?? null, edicao: originais?.edicao ?? null, why: album.why,
+        verso: originais?.verso ?? null, dentro: originais?.dentro ?? null, dentroDir: originais?.dentroDir ?? null, edicao: originais?.edicao ?? null, why: album.why,
         faixas: edition?.tracks?.length ? edition.tracks.map(({ name, durationSec }) => ({ name, durationSec })) : antes?.faixas ?? null,
         state: antes && rank(antes.state) > rank(state) ? antes.state : state,
         rating: review?.rating ?? null, comment: review?.comment ?? null,
@@ -561,7 +563,7 @@ export class ClassicsService {
         discos.set(album.key, {
           key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], collection: colecao(album.key),
           minutes: minutos(undefined, album), artworkUrl: originais?.frente ?? null, verso: originais?.verso ?? null,
-          dentro: originais?.dentro ?? null, edicao: originais?.edicao ?? null, why: album.why, faixas: null,
+          dentro: originais?.dentro ?? null, dentroDir: originais?.dentroDir ?? null, edicao: originais?.edicao ?? null, why: album.why, faixas: null,
           state: null, rating: null, comment: null, dia: null, lugar: "fila",
         });
         fila++;

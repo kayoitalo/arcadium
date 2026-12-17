@@ -22,8 +22,13 @@ export interface EdicaoOriginal {
   verso: string | null;
   /** O selo do vinil, lado A e lado B (só de edição em vinil: selo de CD não serve). */
   selos: string[] | null;
-  /** A parte de dentro da capa dupla, aberta, as duas metades numa imagem só. */
+  /**
+   * A parte de dentro da capa dupla, ou as páginas do meio do encarte de CD: aberta, as duas
+   * metades numa imagem só; com `dentroDir`, só a metade da esquerda.
+   */
   dentro: string | null;
+  /** A metade da direita, quando a parte de dentro veio em duas fotos. */
+  dentroDir?: string | null;
 }
 
 const CAA = "https://coverartarchive.org/release";
