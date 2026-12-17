@@ -26,6 +26,13 @@
   text-transform: lowercase;
   color: var(--tinta);
   text-decoration: none;
+  position: relative;
+}
+/* o fio amarelo de registro sobre o primeiro a, como no logotipo */
+.wordmark::before {
+  content: ""; position: absolute; left: .1em; top: .48em; width: .34em; height: max(2px, .085em);
+  background: linear-gradient(180deg, #f6dc3a, #f3d31b 55%, #d9b90f);
+  box-shadow: 0 .5px 0 rgba(0, 0, 0, .35);
 }
 
 .nav {
