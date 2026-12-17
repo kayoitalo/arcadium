@@ -488,7 +488,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
     <MotionConfig reducedMotion="user">
     <div className={styles.wrap}>
       <Filtros />
-      <motion.main ref={folhaRef} animate={folhaCtl} className={styles.folha} style={style} data-noite={noite || undefined} aria-label={`O Clássico, edição de ${today.date}${leitura ? ", do arquivo" : ""}`}>
+      <motion.article ref={folhaRef} animate={folhaCtl} className={styles.folha} style={style} data-noite={noite || undefined} aria-label={`O Clássico, edição de ${today.date}${leitura ? ", do arquivo" : ""}`}>
         <div className={styles.miolo}>
           <header className={styles.cabeca}>
             <div className={`${styles.orelha} ${styles.orelhaEsq} ${styles.imprime}`}><span className={styles.caps}>Ano I</span><span className={styles.caps}>edição nº</span><span className={styles.nEd} role="img" aria-label={String(today.editionNo)}><Conta value={today.editionNo} /></span></div>
@@ -604,7 +604,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
         </div>
         <PenLayer pen={pen} signal={sinal} reduced={reduzido()} />
         {bolha && tracks[bolha.i] && <div className={styles.bolha} style={{ left: bolha.left, top: bolha.top }} role="status"><b>faixa {dois(bolha.i + 1)} · {mmss(tracks[bolha.i].durationSec)} · {heardSet.has(bolha.i) ? "ouvida" : playingIndex === bolha.i ? "no ar" : "ainda não"}</b>{notas.get(bolha.i) ?? tracks[bolha.i].name}</div>}
-      </motion.main>
+      </motion.article>
       <AnimatePresence>{porta && <PortaSala key="porta" de={porta} capa={capa} titulo={today.album.title} artista={today.album.artist} href={salaHref} />}</AnimatePresence>
       <dialog ref={dlgRef} className={styles.dlg} aria-labelledby="classicos-dlg">
         <canvas ref={cartaoRef} width={1080} height={1350} role="img" aria-label="A primeira página de hoje como cartão" />
