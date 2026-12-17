@@ -41,6 +41,14 @@ button.dia:focus-visible { outline: 3px solid #f3d31b; outline-offset: 1px; }
 @keyframes abrindo { to { opacity: .45; } }
 .tacada { position: absolute; left: -7px; top: -7px; width: calc(100% + 14px); height: calc(100% + 14px); overflow: visible; pointer-events: none; }
 .dia[data-futuro] { border-style: dotted; }
+
+/* o dia de duas edições: a casa guarda o lugar no grid; os dois discos podem sair dela em leque */
+.casa { position: relative; aspect-ratio: 1; }
+.casa[data-aberto] { z-index: 6; }
+.casa[data-abrindo] .capaLeque { animation: abrindo 900ms ease-in-out infinite alternate; }
+.capaLeque { position: absolute; inset: 0; width: 100%; height: 100%; box-shadow: 0 2px 3px rgba(0, 0, 0, .35), 0 10px 16px -8px rgba(0, 0, 0, .6); }
+.capaLeque[data-meio] { opacity: 1; filter: saturate(.55) brightness(.85); }
+.etiqueta { position: absolute; left: 50%; bottom: -14px; translate: -50% 0; font-size: 7px; letter-spacing: .1em; text-transform: uppercase; background: var(--preto); color: var(--folha); padding: 2px 4px 1px; line-height: 1; font-variation-settings: "wdth" 80, "wght" 800; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .cal[data-dir], .dia[data-abrindo] { animation: none; } }
 
 /* o verso: a tabela do mês */

@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import type { AlbumState, ClassicMonth } from "@/modules/classics/application/classics-service";
 import { MOLA, Roda, dois, grao } from "./kit";
@@ -65,7 +65,8 @@ function Calendario({ month, papel, aberto, q, cal }: { month: ClassicMonth; pap
         const d = i + 1, dayKey = `${chave}-${dois(d)}`, item = porDia.get(d), ehHoje = dayKey === hoje, ehAberto = dayKey === aberto;
         if (!item) return <div key={d} className={styles.dia} data-futuro={dayKey > hoje || undefined}><span className={styles.dn}>{d}</span></div>;
         const capa = coverProxyUrl(item.artworkUrl), cheio = item.state === "tacada" || item.state === "inteiro";
-        const titulo = `${d}: ${item.title}${item.state ? ` (${estadoTexto(item.state)})` : ""}${item.segunda ? ", e a 2ª edição" : ""}`;
+        if (item.outra) return <DiaLeque key={d} d={d} dayKey={dayKey} coluna={(primeiroDia + i) % 7} item={item} outra={item.outra} ehHoje={ehHoje} ehAberto={ehAberto} papel={papel} cal={cal} />;
+        const titulo = `${d}: ${item.title}${item.state ? ` (${estadoTexto(item.state)})` : ""}`;
         return (
           <motion.button key={d} type="button" className={styles.dia} data-c data-meio={!cheio && !ehHoje && !ehAberto ? true : undefined} data-hoje={ehHoje || undefined} data-aberto={(ehAberto && !ehHoje) || undefined}
             data-abrindo={cal.abrindo === dayKey || undefined} aria-current={ehAberto ? "date" : undefined} aria-label={ehHoje ? `${titulo}, hoje` : `Abrir a edição de ${titulo}`}
@@ -73,12 +74,72 @@ function Calendario({ month, papel, aberto, q, cal }: { month: ClassicMonth; pap
             whileHover={{ y: -3, scale: 1.06, zIndex: 3 }} transition={MOLA}
             title={titulo} onClick={() => (ehHoje ? cal.onHoje() : cal.onAbrir(dayKey))}>
             <span className={styles.dn}>{d}</span><b>{item.title}</b>
-            {item.state && typeof item.state === "object" ? <i className={styles.q}>{item.state.heard}/{item.state.total}</i> : item.segunda && <i className={styles.q}>+1</i>}
+            {item.state && typeof item.state === "object" && <i className={styles.q}>{item.state.heard}/{item.state.total}</i>}
             {item.state === "tacada" && !ehAberto && !ehHoje && <svg className={styles.tacada} viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true"><path d={roda(20, 20, 18.5, 18.5, d)} fill="none" stroke="#f3d31b" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}
-            <Roda semente={`cal:${dayKey}`} ativo={ehAberto} folga={5} espessura={2.4} atraso={0.9} cor={ehHoje ? "var(--preto)" : "#f3d31b"} />
+            {/* a caneta preta marca o dia que está na folha; o amarelo é só da tacada */}
+            <Roda semente={`cal:${dayKey}`} ativo={ehAberto} folga={5} espessura={2.4} atraso={0.9} cor="var(--preto)" />
           </motion.button>
         );
       })}
+    </div>
+  );
+}
+
+type DiaDoMes = ClassicMonth["days"][number];
+const fracao = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
+const semHover = () => typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
+
+/**
+ * O dia de duas edições: dois discos encostados, a mais nova na frente e a outra
+ * espiando por trás. A mão chega (ou o foco, ou o primeiro toque, sem mouse) e
+ * os dois abrem em leque por cima dos vizinhos; cada um abre a própria edição.
+ */
+function DiaLeque({ d, dayKey, coluna, item, outra, ehHoje, ehAberto, papel, cal }: {
+  d: number; dayKey: string; coluna: number; item: DiaDoMes; outra: NonNullable<DiaDoMes["outra"]>; ehHoje: boolean; ehAberto: boolean; papel: string; cal: Navega;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [toque] = useState(semHover);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto || !toque) return;
+    const fora = (ev: PointerEvent) => { if (!ref.current?.contains(ev.target as Node)) setAberto(false); };
+    window.addEventListener("pointerdown", fora); return () => window.removeEventListener("pointerdown", fora);
+  }, [aberto, toque]);
+  // nas pontas da semana, o leque abre pra dentro do cartão
+  const desvio = coluna === 0 ? 34 : coluna === 6 ? -34 : 0;
+  const discos = [
+    { slot: 0, title: item.title, artworkUrl: item.artworkUrl, state: item.state, tras: true },
+    { slot: outra.slot, title: outra.title, artworkUrl: outra.artworkUrl, state: outra.state, tras: false },
+  ];
+  const abrir = (slot: number) => cal.onAbrir(dayKey, slot);
+  return (
+    <div ref={ref} className={styles.casa} data-aberto={aberto || undefined} data-abrindo={cal.abrindo === dayKey || undefined}
+      onPointerEnter={toque ? undefined : () => setAberto(true)} onPointerLeave={toque ? undefined : () => setAberto(false)}
+      onFocus={() => setAberto(true)} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setAberto(false); }}>
+      {discos.map((e) => {
+        const capa = coverProxyUrl(e.artworkUrl), cheio = e.state === "tacada" || e.state === "inteiro", rotulo = e.slot ? "2ª" : "1ª";
+        const titulo = `${d}: ${rotulo} edição, ${e.title}${e.state ? ` (${estadoTexto(e.state)})` : ""}`;
+        // a régua de hoje vai no disco que está tocando hoje, o da frente
+        const deHoje = ehHoje && !e.tras;
+        return (
+          <motion.button key={e.slot} type="button" className={`${styles.dia} ${styles.capaLeque}`} data-c data-meio={!cheio && !deHoje && !ehAberto ? true : undefined} data-hoje={deHoje || undefined}
+            aria-label={ehHoje ? `${titulo}, hoje` : `Abrir a edição de ${titulo}`} title={titulo}
+            style={{ backgroundImage: capa ? `url("${capa}")` : undefined, zIndex: e.tras ? 1 : 2, "--q": `${Math.round((deHoje ? fracao(e.state) : 0) * 100)}%`, "--folha": papel } as CSSProperties}
+            initial={false}
+            animate={aberto
+              ? { x: `${(e.tras ? -58 : 58) + desvio}%`, y: "-14%", rotate: e.tras ? -7 : 6, scale: 1.45 }
+              : { x: e.tras ? "-10%" : "4%", y: e.tras ? "-10%" : "4%", rotate: e.tras ? -7 : 0, scale: e.tras ? 0.94 : 1 }}
+            whileHover={aberto ? { scale: 1.6, y: "-22%" } : undefined}
+            transition={MOLA}
+            onClick={() => (toque && !aberto ? setAberto(true) : abrir(e.slot))}>
+            {!e.tras && <><span className={styles.dn}>{d}</span><b>{e.title}</b></>}
+            {e.state && typeof e.state === "object" && <i className={styles.q}>{e.state.heard}/{e.state.total}</i>}
+            {e.state === "tacada" && <svg className={styles.tacada} viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true"><path d={roda(20, 20, 18.5, 18.5, d + e.slot)} fill="none" stroke="#f3d31b" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}
+            <AnimatePresence>{aberto && <motion.span key="et" className={styles.etiqueta} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ ...MOLA, delay: 0.06 }}>{rotulo}</motion.span>}</AnimatePresence>
+          </motion.button>
+        );
+      })}
+      <Roda semente={`cal:${dayKey}`} ativo={ehAberto} folga={5} espessura={2.4} atraso={0.9} cor="var(--preto)" />
     </div>
   );
 }

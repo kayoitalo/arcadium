@@ -345,8 +345,8 @@ describe("voltar numa edição que passou", () => {
     // o banco só foi lido no mês de novembro
     expect(pedidos).toContainEqual(expect.objectContaining({ dayKey: { gte: "2026-11-01", lte: "2026-11-31" } }));
     expect(nov.days).toEqual([
-      expect.objectContaining({ day: 29, dayKey: "2026-11-29", state: "inteiro", segunda: false }),
-      expect.objectContaining({ day: 30, dayKey: "2026-11-30", state: null, segunda: true }),
+      expect.objectContaining({ day: 29, dayKey: "2026-11-29", state: "inteiro", segunda: false, outra: null }),
+      expect.objectContaining({ day: 30, dayKey: "2026-11-30", state: null, segunda: true, outra: expect.objectContaining({ slot: 1, albumKey: outro.key }) }),
     ]);
     vi.unstubAllEnvs();
   });

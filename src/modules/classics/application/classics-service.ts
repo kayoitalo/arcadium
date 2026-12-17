@@ -103,6 +103,8 @@ export interface ClassicMonth {
     day: number; dayKey: string; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean; segunda: boolean;
     /** Pra tabela do mês, no verso do cartão: a nota que o leitor deu, os minutos do disco e o gênero. */
     rating: number | null; minutes: number; genre: string;
+    /** A 2ª edição do dia, quando teve: o disco que o calendário mostra encostado no da 1ª. */
+    outra: { slot: number; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState } | null;
   }>;
 }
 
@@ -862,15 +864,20 @@ function shiftDay(dayKey: string, delta: number) {
   return new Date(Date.parse(`${dayKey}T12:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** O calendário de um mês: o disco do dia em cada quadradinho; a 2ª edição vira uma marca nele. */
+/** O calendário de um mês: o disco do dia em cada quadradinho; a 2ª edição vem junto, pra ir encostada nele. */
 function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (row: Row) => DayResult | null, primeiroDia: string | null, ratings: Map<string, number> = new Map()): ClassicMonth {
   const [year, month] = monthKey.split("-").map(Number);
   const days = rows.filter((row) => row.slot === 0 && row.dayKey.startsWith(`${monthKey}-`)).map((row) => {
     const album = classicByKey(row.albumKey);
+    const outraRow = rows.filter((other) => other.dayKey === row.dayKey && other.slot > 0).sort((x, y) => y.slot - x.slot)[0];
+    const outra = outraRow ? {
+      slot: outraRow.slot, albumKey: outraRow.albumKey, title: classicByKey(outraRow.albumKey)?.title ?? outraRow.albumKey,
+      artworkUrl: editionOf(outraRow)?.artworkUrl ?? null, state: stateOf(resultFor(outraRow)),
+    } : null;
     return {
       day: Number(row.dayKey.slice(8)), dayKey: row.dayKey, albumKey: row.albumKey, title: album?.title ?? row.albumKey,
       artworkUrl: editionOf(row)?.artworkUrl ?? null, state: stateOf(resultFor(row)), today: row.dayKey === todayKey,
-      segunda: rows.some((other) => other.dayKey === row.dayKey && other.slot > 0),
+      segunda: Boolean(outra), outra,
       rating: ratings.get(row.albumKey) ?? null,
       minutes: Math.round((editionOf(row)?.tracks ?? []).reduce((sum, track) => sum + track.durationSec, 0) / 60),
       genre: album ? GENRE_LABEL[album.genre] : "",
