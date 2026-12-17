@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { spotifyFetch, SpotifyUnavailable } from "../infrastructure/spotify-http";
 import { prisma } from "@/lib/db/prisma";
 import { decryptJson, encryptJson, hasEncryptionKey } from "@/lib/security/token-crypto";
@@ -70,7 +71,15 @@ export function buildAuthorizeUrl(state: string): string {
   return `${AUTHORIZE_URL}?${params}`;
 }
 
-async function requestTokens(body: URLSearchParams): Promise<Record<string, any>> {
+/** A resposta do /api/token: o refresh_token só vem na troca do código (e às vezes numa renovação). */
+const tokenResponse = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1).optional(),
+  expires_in: z.number().positive(),
+  scope: z.string().optional(),
+});
+
+async function requestTokens(body: URLSearchParams): Promise<z.infer<typeof tokenResponse>> {
   const { clientId, clientSecret } = credentials();
   const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
 
@@ -89,7 +98,9 @@ async function requestTokens(body: URLSearchParams): Promise<Record<string, any>
   if (!response.ok) {
     throw new Error(payload.error_description ?? payload.error ?? "Troca de token recusada.");
   }
-  return payload;
+  const tokens = tokenResponse.safeParse(payload);
+  if (!tokens.success) throw new Error("Resposta de token inesperada do Spotify.");
+  return tokens.data;
 }
 
 async function fetchProfile(accessToken: string): Promise<{ id: string; display_name?: string }> {
@@ -107,6 +118,7 @@ export async function completeConnection(userId: string, code: string): Promise<
     new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri }),
   );
 
+  if (!tokens.refresh_token) throw new Error("O Spotify não devolveu o token de renovação.");
   const profile = await fetchProfile(tokens.access_token);
   const stored: StoredTokens = {
     accessToken: tokens.access_token,
@@ -114,7 +126,7 @@ export async function completeConnection(userId: string, code: string): Promise<
     expiresAt: Date.now() + tokens.expires_in * 1000,
     spotifyUserId: profile.id,
     displayName: profile.display_name || profile.id,
-    scope: typeof tokens.scope === "string" ? tokens.scope : undefined,
+    scope: tokens.scope,
   };
 
   await prisma.providerConnection.upsert({
@@ -169,7 +181,7 @@ export async function getValidAccessToken(
       accessToken: refreshed.access_token,
       refreshToken: refreshed.refresh_token ?? stored.refreshToken,
       expiresAt: Date.now() + refreshed.expires_in * 1000,
-      scope: typeof refreshed.scope === "string" ? refreshed.scope : stored.scope,
+      scope: refreshed.scope ?? stored.scope,
     };
 
     await prisma.providerConnection.update({

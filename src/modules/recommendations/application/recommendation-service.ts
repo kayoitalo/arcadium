@@ -1,5 +1,6 @@
 
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { filterGenreTags } from "@/modules/enrichment/domain/genre-tags";
 import { scoreAndRank, RANKING_VERSION, type UserProfile } from "../domain/scoring";
@@ -40,6 +41,10 @@ import {
 } from "../domain/recommendation.types";
 
 /** Teto de artistas externos por sessão — cada um custa uma chamada de rede. */
+/** Um campo JSON lido do banco: objeto solto, cada leitor valida o que usa. */
+type JsonRecord = Record<string, unknown>;
+type SessionItemRow = Prisma.RecommendationItemGetPayload<{ include: { feedback: true } }>;
+
 const EXTERNAL_ARTIST_LIMIT = 18;
 
 /** Um artista não pode dominar a sessão: variedade vale mais que profundidade. */
@@ -56,7 +61,7 @@ function toSessionResult(session: {
   currentRank?: number | null;
   profilePeriod?: string;
   discoveryContext?: unknown;
-  items: Array<Record<string, any>>;
+  items: SessionItemRow[];
 }): SessionResult {
   const discovery = readDiscoveryContext(session.discoveryContext);
   return {
@@ -72,9 +77,10 @@ function toSessionResult(session: {
       rootSessionId: discovery.journey.rootSessionId ?? session.id,
     } : null,
     items: session.items.map((item) => {
-      const previewIdentity = compatiblePreviewIdentity((item.scoreComponents as any)?.previewIdentity,
+      const components = item.scoreComponents as JsonRecord | null;
+      const previewIdentity = compatiblePreviewIdentity(components?.previewIdentity,
         { artistName: item.artistName, trackName: item.trackName });
-      const rawEvidence = (item.scoreComponents as any)?.evidence;
+      const rawEvidence = components?.evidence;
       const evidence: RecommendationEvidence[] = Array.isArray(rawEvidence)
         ? rawEvidence.filter((entry) => entry && typeof entry.kind === "string" && typeof entry.source === "string") : [];
       return {
@@ -91,17 +97,24 @@ function toSessionResult(session: {
       feedback: effectiveFeedback(item.feedback ?? []),
       reason: item.reason,
       evidence,
-      isRevisit: (item.scoreComponents as any)?.isRevisit ?? false,
+      isRevisit: components?.isRevisit === true,
       sourceUrl: evidence.some((entry) => entry.source === "lastfm")
         ? `https://www.last.fm/music/${encodeURIComponent(item.artistName)}/_/${encodeURIComponent(item.trackName)}` : null,
       coverUrl: item.coverUrl ?? null,
       previewIdentity,
       previewUrl: previewIdentity ? item.previewUrl ?? null : null,
       appleMusicUrl: previewIdentity ? item.appleMusicUrl ?? null : null,
-      position: (item.scoreComponents as any)?.position ?? null,
+      position: readPosition(components?.position),
       };
     }),
   };
+}
+
+/** O ponto da sugestão no mapa (proximidade × fama), quando a sessão o guardou. */
+function readPosition(value: unknown): { proximity: number; fame: number } | null {
+  if (!value || typeof value !== "object") return null;
+  const { proximity, fame } = value as JsonRecord;
+  return typeof proximity === "number" && typeof fame === "number" ? { proximity, fame } : null;
 }
 
 function coverKey(candidate: { artistName: string; trackName: string }): string {
@@ -156,7 +169,7 @@ export interface SessionResult {
     genre: string | null;
     score: number;
     noveltyScore: number | null;
-    scoreComponents: any;
+    scoreComponents: Prisma.JsonValue;
     rank: number;
     status: string;
     feedback: ReturnType<typeof effectiveFeedback>;
@@ -285,7 +298,7 @@ export class RecommendationService {
         userId, mode, context: context || "GENERAL", profilePeriod: [period, dials.proximity, dials.fame].join(":"),
         algorithmVersion: algorithmVersion(this.strategy), status: "GENERATING", currentRank: 1,
         requestKey: input.requestKey, requestFingerprint: fingerprint,
-        discoveryContext: discovery as any,
+        discoveryContext: discovery as Prisma.InputJsonValue,
         lastOpenedAt: openedAt,
         } });
       });
@@ -354,7 +367,7 @@ export class RecommendationService {
         profilePeriod: `${period}:${dials.proximity}:${dials.fame}`,
         algorithmVersion: algorithmVersion(this.strategy),
         status: "ACTIVE",
-        discoveryContext: discovery as any,
+        discoveryContext: discovery as Prisma.InputJsonValue,
         items: {
           create: scored.map((candidate, idx) => ({
             artistName: candidate.artistName,
@@ -376,7 +389,7 @@ export class RecommendationService {
                 recentPlays: profile.recent?.totalPlays ?? null, weights: PROFILE_WEIGHTS } } : {}),
               providerDiagnostics: this.similarArtists.getDiagnostics?.() ?? null,
               ...(this.strategy === "legacy" && candidate.source === "similar_artist" ? { evidence: [{ kind: "artist_similarity", source: "lastfm", seedArtist: candidate.sourceArtistName }] } : {}),
-            } as any,
+            } as Prisma.InputJsonValue,
             rank: idx + 1,
             status: "PENDING",
             reason: candidate.reason,
@@ -591,20 +604,20 @@ export class RecommendationService {
       take: 20,
     });
 
-    const topArtistNames = topArtistsGrouped.map((a: any) => a.rawArtistName);
+    const topArtistNames = topArtistsGrouped.map((a) => a.rawArtistName);
 
     const allArtists = await prisma.listeningEvent.groupBy({
       by: ["rawArtistName"],
       where: { userId },
     });
-    const knownArtistNames = new Set(allArtists.map((a: any) => a.rawArtistName.toLowerCase()));
+    const knownArtistNames = new Set(allArtists.map((a) => a.rawArtistName.toLowerCase()));
 
     const allTracks = await prisma.listeningEvent.groupBy({
       by: ["rawArtistName", "rawTrackName"],
       where: { userId },
     });
     const knownTrackKeys = new Set(
-      allTracks.map((t: any) => `${t.rawArtistName.toLowerCase()}|${t.rawTrackName.toLowerCase()}`)
+      allTracks.map((t) => `${t.rawArtistName.toLowerCase()}|${t.rawTrackName.toLowerCase()}`)
     );
 
     const enrichedArtists = await prisma.artist.findMany({
@@ -960,7 +973,7 @@ export class RecommendationService {
       select: { artistName: true, trackName: true },
     });
     const recentKeys = new Set(
-      recentItems.map((i: any) => `${i.artistName.toLowerCase()}|${i.trackName.toLowerCase()}`)
+      recentItems.map((i) => `${i.artistName.toLowerCase()}|${i.trackName.toLowerCase()}`)
     );
 
     return eligibleCandidates(candidates, profile, recentKeys, allowKnown);

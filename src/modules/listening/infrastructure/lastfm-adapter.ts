@@ -141,13 +141,13 @@ export class LastFmHistoryProvider implements ListeningHistoryProvider {
         let errorBody: unknown = null;
         try { errorBody = JSON.parse(errorText); } catch { /* corpo que não é JSON */ }
         throw lastFmFailure(response.status, errorBody, errorText) ?? new LastFmApiError(response.status, null, errorText.slice(0, 200));
-      } catch (err: any) {
+      } catch (err) {
         // erro de propósito do Last.fm (4xx, Pro, chave): repetir dá o mesmo erro e atrasa o cron
         if (err instanceof LastFmProRequiredError || err instanceof LastFmApiError || attempt >= maxRetries) {
           throw err;
         }
         const backoffMs = Math.pow(2, attempt) * 1000;
-        console.warn(`⚠️ Fetch network error on attempt ${attempt}/${maxRetries}: ${err.message}. Retrying...`);
+        console.warn(`⚠️ Fetch network error on attempt ${attempt}/${maxRetries}: ${err instanceof Error ? err.message : String(err)}. Retrying...`);
         await new Promise((res) => setTimeout(res, backoffMs));
       }
     }

@@ -1,12 +1,29 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "react", "react-hooks", "nextjs", "import", "jsx-a11y", "vitest"],
-  "categories": { "correctness": "error" },
+  "plugins": [
+    "typescript",
+    "react",
+    "react-hooks",
+    "nextjs",
+    "import",
+    "jsx-a11y",
+    "vitest"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
   "rules": {
     "no-unused-vars": "error",
-    "no-console": ["warn", { "allow": ["warn", "error"] }],
-    "typescript/no-explicit-any": "warn",
-
+    "no-console": [
+      "warn",
+      {
+        "allow": [
+          "warn",
+          "error"
+        ]
+      }
+    ],
+    "typescript/no-explicit-any": "error",
     "react/react-in-jsx-scope": "off",
     "react-hooks/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "warn",
@@ -16,21 +33,52 @@
     "react/purity": "warn",
     "react/immutability": "warn",
     "react/preserve-manual-memoization": "warn",
-
     "nextjs/no-img-element": "off",
-
     "jsx-a11y/prefer-tag-over-role": "off",
     "jsx-a11y/no-noninteractive-tabindex": "off",
     "jsx-a11y/no-autofocus": "warn",
     "jsx-a11y/click-events-have-key-events": "warn",
     "jsx-a11y/no-static-element-interactions": "warn",
     "jsx-a11y/no-noninteractive-element-interactions": "warn",
-
-    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    "vitest/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
+    ],
     "vitest/no-standalone-expect": "off",
     "vitest/no-conditional-expect": "off",
     "vitest/require-mock-type-parameters": "off",
     "vitest/require-to-throw-message": "off"
   },
-  "ignorePatterns": [".next/**", ".local/**", ".design-sync/**", "ds-bundle/**", "next-env.d.ts"]
+  "ignorePatterns": [
+    ".next/**",
+    ".local/**",
+    ".design-sync/**",
+    "ds-bundle/**",
+    "next-env.d.ts"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/__tests__/**",
+        "scripts/**"
+      ],
+      "rules": {
+        "typescript/no-explicit-any": "off"
+      }
+    },
+    {
+      "files": [
+        "scripts/**",
+        "**/*.test.ts",
+        "src/modules/ai-analysis/application/ai-log.ts"
+      ],
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ]
 }
