@@ -29,6 +29,7 @@ model User {
   weeklyJourneys   WeeklyJourney[]
   classicDays      ClassicDay[]
   classicReviews   ClassicReview[]
+  classicVoltas    ClassicVolta[]
 }
 
 /// Jornada dos clássicos: um disco por dia, no fuso da conta. O progresso sai do histórico; aqui ficam a escolha do dia, a edição usada e o fechamento.
@@ -60,6 +61,23 @@ model ClassicDay {
 
   @@unique([userId, dayKey, slot])
   @@index([userId, albumKey])
+}
+
+/// As voltas a um disco do Clássico depois do dia dele: as faixas ouvidas de novo, uma linha por disco
+model ClassicVolta {
+  id        String   @id @default(uuid())
+  userId    String
+  albumKey  String
+  /// Do histórico (ListenBrainz/Last.fm): índice da faixa e hora, em segundos UTC
+  ouvidas   Json     @default("[]")
+  /// Do Spotify, no mesmo formato: apagado ao desconectar
+  spotify   Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, albumKey])
 }
 
 /// A crítica do leitor: uma nota por disco, editável, com comentário opcional

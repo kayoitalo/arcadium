@@ -170,6 +170,15 @@
 
 /* tabela e lombadas */
 .secao { border-top: 3px double var(--preto); margin-top: 32px; padding-top: 16px; }
+/* de volta à vitrola: uma nota curta antes das edições anteriores */
+.vitrola { margin-top: 28px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; align-items: center; border-top: 1px solid var(--preto); padding-top: 10px; }
+.vitrola h3 { margin: 0; font-weight: inherit; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-variation-settings: "wdth" 90, "wght" 780; }
+.vitrola h3::before { content: "↺ "; color: #b0892a; }
+.vitrola ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.vitrola li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; min-width: 0; }
+.vitrola li i { flex: none; width: 30px; height: 30px; background: #2a2824 center / cover; box-shadow: 0 1px 0 rgba(0, 0, 0, .25), 0 6px 10px -6px rgba(0, 0, 0, .55); }
+.vitrola li b { font-weight: inherit; font-variation-settings: "wdth" 86, "wght" 760; }
+@media (max-width: 560px) { .vitrola { grid-template-columns: minmax(0, 1fr); } }
 .secao h2 { font-size: clamp(28px, 3.6vw, 46px); line-height: .95; text-transform: uppercase; margin: 0; font-variation-settings: "wdth" 64, "wght" 900; letter-spacing: 0; }
 .nota { font-size: 13px; color: var(--cinza); margin: 4px 0 0; }
 .rolaTabela { overflow-x: auto; }

@@ -23,7 +23,7 @@ import { useNoAr } from "./no-spotify";
 import { Boletim } from "./boletim";
 import { CapaEstudio } from "./capa-estudio";
 import { CartaoMes, MESES, chaveDoMes, estadoTexto, type Navega } from "./cartao-mes";
-import { Carimbo, Contracapa, Filtros, Roda, VersoReal } from "./kit";
+import { Carimbo, Contracapa, Filtros, MOLA, Roda, VersoReal } from "./kit";
 import { PortaSala } from "./porta-sala";
 import { entregaNaPorta } from "./chegada";
 import { preparaEstante } from "./previa-estante";
@@ -592,6 +592,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
             <button type="button" className={styles.fb} onClick={cal.onHoje}>voltar pra edição de hoje</button>
           </div> : <>
           <Tabela view={view} fechouHoje={fechou ? today.album.key : null} onTroca={() => setEstante((n) => n + 1)} />
+          {!leitura && (view.voltas?.length ?? 0) > 0 && <Vitrola voltas={view.voltas} />}
           <Pilha view={view} noite={noite} hojeQ={ouvido} onVer={onVer} onAbrir={cal.onAbrir} />
 
           <div className={styles.bancas}>
@@ -772,6 +773,19 @@ function Edicoes({ view, onVer, rotulo }: { view: ClassicsView; onVer: (slot: nu
         <small>{e.album.artist}{estado ? ` · ${estado}` : ""}</small>
       </button>); })}
   </nav>;
+}
+
+/** De volta à vitrola: os discos que já passaram e tocaram de novo hoje. Uma nota de rodapé, sem placar. */
+function Vitrola({ voltas }: { voltas: ClassicsView["voltas"] }) {
+  return <section className={styles.vitrola} aria-label="De volta à vitrola">
+    <h3>De volta à vitrola</h3>
+    <ul>{voltas.map((v, i) => (
+      <motion.li key={v.albumKey} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...MOLA, delay: i * 0.06 }}>
+        <i style={{ backgroundImage: v.artworkUrl ? `url("${coverProxyUrl(v.artworkUrl)}")` : undefined }} aria-hidden="true" />
+        <span><b>{v.title}</b> {v.inteiro ? "inteiro de novo" : v.faixas === 1 ? "uma faixa, hoje" : `${v.faixas} faixas, hoje`}</span>
+      </motion.li>
+    ))}</ul>
+  </section>;
 }
 
 /** As últimas edições, empilhadas: cada uma abre a folha daquele dia; as de hoje trocam a aba. */

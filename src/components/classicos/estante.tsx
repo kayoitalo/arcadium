@@ -69,6 +69,14 @@ function ordena(lista: Disco[], modo: Modo, cores: Record<string, Tint>): Item[]
 
 const salaDe = (d: Disco) =>
   d.lugar === "hoje" ? `/classicos/sala${d.dia && d.dia.slot > 0 ? `?slot=${d.dia.slot}` : ""}` : d.dia ? `/classicos/sala?dia=${d.dia.dayKey}&slot=${d.dia.slot}` : null;
+/** As voltas, numa frase: o disco que ficou, contado sem placar. */
+function voltasTexto(d: Disco): string | null {
+  const v = d.voltas;
+  if (!v) return null;
+  const dias = v.dias === 1 ? "um dia" : `${v.dias} dias`;
+  return `voltou à vitrola em ${dias}${v.inteiras ? `, ${v.inteiras === 1 ? "uma vez" : `${v.inteiras} vezes`} inteiro` : ""}`;
+}
+
 function etiqueta(d: Disco) {
   if (d.lugar === "fila") return "lacrado, na fila do jornal";
   if (d.lugar === "hoje") return fechado(d.state) ? "fechado hoje" : "tocando hoje";
@@ -210,11 +218,13 @@ function Lombada({ d, divisoria, cor, oculto, salaRef, onAbrir, onLuz }: {
         onPointerEnter={acende} onPointerLeave={apaga} onFocus={acende} onBlur={apaga}
         animate={{ y: sobre ? -16 : 0, scale: sobre ? 1.05 : 1 }} transition={{ type: "spring", stiffness: MOLA.stiffness * 1.6, damping: MOLA.damping * 0.8 }}
         onClick={() => ref.current && onAbrir(ref.current.getBoundingClientRect())}
-        aria-label={`${d.title}, ${d.artist}, ${d.year}. ${d.rating ? `${d.rating} ${d.rating === 1 ? "estrela" : "estrelas"}, ` : ""}${etiqueta(d)}`}>
+        aria-label={`${d.title}, ${d.artist}, ${d.year}. ${d.rating ? `${d.rating} ${d.rating === 1 ? "estrela" : "estrelas"}, ` : ""}${etiqueta(d)}${d.voltas ? `, ${voltasTexto(d)}` : ""}`}>
         <span className={styles.lombTit}>{d.title}</span>
         <span className={styles.lombArt}>{d.artist}</span>
         <span className={styles.lombAno}>{d.year}</span>
         {lacrado && <i className={styles.celofane} />}
+        {/* o disco que volta pra vitrola gasta: as quinas clareiam um pouco a cada dia de volta */}
+        {d.voltas && <i className={styles.gasto} data-n={Math.min(3, d.voltas.dias)} aria-hidden="true" />}
       </motion.button>
       <motion.i className={styles.lombSombra} data-solto={sobre || undefined} animate={{ opacity: sobre ? 0.55 : 0.85, scaleX: sobre ? 1.3 : 1 }} transition={MOLA} style={{ width: w }} />
       <AnimatePresence>
@@ -314,6 +324,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
               {d.rating ? <p className={styles.trasEst}>{"★".repeat(d.rating)}<i>{"★".repeat(5 - d.rating)}</i><span>{NOTAS[d.rating - 1]}</span></p> : null}
               {d.comment ? <blockquote>{d.comment}</blockquote> : d.state ? <p className={styles.semCritica}>Sem crítica ainda. Dá pra escrever no caderno da sala.</p> : null}
               <p className={styles.trasData}>{etiqueta(d)}{d.collection ? ` · ${d.collection}` : ""}</p>
+              {d.voltas && <p className={styles.trasVoltas}>{voltasTexto(d)}</p>}
               {sala
                 ? <button type="button" className={styles.reouvir} onClick={() => router.push(sala)}>{fechado(d.state) ? "reouvir na sala" : "ouvir na sala"}</button>
                 : <p className={styles.trasData}>Chega no jornal num dos próximos dias.</p>}
@@ -390,6 +401,7 @@ function Encarte({ d }: { d: Disco }) {
         <div><dt>Gênero</dt><dd>{d.genre}</dd></div>
         {d.edicao && <div><dt>Edição</dt><dd>{d.edicao}</dd></div>}
         {d.dia && <div><dt>No jornal</dt><dd>{curta(d.dia.dayKey)}</dd></div>}
+        {d.voltas && <div><dt>De volta</dt><dd>{d.voltas.dias === 1 ? "um dia" : `${d.voltas.dias} dias`}{d.voltas.inteiras ? `, ${d.voltas.inteiras}× inteiro` : ""}</dd></div>}
       </dl>
     </div>
   );

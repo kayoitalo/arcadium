@@ -71,6 +71,19 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); transition: background-position .6s;
 }
 .lombada:hover .celofane { background-position: 0 -30px, 0 0; }
+/* o gasto de quem volta pro disco: quinas e bordas clareadas, um risco de manuseio; tudo em degradê, sem filtro */
+.gasto {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: .45;
+  background:
+    radial-gradient(8px 6px at 0 0, rgba(255, 246, 230, .55), transparent),
+    radial-gradient(7px 5px at 100% 0, rgba(255, 246, 230, .45), transparent),
+    radial-gradient(9px 7px at 0 100%, rgba(255, 246, 230, .45), transparent),
+    radial-gradient(9px 6px at 100% 100%, rgba(255, 246, 230, .5), transparent),
+    linear-gradient(90deg, rgba(255, 246, 230, .2), transparent 2px, transparent calc(100% - 2px), rgba(255, 246, 230, .16)),
+    linear-gradient(174deg, transparent 38%, rgba(255, 246, 230, .1) 38.4%, transparent 39.2%);
+}
+.gasto[data-n="2"] { opacity: .7; }
+.gasto[data-n="3"] { opacity: 1; }
 .lombSombra { position: absolute; bottom: 18px; height: 10px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .8), transparent); z-index: -1; pointer-events: none; }
 /* onde o disco pousa: uma linha seca e escura, colada na tábua; some quando a mão levanta o disco */
 .lombSombra::after { content: ""; position: absolute; left: 3%; right: 3%; bottom: 2px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .85) 12%, rgba(0, 0, 0, .85) 88%, transparent); transition: opacity .2s; }
@@ -119,6 +132,8 @@
 .ficha2 blockquote { margin: 0; font-size: clamp(15px, 1.7vw, 20px); line-height: 1.4; font-style: italic; font-variation-settings: "wdth" 92, "wght" 420; border-left: 3px solid #1d1915; padding-left: 12px; filter: url(#arc-tinta-papel); overflow-wrap: anywhere; }
 .semCritica { margin: 0; font-size: 14.5px; color: #625c54; }
 .trasData { margin: auto 0 0; font-size: 12.5px; color: #625c54; }
+.trasVoltas { margin: 4px 0 0; font-size: 12.5px; color: #1d1915; font-variation-settings: "wdth" 90, "wght" 620; }
+.trasVoltas::before { content: "↺ "; color: #b0892a; }
 .tras[data-verso] .trasData { margin-top: 4px; }
 .reouvir { align-self: flex-start; min-height: 44px; padding: 8px 16px; cursor: pointer; border: 2px solid #1d1915; background: #1d1915; color: #ece4d2; font: inherit; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; font-variation-settings: "wdth" 86, "wght" 760; transition: background .2s, color .2s; }
 .reouvir:hover, .reouvir:focus-visible { background: transparent; color: #1d1915; }

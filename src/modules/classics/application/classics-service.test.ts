@@ -374,6 +374,9 @@ describe("a estante e a sala", () => {
       updateMany: async () => ({ count: 0 }),
     };
     prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: 5, comment: "de cabeceira" }] };
+    // o primeiro disco voltou a tocar: inteiro num dia (as duas faixas), uma faixa no outro; a do Spotify e a do histórico são a mesma tocada
+    const em = (dia: string, h: number) => Date.parse(`${dia}T${String(h).padStart(2, "0")}:00:00Z`) / 1000;
+    prisma.classicVolta = { findMany: async () => [{ albumKey: album.key, ouvidas: [{ i: 0, at: em("2026-12-01", 10) }, { i: 1, at: em("2026-12-01", 11) }, { i: 0, at: em("2026-12-05", 9) }], spotify: [{ i: 0, at: em("2026-12-05", 9) + 20 }] }] };
     prisma.listeningEvent = { findMany: async () => [] };
     prisma.providerConnection = { findUnique: async () => null };
     return new ClassicsService({} as never);
@@ -393,7 +396,9 @@ describe("a estante e a sala", () => {
     expect(hoje).toBe("2026-12-10");
     expect(new Set(discos.map((d) => d.key)).size).toBe(discos.length);
     expect(discos.find((d) => d.key === album.key)).toMatchObject({ state: "tacada", rating: 5, comment: "de cabeceira", minutes: 10, lugar: "estante", dia: { dayKey: ontem, slot: 0 } });
-    expect(discos.find((d) => d.key === outro.key)).toMatchObject({ state: { heard: 1, total: 2 }, rating: null, lugar: "estante" });
+    expect(discos.find((d) => d.key === outro.key)).toMatchObject({ state: { heard: 1, total: 2 }, rating: null, lugar: "estante", voltas: null });
+    // as voltas: dois dias, um deles inteiro; a tocada que veio pelos dois lados conta uma vez
+    expect(discos.find((d) => d.key === album.key)?.voltas).toEqual({ dias: 2, inteiras: 1, faixas: 3, ultima: "2026-12-05" });
     expect(discos.find((d) => d.key === terceiro.key)).toMatchObject({ lugar: "hoje", dia: { dayKey: "2026-12-10" } });
     // pro encarte que abre na mão: as faixas da edição que saiu e a linha do catálogo
     expect(discos.find((d) => d.key === album.key)).toMatchObject({ faixas, why: album.why });
