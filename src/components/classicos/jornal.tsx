@@ -236,8 +236,8 @@ function Rotativa({ erro, noite }: { erro: string | null; noite: boolean }) {
 const PREVISAO_MS = 7_000;
 function usePrevisao(view: ClassicsView) {
   const { progress, dayKey, album } = view.today;
-  const frases = useMemo(() => previsaoDoDia(album.genreKey, dayKey, { tacada: progress.tacada, quebras: progress.breaks.length }),
-    [album.genreKey, dayKey, progress.tacada, progress.breaks.length]);
+  const frases = useMemo(() => previsaoDoDia(album.genreKey, dayKey, { tacada: progress.tacada, quebras: progress.breaks.length, intervalos: progress.intervalos?.length ?? 0 }),
+    [album.genreKey, dayKey, progress.tacada, progress.breaks.length, progress.intervalos?.length]);
   const [i, setI] = useState(0);
   useEffect(() => { setI(0); }, [frases]);
   useEffect(() => {
@@ -567,7 +567,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
 
             <aside className={`${styles.lateral} ${styles.imprime}`} style={{ animationDelay: "340ms" }}>
               <section><h2>Boletim das faixas</h2>
-                <Boletim titulo={today.album.title} tracks={tracks} notas={notas} tres={tres} ouvidas={heardSet} noAr={playingIndex} pos={pos} quebras={today.progress.breaks} citada={citando?.i ?? null} />
+                <Boletim titulo={today.album.title} tracks={tracks} notas={notas} tres={tres} ouvidas={heardSet} noAr={playingIndex} pos={pos} quebras={today.progress.breaks} intervalos={today.progress.intervalos ?? []} citada={citando?.i ?? null} />
               </section>
               <section><h2>Placar do dia</h2>
                 <div className={styles.placar}>

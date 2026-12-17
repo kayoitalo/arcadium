@@ -24,4 +24,5 @@
 .cheia { position: absolute; inset: 0; background: var(--preto); transform-origin: 0 50%; }
 .fx[data-ok]:not([data-ao]) .cheia { opacity: .32; }
 .risco { position: absolute; bottom: -4px; width: 10px; height: 12px; transform: translateX(-50%); transform-origin: 50% 100%; fill: none; stroke: #d8432a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; z-index: 1; }
+.pausa { position: absolute; right: -2px; bottom: -3px; width: 8px; height: 10px; transform-origin: 50% 100%; fill: none; stroke: color-mix(in srgb, var(--preto) 55%, transparent); stroke-width: 1.6; stroke-linecap: round; overflow: visible; z-index: 1; }
 .so { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

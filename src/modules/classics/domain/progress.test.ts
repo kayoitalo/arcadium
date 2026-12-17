@@ -58,10 +58,21 @@ describe("progresso do dia", () => {
     expect(p).toMatchObject({ heard: [0, 1, 2], complete: true, tacada: true, inOrder: true, breaks: [] });
     expect(p.heardSec).toBe(845);
   });
-  it("pausa longa vira quebra e tira a tacada", () => {
+  it("pausa longa e voltar na seguinte é intervalo: a ordem segue, a tacada não", () => {
     const listens = [...emenda([0, 1]), ...emenda([2], t0 + 363 + 260 + 2 * 3600)];
     const p = dayProgress(tracks, artists, listens);
-    expect(p).toMatchObject({ complete: true, tacada: false, inOrder: false, breaks: [{ at: 2, kind: "pausa" }] });
+    expect(p).toMatchObject({ complete: true, tacada: false, inOrder: true, breaks: [], intervalos: [{ at: 2 }] });
+  });
+  it("virar o disco na troca de lado não é intervalo, e a tacada vale", () => {
+    const seis: ClassicTrack[] = Array.from({ length: 6 }, (_, i) => ({ name: `F${i}`, durationSec: 300 }));
+    let at = t0;
+    // 20 minutos entre o fim do Lado A (faixa 3) e o começo do B
+    const tudo = seis.map((t, i) => { const row = { artist: "X", track: t.name, at }; at += i === 2 ? 300 + 20 * 60 : 300; return row; });
+    expect(dayProgress(seis, ["X"], tudo)).toMatchObject({ tacada: true, intervalos: [], breaks: [] });
+    // a mesma pausa no meio do Lado A já é intervalo
+    at = t0;
+    const noMeio = seis.map((t, i) => { const row = { artist: "X", track: t.name, at }; at += i === 0 ? 300 + 20 * 60 : 300; return row; });
+    expect(dayProgress(seis, ["X"], noMeio)).toMatchObject({ tacada: false, intervalos: [{ at: 1 }], breaks: [] });
   });
   it("faixa fora da vez fura a fila", () => {
     const p = dayProgress(tracks, artists, emenda([0, 2, 1]));
@@ -142,12 +153,29 @@ describe("a 2ª edição e as edições que passaram", () => {
     // toda manchete de uma edição que passou tem exatamente um grifo
     for (const m of [pastManchete("A", null), pastManchete("A", fim({})), pastManchete("A", fim({ heard: 0 })), pastManchete("A", fim({ complete: false, heard: 3 }))]) expect(m.h.split("*")).toHaveLength(3);
   });
-  it("o disco que fecha aos pedaços leva a manchete escrita pra ele", () => {
+  it("o disco que fecha em tempos ou aos pedaços leva a manchete escrita pra ele", () => {
     let at = t0;
-    const pulado = sete.map((t, i) => { const row = { artist: "X", track: t.name, at }; at += i === 3 ? 300 + 3600 : 300; return row; });
-    const p = dayProgress(sete, ["X"], pulado);
+    const pausado = sete.map((t, i) => { const row = { artist: "X", track: t.name, at }; at += i === 1 ? 300 + 3600 : 300; return row; });
+    const p = dayProgress(sete, ["X"], pausado);
     expect(p.complete && !p.tacada).toBe(true);
-    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1, proprias })).toMatchObject({ chapeu: "fechou", h: proprias.estreia });
-    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1 }).h).toBe("Black Sabbath inteiro, *aos pedaços*");
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1, proprias })).toMatchObject({ chapeu: "fechou", h: proprias.estreia, fina: "7 de 7, na ordem, com 1 intervalo." });
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1 }).h).toBe("Black Sabbath inteiro, *em dois tempos*");
+    at = t0;
+    const fora = [0, 2, 1, 3, 4, 5, 6].map((i) => { const row = { artist: "X", track: sete[i].name, at }; at += 300; return row; });
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], fora), playing: -1 })).toMatchObject({ h: "Black Sabbath inteiro, *aos pedaços*", fina: "7 de 7, com 3 quebras na ordem." });
+  });
+  it("a pausa não é castigo: voltar é notícia, e o fim do Lado A pede pra virar o disco", () => {
+    let at = t0;
+    const ate = (n: number, pausaDepois = -1) => sete.slice(0, n).map((t, i) => { const row = { artist: "X", track: t.name, at }; at += i === pausaDepois ? 300 + 3600 : 300; return row; });
+    const ladoA = dayProgress(sete, ["X"], ate(4));
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: ladoA, playing: -1 })).toMatchObject({ chapeu: "intervalo", h: "Hora de virar o disco: *Lado B*" });
+    at = t0;
+    const voltou = dayProgress(sete, ["X"], ate(3, 1));
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: voltou, playing: 2 })).toMatchObject({ chapeu: "ao vivo", h: "Voltou de onde parou: *faixa 3*" });
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: voltou, playing: 3 }).h).toBe("Na ordem: *4 de 7*");
+    // um resultado guardado antes do intervalo não ganha "na ordem" que ele não sabe
+    const antigo = { heard: 7, total: 7, last: 6, breaks: 1, complete: true, tacada: false };
+    expect(pastManchete("Black Sabbath", antigo).fina).toBe("7 de 7, com 1 quebra.");
+    expect(pastManchete("Black Sabbath", { ...antigo, breaks: 0, intervalos: 2 }).h).toBe("Black Sabbath inteiro, *em três tempos*");
   });
 });

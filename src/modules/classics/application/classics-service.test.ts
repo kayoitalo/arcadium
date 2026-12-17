@@ -295,7 +295,9 @@ describe("voltar numa edição que passou", () => {
     expect(edicaoDeOntem).toMatchObject({ dayKey: ontem, slot: 0, editionNo: 1, podeSegunda: false, playing: null, review: { rating: 4, comment: "voltaria" } });
     expect(edicaoDeOntem.headline).toEqual({ chapeu: "fechou", h: manchetesDoDisco(album.key)!.estreia, fina: "3 de 3, com 1 quebra.", extra: false });
     expect(edicaoDeOntem.progress.heard).toEqual([0, 1, 2]);
-    expect(edicaoDeOntem.progress.breaks).toHaveLength(1);
+    // o placar guardado (de antes do intervalo) conta 1 quebra; as audições de novo mostram o que foi: um intervalo
+    expect(edicaoDeOntem.progress.breaks).toHaveLength(0);
+    expect(edicaoDeOntem.progress.intervalos).toEqual([{ at: 2 }]);
     vi.unstubAllEnvs();
   });
   it("um dia que ainda não fechou a conta não mostra o placar parcial como final", async () => {
