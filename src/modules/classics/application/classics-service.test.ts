@@ -143,6 +143,27 @@ describe("a crítica do leitor", () => {
       update: { rating: 5, comment: "obra-prima" },
     });
   });
+  it("a favorita: só faixa de disco que saiu no jornal; marca com o nome e a anotação, desmarca apagando", async () => {
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
+    const faixas = [{ name: "Wanna Be Startin' Somethin'", durationSec: 363 }, { name: "Baby Be Mine", durationSec: 260 }];
+    const guardadas: Array<{ faixa: number; nota: string | null }> = [];
+    const upsert = vi.fn(async ({ create }: { create: { faixa: number; nota: string | null } }) => { guardadas.push({ faixa: create.faixa, nota: create.nota }); return {}; });
+    const deleteMany = vi.fn(async () => { guardadas.length = 0; return { count: 1 }; });
+    prisma.classicDay = { findMany: vi.fn(async ({ where }: { where: { albumKey: string } }) => (where.albumKey === "thriller" ? [{ edition: { collectionId: "1", albumName: "Thriller", artistName: "Michael Jackson", artworkUrl: null, sourceUrl: null, tracks: faixas } }] : [])) };
+    prisma.classicFavorita = { upsert, deleteMany, findMany: vi.fn(async () => [...guardadas]) };
+    const service = new ClassicsService({} as never);
+    expect(await service.favorita("u1", "rumours", 0, true)).toBeNull();
+    expect(await service.favorita("u1", "thriller", 7, true)).toBeNull();
+    expect(upsert).not.toHaveBeenCalled();
+    expect(await service.favorita("u1", "thriller", 1, true, "  o baixo  ")).toEqual([{ i: 1, nota: "o baixo" }]);
+    expect(upsert).toHaveBeenCalledWith({
+      where: { userId_albumKey_faixa: { userId: "u1", albumKey: "thriller", faixa: 1 } },
+      create: { userId: "u1", albumKey: "thriller", faixa: 1, nome: "Baby Be Mine", nota: "o baixo" },
+      update: { nome: "Baby Be Mine", nota: "o baixo" },
+    });
+    expect(await service.favorita("u1", "thriller", 1, false)).toEqual([]);
+    expect(deleteMany).toHaveBeenCalledWith({ where: { userId: "u1", albumKey: "thriller", faixa: 1 } });
+  });
 });
 
 describe("a sequência", () => {

@@ -134,6 +134,8 @@
 .trasData { margin: auto 0 0; font-size: 12.5px; color: #625c54; }
 .trasVoltas { margin: 4px 0 0; font-size: 12.5px; color: #1d1915; font-variation-settings: "wdth" 90, "wght" 620; }
 .trasVoltas::before { content: "↺ "; color: #b0892a; }
+.trasFavs { margin: 4px 0 0; font-size: 12.5px; color: #3c372f; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.trasFavs span { color: #1d1915; text-shadow: 1px 1px 0 #f3d31b; }
 .tras[data-verso] .trasData { margin-top: 4px; }
 .reouvir { align-self: flex-start; min-height: 44px; padding: 8px 16px; cursor: pointer; border: 2px solid #1d1915; background: #1d1915; color: #ece4d2; font: inherit; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; font-variation-settings: "wdth" 86, "wght" 760; transition: background .2s, color .2s; }
 .reouvir:hover, .reouvir:focus-visible { background: transparent; color: #1d1915; }
@@ -174,6 +176,12 @@
 .papelFx { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: baseline; font-size: calc(var(--S) * .026); line-height: 1.32; }
 .papelN, .papelD { font-variant-numeric: tabular-nums; color: #8a8174; }
 .papelNome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.papelFav { font-style: normal; margin-right: 3px; color: #1d1915; text-shadow: 1px 1px 0 #f3d31b; }
+/* as anotações a lápis das favoritas: grafite, inclinado, na margem */
+.papelLapis { list-style: none; margin: 0; padding: 0 0 0 8px; border-left: 2px solid rgba(29, 25, 21, .25); overflow: hidden; min-height: 0; display: grid; gap: 3px; align-content: start;
+  font-size: calc(var(--S) * .024); line-height: 1.35; font-style: italic; color: #4c463e; }
+.papelLapis li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.papelLapis b { font-style: normal; font-weight: inherit; color: #1d1915; font-variation-settings: "wdth" 90, "wght" 680; }
 .papelWhy {
   margin: 0; align-self: end; border-top: 1px solid rgba(29, 25, 21, .3); padding-top: 3%; font-size: calc(var(--S) * .03); line-height: 1.4; font-style: italic;
   filter: url(#arc-tinta-papel); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;

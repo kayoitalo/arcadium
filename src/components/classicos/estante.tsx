@@ -325,6 +325,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
               {d.comment ? <blockquote>{d.comment}</blockquote> : d.state ? <p className={styles.semCritica}>Sem crítica ainda. Dá pra escrever no caderno da sala.</p> : null}
               <p className={styles.trasData}>{etiqueta(d)}{d.collection ? ` · ${d.collection}` : ""}</p>
               {d.voltas && <p className={styles.trasVoltas}>{voltasTexto(d)}</p>}
+              {d.favoritas?.length ? <p className={styles.trasFavs}><span>★</span> {d.favoritas.map((f) => f.nome).join(" · ")}</p> : null}
               {sala
                 ? <button type="button" className={styles.reouvir} onClick={() => router.push(sala)}>{fechado(d.state) ? "reouvir na sala" : "ouvir na sala"}</button>
                 : <p className={styles.trasData}>Chega no jornal num dos próximos dias.</p>}
@@ -375,6 +376,8 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${dois(Math.round(s % 60))}`;
 function Encarte({ d }: { d: Disco }) {
   const faixas = d.faixas ?? [];
   const meio = Math.ceil(faixas.length / 2);
+  const favs = new Set((d.favoritas ?? []).map((f) => f.i));
+  const anotadas = (d.favoritas ?? []).filter((f) => f.nota);
   return (
     <div className={styles.papel}>
       <div className={styles.papelCab}><b>{d.title}</b><span>{d.artist} · {d.year}</span></div>
@@ -387,7 +390,7 @@ function Encarte({ d }: { d: Disco }) {
                 {metade.map((fx, k) => (
                   <li key={`${k}${fx.name}`} className={styles.papelFx}>
                     <span className={styles.papelN}>{dois((l ? meio : 0) + k + 1)}</span>
-                    <span className={styles.papelNome}>{fx.name}</span>
+                    <span className={styles.papelNome}>{favs.has((l ? meio : 0) + k) && <i className={styles.papelFav} aria-label="favorita">★</i>}{fx.name}</span>
                     <span className={styles.papelD}>{mmss(fx.durationSec)}</span>
                   </li>
                 ))}
@@ -396,7 +399,10 @@ function Encarte({ d }: { d: Disco }) {
           ))}
         </div>
       ) : <div />}
-      <p className={styles.papelWhy}>{d.why}</p>
+      {/* com anotação nas favoritas, o lápis do leitor toma o lugar da linha do catálogo */}
+      {anotadas.length
+        ? <ul className={styles.papelLapis}>{anotadas.map((f) => <li key={f.i}><b>★ {dois(f.i + 1)} {f.nome}</b> {f.nota}</li>)}</ul>
+        : <p className={styles.papelWhy}>{d.why}</p>}
       <dl className={styles.papelFicha}>
         <div><dt>Gênero</dt><dd>{d.genre}</dd></div>
         {d.edicao && <div><dt>Edição</dt><dd>{d.edicao}</dd></div>}

@@ -66,6 +66,7 @@ export async function DELETE(request: Request) {
         await tx.weeklyJourney.deleteMany({ where });
         await tx.classicDay.deleteMany({ where });
         await tx.classicVolta.deleteMany({ where });
+        await tx.classicFavorita.deleteMany({ where });
         await tx.recommendationSession.deleteMany({ where });
       }
       if (["EDITORIAL", "DISCOVERY"].includes(parsed.data.scope)) await tx.editorialMemory.deleteMany({ where });

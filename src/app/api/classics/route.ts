@@ -4,6 +4,7 @@ import { authorizeApi } from "@/lib/security/api-auth";
 import { ClassicsService, isDayKey, isMonthKey } from "@/modules/classics/application/classics-service";
 import { CLASSIC_GENRES } from "@/modules/classics/domain/catalog";
 import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
+import { FAVORITA_NOTA_MAX } from "@/modules/classics/domain/favoritas";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,6 +13,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("GENRE"), genre: z.enum(CLASSIC_GENRES) }).strict(),
   z.object({ action: z.literal("SHUFFLE") }).strict(),
   z.object({ action: z.literal("SEGUNDA") }).strict(),
+  z.object({ action: z.literal("FAVORITA"), albumKey: z.string().min(1).max(80), faixa: z.number().int().min(0).max(200), marcada: z.boolean(), nota: z.string().max(FAVORITA_NOTA_MAX * 2).nullish() }).strict(),
   z.object({ action: z.literal("REVIEW"), albumKey: z.string().min(1).max(80), rating: z.number().int().min(1).max(5), comment: z.string().max(REVIEW_MAX_CHARS).nullish() }).strict(),
 ]);
 
@@ -40,13 +42,18 @@ export async function GET(request: Request) {
   }
 }
 
-/** Escolher o caderno de amanhã, sortear outro disco pra hoje (antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou) ou dar nota a um disco. */
+/** Escolher o caderno de amanhã, sortear outro disco pra hoje (antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou), dar nota a um disco ou marcar uma faixa favorita. */
 export async function POST(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Escolha um caderno." }, { status: 400, headers });
   try {
     const service = new ClassicsService();
+    // a favorita é leve: devolve só as marcas do disco, sem refazer a folha
+    if (parsed.data.action === "FAVORITA") {
+      const favoritas = await service.favorita(access.userId, parsed.data.albumKey, parsed.data.faixa, parsed.data.marcada, parsed.data.nota);
+      return favoritas ? NextResponse.json({ favoritas }, { headers }) : NextResponse.json({ error: "Essa faixa não está num disco do teu jornal." }, { status: 400, headers });
+    }
     if (parsed.data.action === "GENRE") await service.chooseGenre(access.userId, parsed.data.genre);
     else if (parsed.data.action === "SHUFFLE") await service.shuffle(access.userId);
     else if (parsed.data.action === "SEGUNDA") await service.segundaEdicao(access.userId);

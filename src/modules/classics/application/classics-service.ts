@@ -7,6 +7,7 @@ import { loadNowPlaying } from "@/modules/listening/application/now-playing";
 import type { AlbumEditionProvider } from "@/modules/recommendations/domain/album-journey";
 import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre, type CollectionShelf } from "../domain/catalog";
 import { chaveDoDia, daysBetween, dayWindow, longDate, windowOf, type DayWindow } from "../domain/calendar";
+import { favoritasDoDisco, limpaNotaFavorita, type Favorita } from "../domain/favoritas";
 import { acharVoltas, juntarVoltas, lerVoltas, resumoVoltas, type DiscoPassado, type ResumoVoltas, type Volta } from "../domain/voltas";
 import { pastManchete, todayHeadline, type Manchete } from "../domain/manchete";
 import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
@@ -76,6 +77,8 @@ export interface ClassicsView {
     nextGenre: ClassicGenre;
     /** A nota do leitor pro disco de hoje, se já deu. */
     review: ClassicReview | null;
+    /** As faixas que o leitor marcou como favoritas, com a anotação a lápis. */
+    favoritas: Favorita[];
     /** As imagens da edição original no Cover Art Archive: verso, selo e a parte de dentro da capa dupla. */
     originais: EdicaoOriginal | null;
   };
@@ -139,6 +142,8 @@ export interface ClassicEstante {
     lugar: "estante" | "hoje" | "fila";
     /** As voltas ao disco depois do dia dele: em quantos dias, quantas vezes inteiro. */
     voltas: ResumoVoltas | null;
+    /** As faixas favoritas, com o nome de quando foram marcadas. */
+    favoritas: Array<Favorita & { nome: string }>;
   }>;
 }
 
@@ -276,6 +281,7 @@ export class ClassicsService {
       prisma.classicReview.findMany({ where: { userId } }),
     ]);
     const reviews = new Map(reviewRows.map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
+    const favoritas = await this.favoritasDe(userId);
 
     const editionNo = (row: Row) => rows.findIndex((other) => other.id === row.id) + 1;
     const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
@@ -332,6 +338,7 @@ export class ClassicsService {
         slot: row.slot, podeSegunda: Boolean(edition) && row.id === today.id && row.slot < MAX_SLOT && progress.complete,
         album: albumOf(album), edition, progress, playing, spotify, headline,
         story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key),
+        favoritas: favoritasDoDisco(favoritas.get(album.key) ?? [], edition?.tracks.length ?? 0),
       };
     };
     const atual = montar(today);
@@ -550,6 +557,8 @@ export class ClassicsService {
     const reviews = new Map(reviewRows.map((review) => [review.albumKey, review]));
     const diaDe = chaveDoDia(window.timezone);
     const voltasDe = new Map(voltaRows.map((v) => [v.albumKey, juntarVoltas(lerVoltas(v.ouvidas), lerVoltas(v.spotify))]));
+    const favoritas = await this.favoritasDe(userId);
+    const favoritasDaEstante = (key: string) => (favoritas.get(key) ?? []).sort((x, y) => x.faixa - y.faixa).map((f) => ({ i: f.faixa, nome: f.nome, nota: f.nota }));
     const colecao = (key: string) => COLLECTIONS.find((collection) => collection.albums.includes(key))?.name ?? null;
     const minutos = (tracks: ClassicTrack[] | undefined, album: ClassicAlbum) =>
       tracks?.length ? Math.round(tracks.reduce((sum, track) => sum + track.durationSec, 0) / 60) : Math.round(album.tracks * 4.2);
@@ -572,6 +581,7 @@ export class ClassicsService {
         dia: { dayKey: row.dayKey, slot: row.slot, date: longDate(row.dayKey) },
         lugar: row.dayKey === window.dayKey ? "hoje" : "estante",
         voltas: resumoVoltas(voltasDe.get(album.key) ?? [], edition?.tracks.length ?? antes?.faixas?.length ?? album.tracks, diaDe),
+        favoritas: favoritasDaEstante(album.key),
       });
     }
 
@@ -591,7 +601,7 @@ export class ClassicsService {
           key: album.key, title: album.title, artist: album.artist, year: album.year, genre: GENRE_LABEL[album.genre], collection: colecao(album.key),
           minutes: minutos(undefined, album), artworkUrl: originais?.frente ?? null, verso: originais?.verso ?? null,
           dentro: originais?.dentro ?? null, dentroDir: originais?.dentroDir ?? null, edicao: originais?.edicao ?? null, why: album.why, faixas: null,
-          state: null, rating: null, comment: null, dia: null, lugar: "fila", voltas: null,
+          state: null, rating: null, comment: null, dia: null, lugar: "fila", voltas: null, favoritas: [],
         });
         fila++;
       }
@@ -615,6 +625,7 @@ export class ClassicsService {
     if (!doDia.length) return [];
     const antes = await prisma.classicDay.count({ where: { userId, dayKey: { lt: dayKey } } });
     const reviews = new Map((await prisma.classicReview.findMany({ where: { userId, albumKey: { in: doDia.map((row) => row.albumKey) } } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
+    const favoritas = await this.favoritasDe(userId, doDia.map((row) => row.albumKey));
 
     // o histórico do dia: recente, com o provedor junto (o sync atrasa); sem resposta dele, o que o banco tem
     const { start, end } = windowOf(dayKey, doDia[0].timezone);
@@ -639,8 +650,38 @@ export class ClassicsService {
         album: albumOf(album), edition, progress, playing: null, spotify: spotifyLink(row),
         headline: pastManchete(album.title, result, manchetesDoDisco(album.key), edition?.tracks ?? []),
         story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key),
+        favoritas: favoritasDoDisco(favoritas.get(album.key) ?? [], edition?.tracks.length ?? 0),
       };
     });
+  }
+
+  /** As favoritas do leitor por disco; uma falha aqui deixa as marcas de fora, não a folha. */
+  private async favoritasDe(userId: string, albumKeys?: string[]): Promise<Map<string, Array<{ faixa: number; nome: string; nota: string | null }>>> {
+    try {
+      const linhas = await prisma.classicFavorita.findMany({ where: { userId, ...(albumKeys ? { albumKey: { in: albumKeys } } : {}) }, select: { albumKey: true, faixa: true, nome: true, nota: true } });
+      const porDisco = new Map<string, Array<{ faixa: number; nome: string; nota: string | null }>>();
+      for (const { albumKey, ...linha } of linhas) porDisco.set(albumKey, [...(porDisco.get(albumKey) ?? []), linha]);
+      return porDisco;
+    } catch { return new Map(); }
+  }
+
+  /**
+   * Marcar ou desmarcar uma faixa como favorita, com a anotação a lápis; mandar
+   * de novo reescreve a anotação. Só pra um disco que já saiu no jornal do
+   * leitor, e só faixa que a edição dele tem. Devolve as favoritas do disco.
+   */
+  async favorita(userId: string, albumKey: string, faixa: number, marcada: boolean, nota?: string | null): Promise<Favorita[] | null> {
+    const rows = await prisma.classicDay.findMany({ where: { userId, albumKey }, orderBy: [{ dayKey: "desc" }, { slot: "desc" }] });
+    const tracks = rows.map(editionOf).find((edition) => edition?.tracks.length)?.tracks;
+    if (!tracks || !Number.isInteger(faixa) || faixa < 0 || faixa >= tracks.length) return null;
+    const chave = { userId_albumKey_faixa: { userId, albumKey, faixa } };
+    if (!marcada) await prisma.classicFavorita.deleteMany({ where: { userId, albumKey, faixa } });
+    else {
+      const data = { nome: tracks[faixa].name, nota: limpaNotaFavorita(nota) };
+      await prisma.classicFavorita.upsert({ where: chave, create: { userId, albumKey, faixa, ...data }, update: data });
+    }
+    const linhas = await prisma.classicFavorita.findMany({ where: { userId, albumKey }, select: { faixa: true, nota: true } });
+    return favoritasDoDisco(linhas, tracks.length);
   }
 
   /** A crítica do leitor: só pra um disco que já saiu no jornal dele; mandar de novo reescreve. */

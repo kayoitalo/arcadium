@@ -10,6 +10,7 @@ import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/
 import type { ClassicTrack } from "@/modules/classics/domain/progress";
 import { seloDoLado } from "@/modules/classics/domain/edicoes-originais";
 import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
+import { FAVORITA_NOTA_MAX, type Favorita } from "@/modules/classics/domain/favoritas";
 import { carrega, tintaDe } from "./foto";
 import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, mmss, molaPesada } from "./kit";
 import { PLAY_TEXTO, pedeAoSpotify, useNoAr } from "./no-spotify";
@@ -121,6 +122,26 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
   const tres = useMemo(() => new Map((ed.story?.tres ?? []).map((t) => [t.faixa - 1, t.por])), [ed.story]);
   const ouvidas = useMemo(() => new Set(ed.progress.heard), [ed.progress.heard]);
   const meio = Math.ceil(tracks.length / 2);
+
+  // ── as favoritas: a marca vale na hora; se o banco recusar, volta como estava ──
+  const [favs, setFavs] = useState<Map<number, string | null>>(() => new Map((ed.favoritas ?? []).map((f) => [f.i, f.nota])));
+  const chaveFavs = JSON.stringify(ed.favoritas ?? []);
+  const favsEnviando = useRef(0);
+  useEffect(() => { if (!favsEnviando.current) setFavs(new Map((JSON.parse(chaveFavs) as Favorita[]).map((f) => [f.i, f.nota]))); }, [chaveFavs]);
+  const [bilhete, setBilhete] = useState<number | null>(null);
+  const marcar = useCallback(async (i: number, marcada: boolean, nota: string | null) => {
+    let antes = new Map<number, string | null>();
+    setFavs((atual) => { antes = atual; const nova = new Map(atual); if (marcada) nova.set(i, nota); else nova.delete(i); return nova; });
+    favsEnviando.current++;
+    const response = await privateFetch("/api/classics", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "FAVORITA", albumKey: ed.album.key, faixa: i, marcada, nota }) }).catch(() => null);
+    const payload = response?.ok ? await response.json().catch(() => null) as { favoritas?: Favorita[] } | null : null;
+    favsEnviando.current--;
+    if (payload?.favoritas) { setFavs(new Map(payload.favoritas.map((f) => [f.i, f.nota]))); return true; }
+    setFavs(antes);
+    return false;
+  }, [ed.album.key]);
+  // a estrela: a primeira vez marca e abre o bilhete; depois, só abre o bilhete (desmarcar fica lá, sem perder a anotação sem querer)
+  const estrela = (i: number) => { if (!favs.has(i)) void marcar(i, true, null); setBilhete(i); };
 
   // ── as imagens: a edição original no Cover Art Archive; sem ela, a capa do Clássico ──
   const originais = ed.originais;
@@ -288,7 +309,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
               <motion.div className={styles.livroDir} initial={false} animate={{ rotateY: aberto ? 0 : -179 }}
                 transition={aberto ? { ...molaPesada(0.35, 0.9), delay: 0.12 } : molaPesada(0.5)}
                 style={{ backgroundImage: grao(0.9, 0.28) }} aria-hidden={!aberto} inert={!aberto}>
-                <PapelEncarte ed={ed} tracks={tracks} index={index} ouvidas={ouvidas} notas={notas} tres={tres} onIr={ir} />
+                <PapelEncarte ed={ed} tracks={tracks} index={index} ouvidas={ouvidas} notas={notas} tres={tres} favs={favs} onIr={ir} onEstrela={estrela} />
               </motion.div>
             )}
           </motion.div>
@@ -296,14 +317,17 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
         <motion.div className={styles.legenda} animate={{ opacity: aberto || caderno ? 0 : 1, y: aberto || caderno ? 16 : 0 }} transition={MOLA} aria-hidden={aberto || caderno} aria-live="polite">
           <AnimatePresence mode="wait">
             <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
-              <p className={styles.legendaFaixa}><span>{dois(index + 1)}</span>{f.name}{tres.has(index) && <em>uma das três</em>}</p>
-              {notas.get(index) && <p className={styles.legendaNota}><Tinta texto={notas.get(index) ?? ""} atraso={0.3} passo={0.05} /></p>}
+              <p className={styles.legendaFaixa}><span>{dois(index + 1)}</span>{f.name}{tres.has(index) && <em>uma das três</em>}
+                <Estrela marcada={favs.has(index)} nome={f.name} onClick={() => estrela(index)} /></p>
+              {favs.get(index)
+                ? <button type="button" className={styles.legendaLapis} onClick={() => setBilhete(index)}>{favs.get(index)}</button>
+                : notas.get(index) && <p className={styles.legendaNota}><Tinta texto={notas.get(index) ?? ""} atraso={0.3} passo={0.05} /></p>}
             </motion.div>
           </AnimatePresence>
         </motion.div>
       </div>
       <div className={styles.base}>
-        <LinhaFina tracks={tracks} total={total} inicio={inicio} decorrido={decorrido} ouvidas={ouvidas} tres={tres} index={index} onIr={ir} />
+        <LinhaFina tracks={tracks} total={total} inicio={inicio} decorrido={decorrido} ouvidas={ouvidas} tres={tres} favs={favs} index={index} onIr={ir} />
         <div className={styles.pe}>
           <span className={styles.tempo}>{noArIndex === index && !pedido ? <><Relogio valor={pos} /> de {mmss(f.durationSec)}</> : mmss(f.durationSec)}</span>
           {(controla || ed.spotify) && <button type="button" className={styles.fio} disabled={ocupado} onClick={() => (tocando ? (controla ? void pede("parar") : setEmbed(false)) : void pede("tocar"))}>{tocando ? "pausar" : passado && ed.progress.complete ? "reouvir" : "tocar"}</button>}
@@ -324,6 +348,12 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
       </div>
       <AnimatePresence>
         {caderno && <motion.div key="veu" className={styles.cadernoVeu} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }} onClick={() => setCaderno(false)} aria-hidden="true" />}
+        {bilhete !== null && tracks[bilhete] && (
+          <motion.div key={`bilhete-${bilhete}`} className={styles.bilheteLugar} initial={{ y: 40, opacity: 0, rotate: -4 }} animate={{ y: 0, opacity: 1, rotate: 1.5 }} exit={{ y: 30, opacity: 0, rotate: 4 }} transition={MOLA}>
+            <Bilhete n={bilhete} nome={tracks[bilhete].name} marcada={favs.has(bilhete)} nota={favs.get(bilhete) ?? null}
+              onGuardar={(nota) => marcar(bilhete, true, nota)} onTirar={() => { void marcar(bilhete, false, null); setBilhete(null); }} onFechar={() => setBilhete(null)} />
+          </motion.div>
+        )}
         {caderno && (
           <motion.div key="caderno" className={styles.cadernoLugar} initial={{ y: 60, opacity: 0, rotate: 2 }} animate={{ y: 0, opacity: 1, rotate: -1 }} exit={{ y: 60, opacity: 0 }} transition={MOLA}>
             <Caderno ed={ed} fechou={fechou} onAvaliar={onAvaliar} />
@@ -335,8 +365,9 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
 }
 
 /** O lado de dentro do encarte do Arcadium: as faixas por lado, a nota da que toca e a ficha. */
-function PapelEncarte({ ed, tracks, index, ouvidas, notas, tres, onIr }: {
-  ed: Edicao; tracks: ClassicTrack[]; index: number; ouvidas: Set<number>; notas: Map<number, string>; tres: Map<number, string>; onIr: (i: number) => void;
+function PapelEncarte({ ed, tracks, index, ouvidas, notas, tres, favs, onIr, onEstrela }: {
+  ed: Edicao; tracks: ClassicTrack[]; index: number; ouvidas: Set<number>; notas: Map<number, string>; tres: Map<number, string>;
+  favs: Map<number, string | null>; onIr: (i: number) => void; onEstrela: (i: number) => void;
 }) {
   const meio = Math.ceil(tracks.length / 2);
   const f = tracks[index];
@@ -352,7 +383,7 @@ function PapelEncarte({ ed, tracks, index, ouvidas, notas, tres, onIr }: {
               return (
                 <button type="button" key={`${i}${fx.name}`} className={styles.papelFx} data-ao={ao || undefined} data-ok={ouvidas.has(i) || undefined} onClick={() => onIr(i)}>
                   <span className={styles.papelN}>{dois(i + 1)}</span>
-                  <span className={styles.papelNome}>{fx.name}{ao && <Sublinha />}</span>
+                  <span className={styles.papelNome}>{favs.has(i) && <i className={styles.papelFav} aria-label="favorita">★</i>}{fx.name}{ao && <Sublinha />}</span>
                   <span className={styles.papelD}>{mmss(fx.durationSec)}</span>
                 </button>
               );
@@ -363,7 +394,8 @@ function PapelEncarte({ ed, tracks, index, ouvidas, notas, tres, onIr }: {
       <div className={styles.papelNota}>
         <AnimatePresence mode="wait">
           <motion.div key={index} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <h5>{f?.name}</h5>
+            <h5>{f?.name}<Estrela marcada={favs.has(index)} nome={f?.name ?? ""} onClick={() => onEstrela(index)} papel /></h5>
+            {favs.get(index) && <p className={styles.papelLapis}>{favs.get(index)}</p>}
             <p className={styles.tinta}>{notas.get(index) ? <Tinta texto={notas.get(index) ?? ""} passo={0.04} /> : ed.album.why}</p>
             {tres.get(index) && <p className={styles.papelTres}>Uma das três que fizeram o disco, {tres.get(index)?.replace(/\.$/, "")}.</p>}
           </motion.div>
@@ -386,8 +418,9 @@ const Sublinha = () => (
 );
 
 /** A linha fina do disco: enche com o que já tocou, e cada faixa é uma marca que dá pra clicar. */
-function LinhaFina({ tracks, total, inicio, decorrido, ouvidas, tres, index, onIr }: {
-  tracks: ClassicTrack[]; total: number; inicio: number[]; decorrido: MotionValue<number>; ouvidas: Set<number>; tres: Map<number, string>; index: number; onIr: (i: number) => void;
+function LinhaFina({ tracks, total, inicio, decorrido, ouvidas, tres, favs, index, onIr }: {
+  tracks: ClassicTrack[]; total: number; inicio: number[]; decorrido: MotionValue<number>; ouvidas: Set<number>; tres: Map<number, string>;
+  favs: Map<number, string | null>; index: number; onIr: (i: number) => void;
 }) {
   const enche = useTransform(decorrido, (v) => v / Math.max(1, total));
   return (
@@ -395,10 +428,52 @@ function LinhaFina({ tracks, total, inicio, decorrido, ouvidas, tres, index, onI
       <motion.i className={styles.linhaEnche} style={{ scaleX: enche }} />
       {tracks.map((fx, i) => (
         <button key={`${i}${fx.name}`} type="button" style={{ left: `${(inicio[i] / Math.max(1, total)) * 100}%` }} className={styles.marca}
-          data-tres={tres.has(i) || undefined} data-ok={ouvidas.has(i) || undefined} data-ao={i === index || undefined}
-          onClick={() => onIr(i)} aria-label={`${dois(i + 1)} ${fx.name}`} title={`${dois(i + 1)} ${fx.name}`} />
+          data-tres={tres.has(i) || undefined} data-ok={ouvidas.has(i) || undefined} data-ao={i === index || undefined} data-fav={favs.has(i) || undefined}
+          onClick={() => onIr(i)} aria-label={`${dois(i + 1)} ${fx.name}${favs.has(i) ? ", favorita" : ""}`} title={`${dois(i + 1)} ${fx.name}`} />
       ))}
     </div>
+  );
+}
+
+/** A estrela da faixa: vazada, um traço de lápis; marcada, cheia com a sombra amarela de registro. */
+function Estrela({ marcada, nome, onClick, papel = false }: { marcada: boolean; nome: string; onClick: () => void; papel?: boolean }) {
+  return (
+    <motion.button type="button" className={styles.estrelaFaixa} data-papel={papel || undefined} data-on={marcada || undefined} onClick={(e) => { e.stopPropagation(); onClick(); }}
+      aria-label={marcada ? `${nome}: favorita, abrir a anotação` : `marcar ${nome} como favorita`} aria-pressed={marcada}
+      whileHover={{ y: -2, rotate: -12, scale: 1.08 }} whileTap={{ scale: 0.78, rotate: 8 }} transition={MOLA}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span key={marcada ? "on" : "off"} initial={{ scale: 0.4, opacity: 0, rotate: -40 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ scale: 0.4, opacity: 0 }} transition={{ type: "spring", stiffness: 520, damping: 18 }}>
+          {marcada ? "★" : "☆"}
+        </motion.span>
+      </AnimatePresence>
+    </motion.button>
+  );
+}
+
+/** O bilhete a lápis: a anotação da faixa favorita, se quiser; guardar sem nada também vale. */
+function Bilhete({ n, nome, marcada, nota, onGuardar, onTirar, onFechar }: {
+  n: number; nome: string; marcada: boolean; nota: string | null; onGuardar: (nota: string | null) => Promise<boolean>; onTirar: () => void; onFechar: () => void;
+}) {
+  const [texto, setTexto] = useState(nota ?? "");
+  const [estado, setEstado] = useState<"" | "guardando" | "falhou">("");
+  const mudou = texto.trim() !== (nota ?? "");
+  const guardar = async () => {
+    if (!mudou) return onFechar();
+    setEstado("guardando");
+    if (await onGuardar(texto.trim() || null)) onFechar(); else setEstado("falhou");
+  };
+  return (
+    <section className={styles.bilhete} style={{ backgroundImage: grao(0.9, 0.24, 11) }} aria-label={`Anotação de ${nome}`}
+      onKeyDown={(e) => { if (e.key === "Escape") onFechar(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void guardar(); }}>
+      <p className={styles.bilheteCab}><span>★ {dois(n + 1)}</span>{nome}</p>
+      <textarea className={styles.bilheteTexto} autoFocus rows={3} value={texto} maxLength={FAVORITA_NOTA_MAX} onChange={(e) => { setTexto(e.target.value); setEstado(""); }}
+        placeholder="se quiser, umas linhas a lápis: o que pegou nessa faixa" aria-label={`Tua anotação sobre ${nome}`} />
+      <div className={styles.bilhetePe}>
+        <button type="button" className={styles.fioTinta} disabled={estado === "guardando" || !marcada} onClick={() => void guardar()}>{estado === "guardando" ? "guardando…" : mudou ? "guardar a anotação" : "pronto"}</button>
+        <button type="button" className={styles.bilheteTirar} onClick={onTirar}>tirar das favoritas</button>
+        <span role="status">{estado === "falhou" ? "não deu pra guardar agora" : `${texto.length}/${FAVORITA_NOTA_MAX}`}</span>
+      </div>
+    </section>
   );
 }
 
