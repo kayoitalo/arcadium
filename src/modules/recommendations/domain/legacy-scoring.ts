@@ -110,7 +110,7 @@ export function scoreAndRank(
       proximity: Math.round(proximityOf(candidate) * 100),
       fame: Math.round(fameOf(candidate.listeners) * 100),
     };
-    const reason = buildReason(candidate, position, score, mode);
+    const reason = buildReason(candidate, position);
 
     return {
       ...candidate,
@@ -154,7 +154,7 @@ function computeGenreSimilarity(candidate: RawCandidate, profile: UserProfile): 
 
   const candidateGenres = candidate.genre
     .toLowerCase()
-    .split(/[\/,]/)
+    .split(/[/,]/)
     .map((g) => g.trim());
 
   const userGenresLower = profile.topGenres.map((g) => g.toLowerCase());
@@ -223,8 +223,6 @@ function computeMetadataConfidence(candidate: RawCandidate): number {
 function buildReason(
   candidate: RawCandidate,
   position: { proximity: number; fame: number },
-  score: number,
-  mode: RecommendationMode
 ): string {
   const origin =
     candidate.source === "similar_artist" && candidate.sourceArtistName

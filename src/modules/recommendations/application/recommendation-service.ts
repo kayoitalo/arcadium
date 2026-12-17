@@ -860,15 +860,6 @@ export class RecommendationService {
    * A prévia é o que transforma a tela de sugestões em algo que se escuta
    * em vez de se ler. Buscamos só para os itens que sobraram na sessão.
    */
-  private async resolveFallbackCovers(candidates: ScoredCandidate[], covers: Map<string, string>, previews: Map<string, TrackPreview>, deadline = Date.now() + 8_000): Promise<void> {
-    const missing = candidates.filter((candidate) => !covers.has(coverKey(candidate)) && !previews.get(coverKey(candidate))?.artworkUrl).slice(0, 4);
-    for (const candidate of missing) {
-      if (Date.now() >= deadline) break;
-      const cover = await this.trackCovers.findTrackCover(candidate.artistName, candidate.trackName).catch(() => null);
-      if (cover?.url) covers.set(coverKey(candidate), cover.url);
-    }
-  }
-
   private async resolvePreviews(candidates: ScoredCandidate[]): Promise<Map<string, TrackPreview>> {
     const resolved = new Map<string, TrackPreview>();
 
@@ -886,39 +877,6 @@ export class RecommendationService {
     }
 
     return resolved;
-  }
-
-  /**
-   * Uma capa pode ter faltado por falha de rede na hora em que a sessão
-   * nasceu. Ao reabrir, tentamos de novo só o que está faltando e
-   * guardamos o resultado — a próxima abertura já não paga nada.
-   */
-  private async backfillCovers(
-    items: Array<Record<string, any>>,
-  ): Promise<Array<Record<string, any>>> {
-    const missing = items.filter((item) => !item.coverUrl);
-    if (missing.length === 0) return items;
-
-    const found = await Promise.all(
-      missing.map(async (item) => ({
-        id: item.id,
-        url:
-          (await this.trackCovers
-            .findTrackCover(item.artistName, item.trackName)
-            .catch(() => null))?.url ?? null,
-      })),
-    );
-
-    const resolved = new Map(found.filter((entry) => entry.url).map((entry) => [entry.id, entry.url as string]));
-    if (resolved.size === 0) return items;
-
-    await Promise.all(
-      [...resolved.entries()].map(([id, coverUrl]) =>
-        prisma.recommendationItem.update({ where: { id }, data: { coverUrl } }).catch(() => null),
-      ),
-    );
-
-    return items.map((item) => (resolved.has(item.id) ? { ...item, coverUrl: resolved.get(item.id) } : item));
   }
 
   /**

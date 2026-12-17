@@ -8,7 +8,7 @@
     "build": "next build",
     "build:deploy": "node scripts/deployment/vercel-build.mjs",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
     "evaluate:replay": "vitest run --config scripts/evaluation/replay.config.mts",
@@ -18,7 +18,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:validate": "prisma validate",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "typecheck": "tsc --noEmit",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
@@ -37,8 +39,7 @@
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
-    "eslint": "^10.8.0",
-    "eslint-config-next": "16.2.12",
+    "oxlint": "^1.98.0",
     "postcss": "^8.5.25",
     "prisma": "^7.9.1",
     "tailwindcss": "^4.3.3",

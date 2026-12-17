@@ -79,8 +79,7 @@ describe("discovery visual contracts", () => {
     expect(html).toContain('aria-current="step"'); expect(html).toContain("posição 3"); expect(html).toContain("você está aqui");
     expect(html).not.toContain("posição 1"); expect(html).not.toContain("chegou ao fim");
   });
-  it("can export isolated visual fixtures from the actual components and CSS", () => {
-    if (process.env.ARCADIUM_VISUAL_REVIEW !== "true") return;
+  it.skipIf(process.env.ARCADIUM_VISUAL_REVIEW !== "true")("can export isolated visual fixtures from the actual components and CSS", () => {
     const root = ".next/discovery-visual"; mkdirSync(root, { recursive: true });
     const cssModule = (path: string, names: Record<string, string>) => readFileSync(path, "utf8").replace(/\.([a-zA-Z_][a-zA-Z_0-9-]*)/g, (match, name) => names[name] ? "." + names[name] : match);
     const globals = readFileSync("src/app/globals.css", "utf8").replace('@import "tailwindcss";', "");
@@ -100,5 +99,6 @@ describe("discovery visual contracts", () => {
     }
     writeFileSync(root + "/mobile.html", '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Arcadium — revisão mobile</title><style>body{margin:0;background:#212120;color:#ddd;font:13px system-ui}nav{padding:16px;text-align:center}nav a{color:#ddd;margin:0 12px}iframe{display:block;width:390px;height:844px;max-width:100%;margin:auto;border:1px solid #444}</style><nav><a href="/mobile.html?view=entry">entrada</a><a href="/mobile.html?view=listening">escuta</a><a href="/mobile.html?view=long-title">título longo</a><a href="/entry.html">desktop</a></nav><iframe title="Tela de celular" id="phone" src="/entry.html"></iframe><script>const views=["entry","listening","long-title","no-preview"];const v=new URLSearchParams(location.search).get("view");document.getElementById("phone").src="/"+(views.includes(v)?v:"entry")+".html";</script></html>');
     process.stdout.write("Visual fixtures: " + root + "\n");
+    expect(readdirSync(root)).toContain("mobile.html");
   });
 });
