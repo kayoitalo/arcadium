@@ -10,7 +10,7 @@ import { DELETE, GET } from "./route";
 beforeEach(() => {
   vi.resetAllMocks(); mocks.auth.mockResolvedValue({ userId: "owner" }); mocks.rows.mockResolvedValue([]); mocks.lock.mockResolvedValue([]);
   mocks.pending.mockResolvedValue(null);
-  mocks.transaction.mockImplementation((task) => task({ $queryRaw: mocks.lock, collectionEntry: { deleteMany: mocks.collectionDelete }, recommendationFeedback: { deleteMany: mocks.responseDelete }, recommendationSession: { deleteMany: mocks.sessionDelete, findFirst: mocks.pending }, weeklyJourney: { deleteMany: mocks.weeklyDelete }, classicDay: { deleteMany: mocks.classicDelete }, editorialMemory: { deleteMany: mocks.editorialDelete }, recommendationItem: { updateMany: mocks.itemsUpdate } }));
+  mocks.transaction.mockImplementation((task) => task({ $queryRaw: mocks.lock, collectionEntry: { deleteMany: mocks.collectionDelete }, recommendationFeedback: { deleteMany: mocks.responseDelete }, recommendationSession: { deleteMany: mocks.sessionDelete, findFirst: mocks.pending }, weeklyJourney: { deleteMany: mocks.weeklyDelete }, classicDay: { deleteMany: mocks.classicDelete }, classicVolta: { deleteMany: mocks.classicDelete }, classicFavorita: { deleteMany: mocks.classicDelete }, editorialMemory: { deleteMany: mocks.editorialDelete }, recommendationItem: { updateMany: mocks.itemsUpdate } }));
 });
 describe("full private discovery data", () => {
   it("rechecks reservations created between the session locks and user lock", async () => {

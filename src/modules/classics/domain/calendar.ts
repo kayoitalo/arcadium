@@ -26,6 +26,15 @@ export function dayWindow(now: Date, preferred?: string | null): DayWindow {
     year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
+/** A chave AAAA-MM-DD de uma hora (segundos UTC) no fuso da conta, sem a busca da meia-noite: pra muitas horas de uma vez. */
+export function chaveDoDia(preferred?: string | null): (at: number) => string {
+  const { format } = formatterFor(preferred);
+  return (at) => {
+    const parts = Object.fromEntries(format.formatToParts(at * 1000).map((part) => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  };
+}
+
 /** O intervalo UTC de qualquer dia já passado, pela chave. */
 export function windowOf(dayKey: string, timezone: string): { start: Date; end: Date } {
   const [y, m, d] = dayKey.split("-").map(Number);

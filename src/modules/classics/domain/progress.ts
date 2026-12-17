@@ -6,6 +6,7 @@ export interface ClassicTrack { name: string; durationSec: number }
 /** Uma audição do histórico: artista, faixa e quando começou (segundos UTC). */
 export interface Listen { artist: string; track: string; at: number }
 
+/** "pausa" só existe nos resultados guardados antes do intervalo; hoje a quebra é a ordem perdida. */
 export type BreakKind = "pausa" | "ordem";
 
 /** O que o histórico diz do disco do dia. */
@@ -14,9 +15,11 @@ export interface DayProgress {
   heard: number[];
   /** O índice da última faixa nova ouvida; -1 sem nada. */
   last: number;
-  /** As quebras: onde a sequência quebrou e por quê. */
+  /** As quebras: onde a ordem se perdeu (uma faixa fora da vez). */
   breaks: Array<{ at: number; kind: BreakKind }>;
-  /** Ainda na ordem e sem parar (até aqui). */
+  /** Os intervalos: a escuta parou e voltou de onde estava, na faixa seguinte. Não é quebra: a rotina pede. */
+  intervalos: Array<{ at: number }>;
+  /** Ainda na ordem (até aqui), com ou sem intervalo. */
   inOrder: boolean;
   complete: boolean;
   /** Do começo ao fim, na ordem, sem parar. */
@@ -31,6 +34,10 @@ export interface DayProgress {
 
 /** Entre o começo de uma faixa e o da seguinte cabe a duração dela e mais este respiro. */
 export const GAP_SEC = 15 * 60;
+/** Na troca de lado cabe mais: virar o disco é parte do disco, e a tacada continua valendo. */
+export const VIRADA_SEC = 30 * 60;
+/** A primeira faixa do Lado B: a metade de cima, como no encarte. */
+export const ladoB = (faixas: number) => Math.ceil(faixas / 2);
 
 const titleKey = (title: string) => recordingText(editionlessTitle(title));
 
@@ -77,17 +84,19 @@ export function trackIndex(tracks: ClassicTrack[], artists: string[], listen: { 
   return found.length === 1 ? found[0] : -1;
 }
 
-export const emptyProgress = (): DayProgress => ({ heard: [], last: -1, breaks: [], inOrder: true, complete: false, tacada: false, heardSec: 0, lastAt: null, completeAt: null });
+export const emptyProgress = (): DayProgress => ({ heard: [], last: -1, breaks: [], intervalos: [], inOrder: true, complete: false, tacada: false, heardSec: 0, lastAt: null, completeAt: null });
 
 /**
  * O progresso do dia a partir das audições: a mesma faixa repetida conta uma
- * vez; uma faixa fora da vez ou um intervalo grande vira quebra; a tacada é
- * uma corrida da faixa 1 à última, cada uma emendada na anterior.
+ * vez; uma faixa fora da vez vira quebra; parar e voltar na seguinte é um
+ * intervalo, não quebra; a tacada é uma corrida da faixa 1 à última, cada uma
+ * emendada na anterior, com a folga de virar o disco no meio.
  */
 export function dayProgress(tracks: ClassicTrack[], artists: string[], listens: Listen[]): DayProgress {
   const progress = emptyProgress();
   if (!tracks.length) return progress;
   const heard = new Set<number>();
+  const virada = tracks.length > 2 ? ladoB(tracks.length) : -1;
   const matched = listens
     .map((listen) => ({ at: listen.at, index: trackIndex(tracks, artists, listen) }))
     .filter((row) => row.index >= 0)
@@ -96,11 +105,15 @@ export function dayProgress(tracks: ClassicTrack[], artists: string[], listens: 
   let runFrom = -1;
   for (const row of matched) {
     if (previous && row.index === previous.index && row.at - previous.at < tracks[row.index].durationSec) continue;
-    const contiguous = previous !== null && row.index === previous.index + 1 && row.at - previous.at <= tracks[previous.index].durationSec + GAP_SEC;
+    const respiro = row.index === virada ? VIRADA_SEC : GAP_SEC;
+    const contiguous = previous !== null && row.index === previous.index + 1 && row.at - previous.at <= tracks[previous.index].durationSec + respiro;
     const fresh = !heard.has(row.index);
     if (!progress.complete) {
       if (!previous && row.index !== 0) progress.breaks.push({ at: row.index, kind: "ordem" });
-      else if (previous && !contiguous && fresh) progress.breaks.push({ at: row.index, kind: row.index === previous.index + 1 ? "pausa" : "ordem" });
+      else if (previous && !contiguous && fresh) {
+        if (row.index === previous.index + 1) progress.intervalos.push({ at: row.index });
+        else progress.breaks.push({ at: row.index, kind: "ordem" });
+      }
     }
     runFrom = contiguous && runFrom >= 0 ? runFrom : row.index === 0 ? 0 : -1;
     if (runFrom === 0 && row.index === tracks.length - 1) progress.tacada = true;
@@ -116,6 +129,10 @@ export function dayProgress(tracks: ClassicTrack[], artists: string[], listens: 
 }
 
 /** O resumo que fica guardado quando o dia acaba: o mínimo pra tabela, o calendário e as edições anteriores. */
-export interface DayResult { heard: number; total: number; last: number; breaks: number; complete: boolean; tacada: boolean }
+export interface DayResult {
+  heard: number; total: number; last: number; breaks: number; complete: boolean; tacada: boolean;
+  /** Os intervalos do dia. Os resultados guardados antes dele não têm, e contavam a pausa como quebra. */
+  intervalos?: number;
+}
 export const resultOf = (progress: DayProgress, total: number): DayResult =>
-  ({ heard: progress.heard.length, total, last: progress.last, breaks: progress.breaks.length, complete: progress.complete, tacada: progress.tacada });
+  ({ heard: progress.heard.length, total, last: progress.last, breaks: progress.breaks.length, intervalos: progress.intervalos.length, complete: progress.complete, tacada: progress.tacada });

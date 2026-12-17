@@ -97,6 +97,31 @@ Os que ficam sem imagem passam por uma 2ª rodada, mais solta e com os nomes alt
 
 A busca roda localmente, porque a sessão na nuvem pode não alcançar o MusicBrainz. O `edicoes.json` já vai commitado.
 
+### A parte de dentro que a busca deixa passar
+
+A busca só aceita como parte de dentro uma imagem cujo comentário diga "inside" ou "gatefold", e muita foto boa vem sem comentário. Dois exemplos:
+- **What's Going On, Exile on Main St. e Sabbath Bloody Sabbath** estão marcados no MusicBrainz como capa dupla, e as fotos de dentro vieram sem tipo ou sem comentário.
+- **The Miseducation of Lauryn Hill** não tem foto de dentro em nenhuma edição em vinil. O CD americano de 1998 tem as páginas do encarte abertas ("Page 2 & 3"…). Pra disco da era do CD, esse encarte é o lado de dentro que as pessoas conheceram.
+
+Por isso tem uma segunda passada e uma revisão à mão, em três passos:
+
+1. `node edicoes/dentro.mjs` grava em cada disco do `edicoes.json`:
+   - **a embalagem** do MusicBrainz;
+   - **o tipo:** "dupla", "simples" (capa simples de vinil: o encarte do Arcadium sai por escolha), "cd" ou "?" (ninguém registrou a embalagem);
+   - **as candidatas a parte de dentro:** vêm da edição escolhida, das alternativas e de até duas edições em capa dupla do mesmo álbum. Ficam de fora frente, verso, disco, lombada, adesivo, obi e, no CD, a bandeja.
+
+   A passada retoma de onde parou.
+2. `node edicoes/revisa.mjs` abre a revisão em http://localhost:4321:
+   - cada disco mostra as candidatas, a capa pra comparar e como o disco vai abrir;
+   - a foto aberta, com as duas metades, basta num clique; foto de uma metade só pede a esquerda e depois a direita;
+   - o tracejado é a sugestão: foto aberta, comentário com "inside", "gatefold" ou "page 2 & 3", e nunca a primeira página do encarte, que mostra a capa;
+   - cada clique grava em `edicoes/revisao.json`, na chave `dentro`; "nenhuma serve" grava a lista vazia.
+3. `node edicoes/catalogo.mjs` leva a escolha pro `edicoes-originais.busca.ts`: a foto aberta vai em `dentro`; as duas metades, em `dentro` e `dentroDir`. A Sala e a Estante abrem as duas formas.
+
+**Embalagem desconhecida:** muitas edições não têm a embalagem preenchida (Kind of Blue, Revolver, Abbey Road, Pet Sounds). Pra esses, o Discogs marca "Gatefold" no formato quase sempre, mas a API dele pede um token pessoal.
+
+**Onde roda:** na máquina do usuário, porque a nuvem bloqueia o archive.org.
+
 ## A capa animada da Apple (em aberto)
 
 Ainda não está decidida. A ideia é usar só na capa grande e só enquanto toca: no Clássico ao vivo e na Sala. Ela pausa com a música, respeita quem desliga animação no sistema e nunca roda em grade (calendário, estante).

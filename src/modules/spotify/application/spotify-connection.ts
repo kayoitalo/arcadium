@@ -227,7 +227,8 @@ export async function markNeedsReauth(userId: string): Promise<void> {
 
 /**
  * Desconectar apaga também o que a conta da pessoa trouxe pro Clássico, as
- * faixas ouvidas por lá: os termos dão 5 dias, aqui é na hora. O link do disco
+ * faixas ouvidas por lá e as voltas aos discos vindas de lá: os termos dão 5
+ * dias, aqui é na hora. O link do disco
  * no Spotify fica, porque vem do catálogo público, procurado com o token do
  * app e sem a conta, e a folha procuraria de novo de qualquer jeito. O placar
  * dos dias que já fecharam fica, é a conta do jornal.
@@ -236,5 +237,7 @@ export async function disconnect(userId: string): Promise<void> {
   await prisma.$transaction([
     prisma.providerConnection.deleteMany({ where: { userId, provider: PROVIDER } }),
     prisma.$executeRaw`UPDATE "ClassicDay" SET "spotify" = jsonb_set("spotify", '{ouvidas}', '[]'::jsonb) WHERE "userId" = ${userId} AND "spotify" IS NOT NULL AND jsonb_typeof("spotify") = 'object'`,
+    // as voltas aos discos que vieram de lá também saem; as do histórico ficam
+    prisma.classicVolta.updateMany({ where: { userId }, data: { spotify: [] } }),
   ]);
 }

@@ -64,7 +64,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/aa67df5d-1fd5-4f77-bb03-cecb1c3e7ff4/22504333045-500.jpg",
       "https://coverartarchive.org/release/aa67df5d-1fd5-4f77-bb03-cecb1c3e7ff4/22504334673-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2a059e43-e66c-4d6d-9a4f-dea9a6919061/23472558266-1200.jpg"
   },
   "808s": {
     "edicao": "Roc‐A‐Fella Records B001219802 · Canadá, 25/11/2008",
@@ -72,7 +72,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/297252ac-1df1-43cc-9c51-4dc92f585f46/41444264964-500.jpg",
     "verso": "https://coverartarchive.org/release/297252ac-1df1-43cc-9c51-4dc92f585f46/41444262098-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/9505501e-f98d-4975-9775-63a671f713e1/43101511617-1200.jpg"
   },
   "99-9": {
     "edicao": "XL Recordings XLCD765 · Reino Unido, 06/05/2016",
@@ -88,7 +88,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/05e77dbd-1c4f-4e5e-8461-caac6e5fbae7/39065418368-500.jpg",
     "verso": "https://coverartarchive.org/release/05e77dbd-1c4f-4e5e-8461-caac6e5fbae7/39065422231-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/7a2075a2-ab80-4225-b20d-63b6b9c6a20d/30625290837-1200.jpg"
   },
   "acabou-chorare": {
     "edicao": "Som Livre 0502-2 · Brasil, 2006",
@@ -96,7 +96,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/2b7fa52f-2123-4d14-b84e-f8a8b23e4cbd/1243090894-500.jpg",
     "verso": "https://coverartarchive.org/release/2b7fa52f-2123-4d14-b84e-f8a8b23e4cbd/1243097404-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2b7fa52f-2123-4d14-b84e-f8a8b23e4cbd/1243106581-1200.jpg"
   },
   "ace-of-spades": {
     "edicao": "Bronze BRON531 · Reino Unido, 08/11/1980",
@@ -134,7 +134,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/24f1473c-f653-4be8-abf3-f8236306e175/7083854891-500.jpg",
     "verso": "https://coverartarchive.org/release/24f1473c-f653-4be8-abf3-f8236306e175/2696978396-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/24f1473c-f653-4be8-abf3-f8236306e175/35266850158-1200.jpg"
   },
   "aeroplane": {
     "edicao": "Merge Records MRG136CD · Estados Unidos, 10/02/1998",
@@ -188,7 +188,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/805404ae-c029-4915-85cf-f00dd8a2b03d/27628269387-500.jpg",
       "https://coverartarchive.org/release/805404ae-c029-4915-85cf-f00dd8a2b03d/27628269953-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/805404ae-c029-4915-85cf-f00dd8a2b03d/27628266328-1200.jpg"
   },
   "after-the-gold-rush": {
     "edicao": "Reprise Records RS 6383 · Estados Unidos, 19/09/1970",
@@ -223,7 +223,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/7085d2b1-d406-313e-b6b0-7994539d1f1b/6729972442-500.jpg",
     "verso": "https://coverartarchive.org/release/7085d2b1-d406-313e-b6b0-7994539d1f1b/6729977464-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/8a40f9e2-c341-4cb4-8d87-6849f6f21154/44795812540-1200.jpg"
   },
   "all-eyez": {
     "edicao": "Death Row Records 314-524 204-1 · Estados Unidos, 1996",
@@ -234,7 +234,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/0b79f6fb-23f4-4cad-9729-68910e93f6df/14954968701-500.jpg",
       "https://coverartarchive.org/release/0b79f6fb-23f4-4cad-9729-68910e93f6df/14954969749-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/0b79f6fb-23f4-4cad-9729-68910e93f6df/14954967470-500.jpg"
   },
   "alucinacao": {
     "edicao": "Phonogram 6349 160 · Brasil, 1976",
@@ -253,7 +253,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/e9ba022d-d91a-493e-b02d-62e1b46f1be0/45351846622-500.jpg",
       "https://coverartarchive.org/release/e9ba022d-d91a-493e-b02d-62e1b46f1be0/45351847160-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/aa087ce4-d417-45e3-bff0-db21b61e8daf/38572741867-1200.jpg"
   },
   "amarelo": {
     "edicao": "Stern's Music · 30/10/2019",
@@ -269,7 +269,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/9407256c-6c05-4720-9fbe-d6d9e6a10640/18298876607-500.jpg",
     "verso": "https://coverartarchive.org/release/9407256c-6c05-4720-9fbe-d6d9e6a10640/18298878350-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/9407256c-6c05-4720-9fbe-d6d9e6a10640/18298878892-500.jpg"
   },
   "american-football": {
     "edicao": "Polyvinyl PRC-025 · Estados Unidos, 14/09/1999",
@@ -277,7 +277,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/3f41825e-5e12-477f-a0f8-76a0a9086297/28441204004-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/69b66c32-5379-406b-8592-e4568a8f5f8b/42736442745-1200.jpg"
   },
   "american-idiot": {
     "edicao": "Reprise Records 9362-48777-2 · Reino Unido, 20/09/2004",
@@ -285,7 +285,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/dd7cbde9-bffc-467f-8a39-bda4ea2d0633/4783139448-500.jpg",
     "verso": "https://coverartarchive.org/release/dd7cbde9-bffc-467f-8a39-bda4ea2d0633/2115505537-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/adc11e29-da4a-35bf-9620-7d807b682de0/7376728119-500.jpg"
   },
   "amerikkka": {
     "edicao": "Priority Records SL57120 · Estados Unidos, 1990",
@@ -304,7 +304,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/050e7238-9751-4521-91b6-89c672eac590/32580155435-500.jpg",
     "verso": "https://coverartarchive.org/release/050e7238-9751-4521-91b6-89c672eac590/16204415180-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/050e7238-9751-4521-91b6-89c672eac590/16204422446-1200.jpg"
   },
   "animals": {
     "edicao": "Harvest 0C 064-98 434 · Reino Unido, 23/01/1977",
@@ -337,7 +337,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/3a20fe5f-3a6e-4a36-b80c-34186fee2027/33963206200-500.jpg",
       "https://coverartarchive.org/release/3a20fe5f-3a6e-4a36-b80c-34186fee2027/33963207172-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/3a20fe5f-3a6e-4a36-b80c-34186fee2027/33963205267-1200.jpg"
   },
   "anti": {
     "edicao": "Westbury Road Entertainment 0851365006103 · Europa, 05/02/2016",
@@ -345,7 +345,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/a0f89482-f6ea-4f74-a75c-ebce6b8bd3d5/12713101968-500.jpg",
     "verso": "https://coverartarchive.org/release/a0f89482-f6ea-4f74-a75c-ebce6b8bd3d5/20191752191-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/a0f89482-f6ea-4f74-a75c-ebce6b8bd3d5/24277950938-1200.jpg"
   },
   "appetite": {
     "edicao": "Geffen GHS 24148 · Estados Unidos, 1987",
@@ -364,7 +364,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/63f4592c-6f58-32bb-bd9f-a431dc14e04d/6640977411-500.jpg",
     "verso": "https://coverartarchive.org/release/63f4592c-6f58-32bb-bd9f-a431dc14e04d/6640979874-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/06438d71-3a7d-3f41-9338-3dc08351e19f/35213270335-1200.jpg"
   },
   "arise": {
     "edicao": "Estúdio Eldorado LP 3.175 · Brasil, 02/1991",
@@ -410,7 +410,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/9d99b8cf-37f0-4ab1-a93d-74b1a7b92a45/8805654171-500.jpg",
     "verso": "https://coverartarchive.org/release/9d99b8cf-37f0-4ab1-a93d-74b1a7b92a45/8805655415-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/9d99b8cf-37f0-4ab1-a93d-74b1a7b92a45/8805668706-500.jpg"
   },
   "back-in-black": {
     "edicao": "Atlantic SD 16018 · Estados Unidos, 25/07/1980",
@@ -440,7 +440,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/3999a976-55c8-4969-99c5-02d51c668041/28674098777-500.jpg",
       "https://coverartarchive.org/release/3999a976-55c8-4969-99c5-02d51c668041/28674102886-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/6a6bb9f7-b57c-46a7-9fac-d3238014d95b/28041910857-1200.jpg"
   },
   "baduizm": {
     "edicao": "Kedar Entertainment *UD-53027 · Estados Unidos, 11/02/1997",
@@ -448,7 +448,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/92c85c68-e8e4-3c39-bf4e-dd9e7339427c/882514536-500.jpg",
     "verso": "https://coverartarchive.org/release/92c85c68-e8e4-3c39-bf4e-dd9e7339427c/1114417121-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/92c85c68-e8e4-3c39-bf4e-dd9e7339427c/1114350625-1200.jpg"
   },
   "bangarang": {
     "edicao": "Big Beat 528521-1 · Estados Unidos, 11/2012",
@@ -459,7 +459,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/3babfda2-fb34-4800-a2de-39ae1f98116e/41637873294-500.jpg",
       "https://coverartarchive.org/release/3babfda2-fb34-4800-a2de-39ae1f98116e/41637874899-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/bf739f10-568a-40c6-9e72-e508e763ece4/46785697331-1200.jpg"
   },
   "barter-6": {
     "edicao": "300 Entertainment · mundo, 16/04/2015",
@@ -497,7 +497,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/c9f28bf9-3e03-4da2-b0b8-5d76691df7de/20475619595-500.jpg",
       "https://coverartarchive.org/release/c9f28bf9-3e03-4da2-b0b8-5d76691df7de/20475620396-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/c9f28bf9-3e03-4da2-b0b8-5d76691df7de/20475618286-1200.jpg"
   },
   "beauty-behind": {
     "edicao": "Republic Records 0602547503305 · Europa, 28/08/2015",
@@ -505,7 +505,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/595e7540-92a9-4ed9-b335-6757a08d84ce/16759869586-500.jpg",
     "verso": "https://coverartarchive.org/release/595e7540-92a9-4ed9-b335-6757a08d84ce/16759881904-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/595e7540-92a9-4ed9-b335-6757a08d84ce/16759871410-1200.jpg"
   },
   "beneath-the-remains": {
     "edicao": "Roadracer Records RO 9511-1 · Europa, 1989",
@@ -524,7 +524,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/c1f288ba-6266-41f3-a9c3-fd3dbe2798ef/37515998869-500.jpg",
     "verso": "https://coverartarchive.org/release/c1f288ba-6266-41f3-a9c3-fd3dbe2798ef/37516000965-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/c1f288ba-6266-41f3-a9c3-fd3dbe2798ef/37516004438-1200.jpg"
   },
   "bitches-brew": {
     "edicao": "CBS 66236 · Holanda, 1970",
@@ -535,7 +535,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/6fe92baf-6370-47ec-9cb5-51acfc3d5d37/16612235956-500.jpg",
       "https://coverartarchive.org/release/6fe92baf-6370-47ec-9cb5-51acfc3d5d37/16612236611-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/8b104227-81c7-4a63-856a-77a3044d44d7/20466850716-1200.jpg"
   },
   "black-parade": {
     "edicao": "Reprise Records 9362-44427-2 · Europa, 20/10/2006",
@@ -543,7 +543,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/d09de1f8-0ad8-37cc-ac71-342890279916/41758125969-500.jpg",
     "verso": "https://coverartarchive.org/release/d09de1f8-0ad8-37cc-ac71-342890279916/1218859006-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2502573d-3af1-4914-95cf-80a71927cac0/37158940394-1200.jpg"
   },
   "black-sabbath": {
     "edicao": "Vertigo 847 903 VTY · Reino Unido, 13/02/1970",
@@ -565,7 +565,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/1713dddb-1894-4fae-8320-0584644501ec/44406580588-500.jpg",
       "https://coverartarchive.org/release/1713dddb-1894-4fae-8320-0584644501ec/44406581212-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/1713dddb-1894-4fae-8320-0584644501ec/44406583704-1200.jpg"
   },
   "bleed-american": {
     "edicao": "DreamWorks Records 450 348-2 · Europa, 2001",
@@ -573,7 +573,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/24e044c7-0f0d-367d-8ac9-5bd62f3023d8/13199746975-500.jpg",
     "verso": "https://coverartarchive.org/release/24e044c7-0f0d-367d-8ac9-5bd62f3023d8/13199748430-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/24e044c7-0f0d-367d-8ac9-5bd62f3023d8/13199750805-1200.jpg"
   },
   "blizzard-of-ozz": {
     "edicao": "Jet Records JET LP 234 · Reino Unido, 18/09/1980",
@@ -646,7 +646,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/51fe12d2-4adb-4e83-9dee-f33f7907bc48/39652140374-500.jpg",
     "verso": "https://coverartarchive.org/release/51fe12d2-4adb-4e83-9dee-f33f7907bc48/39652141709-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/189fcd86-27f0-4c60-9c7c-51c8eaf3668c/37324616874-1200.jpg"
   },
   "bluesman": {
     "edicao": "Brasil, 23/11/2018",
@@ -702,7 +702,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "selos": [
       "https://coverartarchive.org/release/4b4698bd-25c7-4635-96e2-178ae2d5cd3b/39102521120-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/82082eb8-19a0-4957-9a99-e8fda1bb6b88/46844459654-1200.jpg"
   },
   "bridge": {
     "edicao": "Columbia KCS 9914 · Estados Unidos, 26/01/1970",
@@ -724,7 +724,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/b08906fd-9e76-3ba0-bf07-23e0a59bbd30/33893988680-500.jpg",
       "https://coverartarchive.org/release/b08906fd-9e76-3ba0-bf07-23e0a59bbd30/33893988942-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/7408b3b8-a8c2-4147-891f-0497f02d31d3/33893964850-1200.jpg"
   },
   "british-steel": {
     "edicao": "Columbia JC 36443 · Estados Unidos, 14/04/1980",
@@ -743,7 +743,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/96cba92f-afeb-3637-8506-2d16d77a24cc/17589875101-500.jpg",
     "verso": "https://coverartarchive.org/release/96cba92f-afeb-3637-8506-2d16d77a24cc/17589875965-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/96cba92f-afeb-3637-8506-2d16d77a24cc/16549969477-1200.jpg"
   },
   "bunmi": {
     "edicao": "Brasil, 25/04/2025",
@@ -781,7 +781,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/0d792006-2ec3-461a-9e3d-34354223dbd4/7626425317-500.jpg",
     "verso": "https://coverartarchive.org/release/0d792006-2ec3-461a-9e3d-34354223dbd4/30854058138-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/0d792006-2ec3-461a-9e3d-34354223dbd4/30854056167-1200.jpg"
   },
   "cabeca-dinossauro": {
     "edicao": "Brasil, 06/1986",
@@ -789,7 +789,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/ffd89782-36ab-4ffe-b5d1-bc95bac8e658/11506667405-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/5b3a3f61-551d-49bf-b14c-b83b0aabee63/45980878603-1200.jpg"
   },
   "cancion-animal": {
     "edicao": "CBS CD-80436 · Argentina, 1990",
@@ -797,7 +797,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/43500162-0628-431f-90e4-8417eec3b6b5/43315476126-500.jpg",
     "verso": "https://coverartarchive.org/release/43500162-0628-431f-90e4-8417eec3b6b5/43315477124-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/bcdb0b46-7a86-448a-ad2d-22fa4d7793f5/43315462169-1200.jpg"
   },
   "cant-rush-greatness": {
     "edicao": "Columbia 19802839682 · Reino Unido, 24/01/2025",
@@ -829,7 +829,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/386ec7ec-d3de-42d4-b5ac-71a0b547d384/46116554876-500.jpg",
     "verso": "https://coverartarchive.org/release/386ec7ec-d3de-42d4-b5ac-71a0b547d384/16959125622-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/36876f89-c7fb-4b08-87ac-8f4f82bfd02e/39915858855-1200.jpg"
   },
   "carlos-erasmo": {
     "edicao": "Philips 6349 009 · Brasil, 1971",
@@ -856,7 +856,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/0f65a6cf-ca35-4ac5-901d-0928201f02d0/25388473220-500.jpg",
     "verso": "https://coverartarchive.org/release/0f65a6cf-ca35-4ac5-901d-0928201f02d0/25388475432-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/0d1379b2-6b9d-4a90-b122-0a5755a45143/8116158682-500.jpg"
   },
   "cartola-1976": {
     "edicao": "Discos Marcus Pereira 10029 · Brasil, 1994",
@@ -864,7 +864,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419699376-500.jpg",
     "verso": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419706109-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/55c58005-bc25-4599-9c64-7a8861b93663/45419700233-1200.jpg"
   },
   "cassia-acustico": {
     "edicao": "Mercury Records 73145488552 · Brasil, 2001",
@@ -872,7 +872,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/1adf6e49-e74c-444f-b005-af3dd69757e1/10496581130-500.jpg",
     "verso": "https://coverartarchive.org/release/1adf6e49-e74c-444f-b005-af3dd69757e1/44893396531-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/1adf6e49-e74c-444f-b005-af3dd69757e1/44893390309-1200.jpg"
   },
   "castelos": {
     "edicao": "Pirâmide Perdida Records · Brasil, 21/03/2016",
@@ -888,7 +888,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/4a6287d6-4f13-453d-901a-7b8e86cb6146/9105868424-500.jpg",
     "verso": "https://coverartarchive.org/release/4a6287d6-4f13-453d-901a-7b8e86cb6146/9105871467-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/edd92fb4-69a4-456b-8288-8e8c49909c5f/23270993699-1200.jpg"
   },
   "channel-orange": {
     "edicao": "Universal Music 06025 371 0232 · IN, 17/07/2012",
@@ -896,7 +896,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/4166a63b-94ad-4f47-83b7-3db323efe27d/15368657272-500.jpg",
     "verso": "https://coverartarchive.org/release/4166a63b-94ad-4f47-83b7-3db323efe27d/15368646627-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/4166a63b-94ad-4f47-83b7-3db323efe27d/15368648715-1200.jpg"
   },
   "chaos-ad": {
     "edicao": "Roadrunner Records RR 9000-1 · Europa, 01/09/1993",
@@ -947,7 +947,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/a40ad401-cc07-4158-8c58-05d30ce7db22/44796563226-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/14dd5d50-34b9-4488-b87f-a79b5a6b52f5/6051206869-500.jpg"
   },
   "clarity": {
     "edicao": "Capitol Records 0 6700 30198 2 8 · Estados Unidos, 23/02/1999",
@@ -955,7 +955,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/cad3c04b-0d25-4daa-8254-e4d65117f880/16977541773-500.jpg",
     "verso": "https://coverartarchive.org/release/cad3c04b-0d25-4daa-8254-e4d65117f880/16977543550-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/d028d783-e990-3456-87d3-978825425438/35688467241-1200.jpg"
   },
   "closer": {
     "edicao": "Factory FACT 25 · Reino Unido, 18/07/1980",
@@ -985,7 +985,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/9934977a-52d6-4744-a776-7fb49f1da9e6/5519186436-500.jpg",
     "verso": "https://coverartarchive.org/release/9934977a-52d6-4744-a776-7fb49f1da9e6/37676791832-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/9934977a-52d6-4744-a776-7fb49f1da9e6/37676792583-1200.jpg"
   },
   "college-dropout": {
     "edicao": "Roc‐A‐Fella Records 9862061 · Reino Unido, 16/02/2004",
@@ -993,7 +993,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/a6949d8e-c1eb-4eee-a670-680d28dd80e6/23663617531-500.jpg",
     "verso": "https://coverartarchive.org/release/a6949d8e-c1eb-4eee-a670-680d28dd80e6/4350079080-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/a6949d8e-c1eb-4eee-a670-680d28dd80e6/39888485309-1200.jpg"
   },
   "com-muito-louvor": {
     "edicao": "Brasil, 1999",
@@ -1017,7 +1017,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/e9c7cbfa-bc5a-3183-a01b-28ed5817164f/21521356369-500.jpg",
     "verso": "https://coverartarchive.org/release/e9c7cbfa-bc5a-3183-a01b-28ed5817164f/21521398295-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/e9c7cbfa-bc5a-3183-a01b-28ed5817164f/21521375971-1200.jpg"
   },
   "construcao": {
     "edicao": "Philips 6349 017 · Brasil, 1971",
@@ -1057,7 +1057,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "selos": [
       "https://coverartarchive.org/release/3c49f16c-1c91-4dbc-9c7d-8e3dc29409d0/31635877554-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/d9fb82f8-f441-470f-8fbc-a10e64b7efda/31687674626-1200.jpg"
   },
   "cowboy-carter": {
     "edicao": "Columbia 196588996016 · Canadá, 29/03/2024",
@@ -1068,7 +1068,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/08f116e1-e793-4a80-ab19-da9346f71f9d/38463236478-500.jpg",
       "https://coverartarchive.org/release/08f116e1-e793-4a80-ab19-da9346f71f9d/38463236973-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/63e4a862-0ccf-4555-9961-aa22ef973fab/38463204945-1200.jpg"
   },
   "crazysexycool": {
     "edicao": "LaFace Records 73008-26009-2 · Estados Unidos, 15/11/1994",
@@ -1076,7 +1076,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/821cfaab-a24e-4274-80d5-4b7eb96734f0/1925883052-500.jpg",
     "verso": "https://coverartarchive.org/release/821cfaab-a24e-4274-80d5-4b7eb96734f0/23544814086-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/55fe64ac-4688-4942-be1e-3be1c92dbb45/30673416450-1200.jpg"
   },
   "cross": {
     "edicao": "Because Music 2 298624 · Canadá, 15/06/2007",
@@ -1092,7 +1092,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/2d5626a5-0fea-4604-97bb-4778c5c1e52f/34543657647-500.jpg",
     "verso": "https://coverartarchive.org/release/2d5626a5-0fea-4604-97bb-4778c5c1e52f/34543665492-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2d5626a5-0fea-4604-97bb-4778c5c1e52f/34543660238-1200.jpg"
   },
   "cuban-linx": {
     "edicao": "Loud Records 07863 66663-2 · Estados Unidos, 01/08/1995",
@@ -1100,7 +1100,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/876f4c16-f0e1-40db-8586-87884d49b70d/9706279036-500.jpg",
     "verso": "https://coverartarchive.org/release/876f4c16-f0e1-40db-8586-87884d49b70d/9706279693-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/4c4711a7-30e0-4d58-a9bd-805ca270c1c2/44329154786-1200.jpg"
   },
   "culture": {
     "edicao": "300 Entertainment 559498-2 · Estados Unidos, 07/04/2017",
@@ -1116,7 +1116,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/f942ccca-07a9-45cd-8981-a0ad8f0dc788/11436206456-500.jpg",
     "verso": "https://coverartarchive.org/release/f942ccca-07a9-45cd-8981-a0ad8f0dc788/11436208670-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/f942ccca-07a9-45cd-8981-a0ad8f0dc788/39209787283-1200.jpg"
   },
   "da-lama": {
     "edicao": "Chaos 850.224/2-464476 · Brasil, 1994",
@@ -1135,7 +1135,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/60f8ff24-5d0a-454f-83d5-063d44487259/46328997425-500.jpg",
       "https://coverartarchive.org/release/60f8ff24-5d0a-454f-83d5-063d44487259/46328999123-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/60f8ff24-5d0a-454f-83d5-063d44487259/46329003264-1200.jpg"
   },
   "dangerous": {
     "edicao": "Epic E 48841 · Canadá, 1991",
@@ -1181,7 +1181,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/291a821a-f1f3-4205-9abe-4a037c2b76ad/5860290031-500.jpg",
     "verso": "https://coverartarchive.org/release/291a821a-f1f3-4205-9abe-4a037c2b76ad/10037518650-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/291a821a-f1f3-4205-9abe-4a037c2b76ad/10037519519-500.jpg"
   },
   "dedo-de-deus": {
     "edicao": "Graça Music 10.000 · Brasil, 26/10/2012",
@@ -1229,7 +1229,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/8838d557-42df-4ebd-88a4-f74cbc33e8f8/22584905643-500.jpg",
     "verso": "https://coverartarchive.org/release/8838d557-42df-4ebd-88a4-f74cbc33e8f8/42611076909-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/8838d557-42df-4ebd-88a4-f74cbc33e8f8/42611077473-1200.jpg"
   },
   "die-lit": {
     "edicao": "AWGE · mundo, 11/05/2018",
@@ -1267,7 +1267,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/ac7518c6-b630-4761-99c7-6a94cc35a594/7820967147-500.jpg",
       "https://coverartarchive.org/release/ac7518c6-b630-4761-99c7-6a94cc35a594/7820968059-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/ac7518c6-b630-4761-99c7-6a94cc35a594/7820967622-1200.jpg"
   },
   "disintegration": {
     "edicao": "Fiction FIXHP 14 · Reino Unido, 1990",
@@ -1319,7 +1319,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/4e19425f-8fe8-404d-9854-3bb8d6b24737/36797149911-500.jpg",
       "https://coverartarchive.org/release/4e19425f-8fe8-404d-9854-3bb8d6b24737/36797150262-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/df5d5875-0dba-4911-8f5c-6c33c7351ab8/43356802418-1200.jpg"
   },
   "dookie": {
     "edicao": "Reprise Records 9362-45529-1 · Europa, 1994",
@@ -1330,7 +1330,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/c27fe32a-361f-360e-9282-f3af07e54ee3/31192098860-500.jpg",
       "https://coverartarchive.org/release/c27fe32a-361f-360e-9282-f3af07e54ee3/31192099283-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/20fef8d3-72b5-369a-9712-ad0b1ee6d226/7379252600-500.jpg"
   },
   "doolittle": {
     "edicao": "4AD CAD 905 · Reino Unido, 17/04/1989",
@@ -1341,7 +1341,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/65bc867d-51e1-472a-a296-7d66d317006b/22720288168-500.jpg",
       "https://coverartarchive.org/release/65bc867d-51e1-472a-a296-7d66d317006b/22720288799-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/7490a74b-17c6-4c89-b5f8-19df5e8b9de3/33883584698-1200.jpg"
   },
   "dos-predios": {
     "edicao": "Supernova Entertainment · Brasil, 18/11/2022",
@@ -1357,7 +1357,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/db4baedf-bfe1-4e04-b359-99761f1b3deb/30211741092-500.jpg",
     "verso": "https://coverartarchive.org/release/db4baedf-bfe1-4e04-b359-99761f1b3deb/8671148714-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2e471ef7-c0be-4cb0-9f56-fb9505b7da70/31139647717-1200.jpg"
   },
   "ds2": {
     "edicao": "Epic 88875125832 · Estados Unidos, 17/07/2015",
@@ -1403,7 +1403,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd/829521842-500.jpg",
     "verso": "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd/5769317885-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/87888070-1b25-4830-aebc-dee490058b74/24258466600-1200.jpg"
   },
   "dusty-in-memphis": {
     "edicao": "Atlantic SD 8214 · Estados Unidos, 31/03/1969",
@@ -1411,7 +1411,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/e80f0213-a747-4d14-b5ce-114519e2f00d/8215823884-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/82cf1a2f-d6b8-475a-981c-758ceeacb853/13873148447-1200.jpg"
   },
   "edna": {
     "edicao": "Relentless Records · mundo, 09/10/2020",
@@ -1446,7 +1446,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/fba00637-79c1-441f-aeaf-3668ac928c5d/46161566670-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/0c2f3dd6-f567-4bd9-b9a9-636d283f068b/40469405770-1200.jpg"
   },
   "ella-louis": {
     "edicao": "His Master’s Voice CLP 1098 · Reino Unido, 1956",
@@ -1479,7 +1479,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/76bd6217-5f4a-4402-ab0d-9e859b2efdb6/23572069313-500.jpg",
       "https://coverartarchive.org/release/76bd6217-5f4a-4402-ab0d-9e859b2efdb6/23572069881-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/76bd6217-5f4a-4402-ab0d-9e859b2efdb6/23572065982-1200.jpg"
   },
   "enema": {
     "edicao": "MCA Records MCADE-11950 · Estados Unidos, 01/06/1999",
@@ -1487,7 +1487,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/15e89935-10db-3067-a784-e52d2e51d3ec/27050509281-500.jpg",
     "verso": "https://coverartarchive.org/release/15e89935-10db-3067-a784-e52d2e51d3ec/27050510713-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/464cdce3-6b8c-4736-93a8-9a39c01090ee/5062250397-1200.jpg"
   },
   "engenheiros-acustico": {
     "edicao": "Universal Music Ltda. 60249821995 · Brasil, 29/11/2004",
@@ -1495,7 +1495,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/91ee4f28-07c9-4657-80e8-9885a9575375/44799459551-500.jpg",
     "verso": "https://coverartarchive.org/release/91ee4f28-07c9-4657-80e8-9885a9575375/36047980054-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/91ee4f28-07c9-4657-80e8-9885a9575375/44799460338-1200.jpg"
   },
   "estudando-o-samba": {
     "edicao": "Continental 1-01-404-123 · Brasil, 1976",
@@ -1538,7 +1538,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/14bf5438-ac55-4ceb-9faa-7eefa73b875f/42175039031-500.jpg",
     "verso": "https://coverartarchive.org/release/14bf5438-ac55-4ceb-9faa-7eefa73b875f/42175044076-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/14bf5438-ac55-4ceb-9faa-7eefa73b875f/42175049103-1200.jpg"
   },
   "exodus": {
     "edicao": "Island ILP 33 · GT, 1977",
@@ -1573,7 +1573,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/7c3bfafa-e202-312b-9a67-b925db8f2efe/1226051957-500.jpg",
     "verso": "https://coverartarchive.org/release/7c3bfafa-e202-312b-9a67-b925db8f2efe/39406958119-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/7c3bfafa-e202-312b-9a67-b925db8f2efe/39406934343-1200.jpg"
   },
   "falso-brilhante": {
     "edicao": "Philips 6349.159 · Brasil, 1976",
@@ -1633,7 +1633,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/64be345e-f123-386c-b5b1-2d16612185b8/14708422375-500.jpg",
       "https://coverartarchive.org/release/64be345e-f123-386c-b5b1-2d16612185b8/14708424101-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/ce74eeee-8e30-34db-addd-5ea135500e2e/5835271408-500.jpg"
   },
   "finally-rich": {
     "edicao": "Glory Boyz Entertainment B0017838-02 · Estados Unidos, 18/12/2012",
@@ -1668,7 +1668,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/d1f1bd0b-5f5f-4a02-b7bc-eb02d00bccfd/28017809650-500.jpg",
       "https://coverartarchive.org/release/d1f1bd0b-5f5f-4a02-b7bc-eb02d00bccfd/28017810607-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/d1f1bd0b-5f5f-4a02-b7bc-eb02d00bccfd/28017808838-1200.jpg"
   },
   "folsom": {
     "edicao": "Columbia CS 9639 · Estados Unidos, 1968",
@@ -1676,7 +1676,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/89efce77-e3a9-4a7d-8be7-0eadfbdfa28e/8646500828-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/af01cc68-ce75-4ac4-bfe3-da7e3d63e92a/28501286580-1200.jpg"
   },
   "for-emma": {
     "edicao": "[no label] · Estados Unidos, 08/07/2007",
@@ -1684,7 +1684,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/f2d4a53b-0612-48e2-a09c-02489ae27a51/11344065108-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/10363dd8-ddda-3318-a0a6-1c157aa2ea91/19126547772-1200.jpg"
   },
   "franz-ferdinand": {
     "edicao": "Domino WIGCD136 · Reino Unido, 09/02/2004",
@@ -1692,7 +1692,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/fe44f756-6566-4bd9-be62-3601ea3a11c1/2107299479-500.jpg",
     "verso": "https://coverartarchive.org/release/fe44f756-6566-4bd9-be62-3601ea3a11c1/2107302991-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/fe44f756-6566-4bd9-be62-3601ea3a11c1/34695012784-1200.jpg"
   },
   "freudian": {
     "edicao": "Golden Child Recordings · AF, 25/08/2017",
@@ -1716,7 +1716,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/53a9fa24-8648-4623-9217-ed91434217e7/25676215068-500.jpg",
     "verso": "https://coverartarchive.org/release/53a9fa24-8648-4623-9217-ed91434217e7/25676215997-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/532d8ac1-6949-458b-a1e9-51a78867acbe/21018786859-1200.jpg"
   },
   "fundo-de-quintal": {
     "edicao": "RGE 3080094 · Brasil, 1980",
@@ -1761,7 +1761,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/3914ae8e-3b64-3a5b-bc37-9ff5dddf367d/31352547310-500.jpg",
     "verso": "https://coverartarchive.org/release/3914ae8e-3b64-3a5b-bc37-9ff5dddf367d/31352549548-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/3914ae8e-3b64-3a5b-bc37-9ff5dddf367d/31352552043-1200.jpg"
   },
   "getz-gilberto": {
     "edicao": "Verve V-8623 · Estados Unidos, 1966",
@@ -1769,7 +1769,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/e4c34a74-0e38-4685-9447-1cae00f27aba/24589143604-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/81e3d6d7-d6c5-4b9c-88e5-31e99a9f79bc/33115881642-1200.jpg"
   },
   "gkmc": {
     "edicao": "Aftermath Entertainment B0017695-01 · Europa, 22/10/2012",
@@ -1791,7 +1791,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/bb158150-d5de-4df0-9810-ffa1f0d391be/41164416125-500.jpg",
       "https://coverartarchive.org/release/bb158150-d5de-4df0-9810-ffa1f0d391be/41164416561-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/45bbde2e-bfc1-48c6-8b58-491348cd5459/42007736928-1200.jpg"
   },
   "goiania": {
     "edicao": "mundo, 08/05/2007",
@@ -1837,7 +1837,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/ecba98a1-8831-37ec-8756-5d8e006884a1/24008507233-500.jpg",
     "verso": "https://coverartarchive.org/release/ecba98a1-8831-37ec-8756-5d8e006884a1/2794911981-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/b2f862e5-a1f3-475d-85a1-6cb1160286aa/13979213252-500.jpg"
   },
   "graceland": {
     "edicao": "Warner Bros. Records 925 447-1 · Europa, 29/08/1986",
@@ -1945,7 +1945,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/69b4db43-519d-4621-a72f-30f8d30c2158/8316263548-500.jpg",
     "verso": "https://coverartarchive.org/release/69b4db43-519d-4621-a72f-30f8d30c2158/15507298070-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/69b4db43-519d-4621-a72f-30f8d30c2158/40725189966-1200.jpg"
   },
   "hit-me-hard": {
     "edicao": "Darkroom Records 602465223651 · Estados Unidos, 17/05/2024",
@@ -1975,7 +1975,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/cc820240-3198-4348-868f-95f1cd39bf99/32796928109-500.jpg",
     "verso": "https://coverartarchive.org/release/cc820240-3198-4348-868f-95f1cd39bf99/16204531695-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/4892cf96-65eb-4df6-a3f3-f764b6f7e2f4/42038925113-1200.jpg"
   },
   "homework": {
     "edicao": "Virgin V 2821 · França, 20/01/1997",
@@ -1986,7 +1986,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/770b9b80-10e1-4297-b1fd-46ad0dbb0305/1148997329-500.jpg",
       "https://coverartarchive.org/release/770b9b80-10e1-4297-b1fd-46ad0dbb0305/1148998921-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/647d7016-2683-42c6-b027-83114a7c3eec/40725273241-1200.jpg"
   },
   "homogenic": {
     "edicao": "One Little Indian Records TPLP71 · Reino Unido, 22/09/1997",
@@ -2013,7 +2013,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/f5ee7a25-0121-432b-8ac2-0cdf3e714c2a/35380678721-500.jpg",
     "verso": "https://coverartarchive.org/release/f5ee7a25-0121-432b-8ac2-0cdf3e714c2a/39548946523-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/f5ee7a25-0121-432b-8ac2-0cdf3e714c2a/35380679949-1200.jpg"
   },
   "hounds-of-love": {
     "edicao": "EMI 062 24 03841 · Alemanha, 1985",
@@ -2065,7 +2065,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/bdd588de-7058-481b-bbe8-cf0c56e485c7/32282411850-500.jpg",
       "https://coverartarchive.org/release/bdd588de-7058-481b-bbe8-cf0c56e485c7/32282412233-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/bdd588de-7058-481b-bbe8-cf0c56e485c7/32282414090-1200.jpg"
   },
   "i-never-loved": {
     "edicao": "Atlantic 8139 · Estados Unidos, 10/03/1967",
@@ -2087,7 +2087,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/315efa21-43fc-4dd4-afeb-ccfa56824154/34159209695-500.jpg",
       "https://coverartarchive.org/release/315efa21-43fc-4dd4-afeb-ccfa56824154/34159210085-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/56fecf75-697b-30a9-99db-979651401e61/10868639979-500.jpg"
   },
   "igor": {
     "edicao": "Columbia 19075965221 · Europa, 24/10/2019",
@@ -2098,7 +2098,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/a8a67012-0aa4-4a41-a9d7-f1c4f32414c3/24712111801-500.jpg",
       "https://coverartarchive.org/release/a8a67012-0aa4-4a41-a9d7-f1c4f32414c3/24712112359-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/dafab458-d6dd-4150-89df-bbc9a335d1ad/29680508130-1200.jpg"
   },
   "illinois": {
     "edicao": "Asthmatic Kitty Records AKR 014 · Estados Unidos, 05/07/2005",
@@ -2136,7 +2136,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/23a92dc8-d233-4f5b-96a4-a5e76000c174/39962825055-500.jpg",
     "verso": "https://coverartarchive.org/release/23a92dc8-d233-4f5b-96a4-a5e76000c174/14247337709-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/23a92dc8-d233-4f5b-96a4-a5e76000c174/18315461389-1200.jpg"
   },
   "in-rainbows": {
     "edicao": "_Xurbia_Xendless Limited CDS_X_X001 · Reino Unido, 03/12/2007",
@@ -2158,7 +2158,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/5156ea9f-eb54-4258-bbf0-e3af9219de1f/31715468246-500.jpg",
       "https://coverartarchive.org/release/5156ea9f-eb54-4258-bbf0-e3af9219de1f/31715471381-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/5156ea9f-eb54-4258-bbf0-e3af9219de1f/31715427614-1200.jpg"
   },
   "in-the-flat-field": {
     "edicao": "4AD CAD 13 · Reino Unido, 10/1980",
@@ -2177,7 +2177,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/0fd0ff67-798e-4c33-b625-8e1c7ed95858/4144242918-500.jpg",
     "verso": "https://coverartarchive.org/release/0fd0ff67-798e-4c33-b625-8e1c7ed95858/4144248529-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/5cdb03e2-1abf-4030-b18e-1824a31a25c0/18756588901-1200.jpg"
   },
   "inri": {
     "edicao": "Cogumelo Records COG007 · Brasil, 08/1987",
@@ -2193,7 +2193,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/17fb437a-437f-3153-8bc6-3e6135032d03/1613909539-500.jpg",
     "verso": "https://coverartarchive.org/release/17fb437a-437f-3153-8bc6-3e6135032d03/6495363990-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/17fb437a-437f-3153-8bc6-3e6135032d03/6495346827-1200.jpg"
   },
   "iowa": {
     "edicao": "Roadrunner Records 12 085642 · Europa, 21/08/2001",
@@ -2201,7 +2201,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/c0362c71-eb6c-4ade-bc26-ae65653e446a/33299884705-500.jpg",
     "verso": "https://coverartarchive.org/release/c0362c71-eb6c-4ade-bc26-ae65653e446a/33299885240-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/ed4c58a0-7c8e-4819-a59d-48724612b8c6/35492269135-1200.jpg"
   },
   "is-this-it": {
     "edicao": "Legacy 19658801691 · Europa, 12/01/2024",
@@ -2219,7 +2219,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/cfca57c0-eac4-4d85-9a3f-e19e05e78aed/29049611396-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/1f1784aa-e063-4c6e-8921-2f6911151d64/19862309067-1200.jpg"
   },
   "ivete-mtv": {
     "edicao": "Universal Music Ltda. 60249816564 · Brasil, 13/04/2004",
@@ -2246,7 +2246,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/7b92061b-fe0b-4075-b6ec-ed7235d7de3c/29113099336-500.jpg",
     "verso": "https://coverartarchive.org/release/7b92061b-fe0b-4075-b6ec-ed7235d7de3c/29113106089-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/1a30e917-f69c-4c6f-b5b8-67bea4bbadb9/39379851420-1200.jpg"
   },
   "jeffery": {
     "edicao": "300 Entertainment · mundo, 26/08/2016",
@@ -2262,7 +2262,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/4f13c303-4f76-3991-88bd-13806a42edb2/3507973705-500.jpg",
     "verso": "https://coverartarchive.org/release/4f13c303-4f76-3991-88bd-13806a42edb2/3507976403-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2579bfbb-3872-4599-97d2-b665b4df3e0d/34013915906-1200.jpg"
   },
   "jolene": {
     "edicao": "RCA Victor APL1-0473 · Estados Unidos, 04/02/1974",
@@ -2281,7 +2281,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/01e24fc2-2e8a-47ab-830f-f42c4f160adf/16389685818-500.jpg",
       "https://coverartarchive.org/release/01e24fc2-2e8a-47ab-830f-f42c4f160adf/16389686531-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/01e24fc2-2e8a-47ab-830f-f42c4f160adf/16389684266-500.jpg"
   },
   "journey-satchidananda": {
     "edicao": "ABC Records AS 9023 · Estados Unidos, 1971",
@@ -2289,7 +2289,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/2efc9b51-ab8a-3b10-883d-5821a6da989e/18788031122-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/8a76dc90-3e70-410d-9d45-374b9d210e9d/22212622239-1200.jpg"
   },
   "juju": {
     "edicao": "Polydor 2383 610 · Reino Unido, 1981",
@@ -2311,7 +2311,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/769fd085-b0bf-4692-9adf-7b51103bdf75/15676492757-500.jpg",
       "https://coverartarchive.org/release/769fd085-b0bf-4692-9adf-7b51103bdf75/15676493168-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/769fd085-b0bf-4692-9adf-7b51103bdf75/15676495078-500.jpg"
   },
   "karma": {
     "edicao": "impulse! AS-9181 · Estados Unidos, 1969",
@@ -2330,7 +2330,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/6c4ac341-0253-4d80-a9c9-311cd157fd46/20652318629-500.jpg",
     "verso": "https://coverartarchive.org/release/6c4ac341-0253-4d80-a9c9-311cd157fd46/20652308997-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/6c4ac341-0253-4d80-a9c9-311cd157fd46/20652312282-1200.jpg"
   },
   "keeper-ii": {
     "edicao": "Noise International N 0117-1 · Alemanha, 1988",
@@ -2359,7 +2359,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/a4ce56c4-19e6-4f3f-86ca-be9967a9586f/6298131173-500.jpg",
     "verso": "https://coverartarchive.org/release/a4ce56c4-19e6-4f3f-86ca-be9967a9586f/6298134399-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/a4ce56c4-19e6-4f3f-86ca-be9967a9586f/44893621722-1200.jpg"
   },
   "kill-em-all": {
     "edicao": "Megaforce Records MRI 069 · Estados Unidos, 25/07/1983",
@@ -2381,7 +2381,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/bee5e0cd-1767-4a8e-9578-6455e87ba60b/32954424374-500.jpg",
       "https://coverartarchive.org/release/bee5e0cd-1767-4a8e-9578-6455e87ba60b/31419485483-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/353021d1-3d84-4f17-9fe4-66788d785a9d/31640107152-1200.jpg"
   },
   "king-delta": {
     "edicao": "Columbia CL 1654 · Estados Unidos, 1961",
@@ -2397,7 +2397,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/dbb81a1a-9913-4866-9da5-3bf8ca7ebf70/2272337553-500.jpg",
     "verso": "https://coverartarchive.org/release/dbb81a1a-9913-4866-9da5-3bf8ca7ebf70/2961507025-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/dbb81a1a-9913-4866-9da5-3bf8ca7ebf70/2961530531-1200.jpg"
   },
   "krig-ha": {
     "edicao": "Philips 6349 078 · Brasil, 21/07/1973",
@@ -2424,7 +2424,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/8d251b49-82c6-48c1-93ab-da23ea114475/16981781506-500.jpg",
     "verso": "https://coverartarchive.org/release/8d251b49-82c6-48c1-93ab-da23ea114475/16981803569-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/fcdeed0f-4c5d-41b6-b7ae-9fa93bf3e9dc/45107453022-1200.jpg"
   },
   "ladrao": {
     "edicao": "Brasil, 13/03/2019",
@@ -2462,7 +2462,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/d6f9a7a4-d291-44a5-be15-66101e094190/5638377094-500.jpg",
     "verso": "https://coverartarchive.org/release/d6f9a7a4-d291-44a5-be15-66101e094190/5638374855-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/d6f9a7a4-d291-44a5-be15-66101e094190/32835284881-1200.jpg"
   },
   "leandro-leonardo-4": {
     "edicao": "Chantecler 2.07.405.335 · Brasil, 1990",
@@ -2500,7 +2500,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/0914d44a-c33e-3d75-ad42-38bb710360e1/25078456881-500.jpg",
       "https://coverartarchive.org/release/0914d44a-c33e-3d75-ad42-38bb710360e1/25078457286-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/01ad8c74-de8b-40f7-a7ad-e21ed3149e39/28213704713-1200.jpg"
   },
   "led-zeppelin-iv": {
     "edicao": "Atlantic 2401 012 · Reino Unido, 08/11/1971",
@@ -2511,7 +2511,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/a68e5783-c5d0-4e3b-ad50-2b3dca1e6d80/25082001341-500.jpg",
       "https://coverartarchive.org/release/a68e5783-c5d0-4e3b-ad50-2b3dca1e6d80/25082008306-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/7ccc3023-3ea3-47b1-b6d5-0b74bd9d92ac/29388323036-1200.jpg"
   },
   "leftism": {
     "edicao": "Hard Hands HANDCD2 · Reino Unido, 30/01/1995",
@@ -2519,7 +2519,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/b1d94363-3005-4728-a409-990ae362bb32/38445815618-500.jpg",
     "verso": "https://coverartarchive.org/release/b1d94363-3005-4728-a409-990ae362bb32/23564838385-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/b1d94363-3005-4728-a409-990ae362bb32/38445818975-1200.jpg"
   },
   "legiao-acustico": {
     "edicao": "EMI 368 521505-2 · Brasil, 23/06/1999",
@@ -2535,7 +2535,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/f457c3e1-0d98-4904-9d9e-a085bc5b232b/13529724362-500.jpg",
     "verso": "https://coverartarchive.org/release/f457c3e1-0d98-4904-9d9e-a085bc5b232b/13529728413-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/f457c3e1-0d98-4904-9d9e-a085bc5b232b/17150626514-1200.jpg"
   },
   "leonard-cohen": {
     "edicao": "CBS S 63241 · Holanda, 1968",
@@ -2581,7 +2581,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/3d66e05a-e33f-4d4b-9411-ff9e228e97b3/42827758109-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/482c0b5f-4f48-42da-bf66-93c559a86d37/36459694610-1200.jpg"
   },
   "like-a-prayer": {
     "edicao": "Sire Records 9 25844-1 · Estados Unidos, 03/1989",
@@ -2608,7 +2608,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/4c884d96-8e0e-34cf-8f75-b6db47687d5f/5510611132-500.jpg",
     "verso": "https://coverartarchive.org/release/4c884d96-8e0e-34cf-8f75-b6db47687d5f/24079852044-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/0364504e-544d-43c1-ae8b-8d905a48c0d6/39201275609-1200.jpg"
   },
   "loki": {
     "edicao": "Universal Music Ltda. · mundo, 01/01/1974",
@@ -2616,7 +2616,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/2cfb61ec-cf79-4c61-84f9-14a12e83a4b6/44908364120-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/1bbf1c25-58ef-4139-b0ab-937ac91aabf6/37878491506-1200.jpg"
   },
   "london-calling": {
     "edicao": "CBS CBS CLASH 3 · Reino Unido, 14/12/1979",
@@ -2706,7 +2706,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/63747b49-c817-4688-a3c3-c6b534672f3e/8559758886-500.jpg",
     "verso": "https://coverartarchive.org/release/63747b49-c817-4688-a3c3-c6b534672f3e/9900454869-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/4c6ba9ff-95ee-4a28-abc3-6755d6d1972d/34825057372-1200.jpg"
   },
   "luv-is-rage-2": {
     "edicao": "Atlantic 564914-1 · Estados Unidos, 12/01/2018",
@@ -2750,7 +2750,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/a5c77262-617b-43dd-947e-e5ff9e938e49/26972658045-500.jpg",
       "https://coverartarchive.org/release/a5c77262-617b-43dd-947e-e5ff9e938e49/26972663717-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/fb4313f3-ee7a-4176-8dc8-1cc6ac4cc8bc/44412772647-1200.jpg"
   },
   "maggot-brain": {
     "edicao": "Westbound Records SEW 002 · Reino Unido, 2023",
@@ -2772,7 +2772,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/6ed3e250-d338-4cee-af5d-8e535d59d398/7728328739-500.jpg",
       "https://coverartarchive.org/release/6ed3e250-d338-4cee-af5d-8e535d59d398/7728330038-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2ab5aa4b-5fae-4a4a-bc24-b7a7da1e2d95/28656713626-1200.jpg"
   },
   "mala-in-cuba": {
     "edicao": "Beat Records BRC-348 · Japão, 08/09/2012",
@@ -2788,7 +2788,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/9afdbf41-9cfb-4318-9bab-0d67c5973958/18297764373-500.jpg",
     "verso": "https://coverartarchive.org/release/9afdbf41-9cfb-4318-9bab-0d67c5973958/5743448813-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/9afdbf41-9cfb-4318-9bab-0d67c5973958/28583146239-1200.jpg"
   },
   "man-machine": {
     "edicao": "Kling Klang 1C 085-32 843 · Alemanha, 05/1978",
@@ -2815,7 +2815,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/49f0d3e2-633d-4cdd-9bc6-f3a6ea18bf4d/9018048466-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/b65d06fb-497b-424e-b71e-6df3e8cab338/43871188506-1200.jpg"
   },
   "marquee-moon": {
     "edicao": "Elektra 7E-1098 · Estados Unidos, 08/02/1977",
@@ -2834,7 +2834,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/69ab7dcb-5a76-4b5a-9d7b-76056568c0a7/45032555206-500.jpg",
     "verso": "https://coverartarchive.org/release/69ab7dcb-5a76-4b5a-9d7b-76056568c0a7/45032554902-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/8d2661e7-fd4a-3ea6-b4d1-0bc720115744/37392790531-1200.jpg"
   },
   "master-of-puppets": {
     "edicao": "Elektra 9 60439-1 · Estados Unidos, 03/03/1986",
@@ -2856,7 +2856,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/ad6c6b58-23bd-471d-bafa-bf0e2b3f2636/5254305244-500.jpg",
       "https://coverartarchive.org/release/ad6c6b58-23bd-471d-bafa-bf0e2b3f2636/5254305928-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/99957b23-c544-4769-be7b-149ae529dde2/9704665911-1200.jpg"
   },
   "mbdtf": {
     "edicao": "Roc‐A‐Fella Records B0014695-00 · Estados Unidos, 22/11/2010",
@@ -2864,7 +2864,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/cd7d8c81-d519-4149-8cd0-ade722ad19b9/43101718405-500.jpg",
     "verso": "https://coverartarchive.org/release/cd7d8c81-d519-4149-8cd0-ade722ad19b9/43101719130-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/cd7d8c81-d519-4149-8cd0-ade722ad19b9/43101720896-1200.jpg"
   },
   "me-against-the-world": {
     "edicao": "Atlantic 92399-1 · Estados Unidos, 14/03/1995",
@@ -2891,7 +2891,8 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/0024c5d8-8b54-459f-ab43-afeab54030a8/17054895075-500.jpg",
     "verso": "https://coverartarchive.org/release/0024c5d8-8b54-459f-ab43-afeab54030a8/17055289684-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/0024c5d8-8b54-459f-ab43-afeab54030a8/17054900963-1200.jpg",
+    "dentroDir": "https://coverartarchive.org/release/0024c5d8-8b54-459f-ab43-afeab54030a8/17054907790-1200.jpg"
   },
   "metallica-black": {
     "edicao": "Elektra 9 61113-2 · Estados Unidos, 12/08/1991",
@@ -2899,7 +2900,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/69a8ca83-a182-3375-a702-a30e216748c9/26627053703-500.jpg",
     "verso": "https://coverartarchive.org/release/69a8ca83-a182-3375-a702-a30e216748c9/32141318487-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/69a8ca83-a182-3375-a702-a30e216748c9/21794169125-1200.jpg"
   },
   "meteora": {
     "edicao": "Machine Shop Recordings 48186-1 · Estados Unidos, 2003",
@@ -2910,7 +2911,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/981a5014-5823-4d76-9b4e-177341cf712b/34318329237-500.jpg",
       "https://coverartarchive.org/release/981a5014-5823-4d76-9b4e-177341cf712b/34318329582-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/981a5014-5823-4d76-9b4e-177341cf712b/34318328978-1200.jpg"
   },
   "meu-maior-prazer": {
     "edicao": "MK Publicitá 108.578 · Brasil, 1996",
@@ -2929,7 +2930,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/4c203600-7998-4f15-bf3d-3a8f00f3dfa8/45203496771-500.jpg",
       "https://coverartarchive.org/release/4c203600-7998-4f15-bf3d-3a8f00f3dfa8/45203497132-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/8216e949-45ba-441c-aa2f-97cbf77da9bc/9820707107-500.jpg"
   },
   "midwest-princess": {
     "edicao": "Amusement Records 00602458321340 · Europa, 22/09/2023",
@@ -2937,7 +2938,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/a5e1bfda-9af8-4630-a96b-b97947b6cefc/42116615018-500.jpg",
     "verso": "https://coverartarchive.org/release/a5e1bfda-9af8-4630-a96b-b97947b6cefc/42116616771-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/a5e1bfda-9af8-4630-a96b-b97947b6cefc/42116616280-1200.jpg"
   },
   "mingus-ah-um": {
     "edicao": "Columbia CS 8171 · Estados Unidos, 1959",
@@ -2956,7 +2957,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/4f931a2b-98eb-49bb-94b7-0ec62dcfe644/5356827241-500.jpg",
     "verso": "https://coverartarchive.org/release/4f931a2b-98eb-49bb-94b7-0ec62dcfe644/5356850189-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/4f931a2b-98eb-49bb-94b7-0ec62dcfe644/5356828685-1200.jpg"
   },
   "moon-safari": {
     "edicao": "Source 7243 8 44978 1 1 · Europa, 1998",
@@ -2967,7 +2968,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/8d88d214-9008-47e2-a2ce-893acda760a5/34557135086-500.jpg",
       "https://coverartarchive.org/release/8d88d214-9008-47e2-a2ce-893acda760a5/34557135540-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/badb712e-ab89-49a9-a690-de746d555c8f/45270613613-1200.jpg"
   },
   "mordeu": {
     "edicao": "Laboratório Fantasma [none] · Brasil, 01/05/2009",
@@ -2983,7 +2984,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/ed286309-6e64-48e3-835b-61aaf86cdb86/39250165476-500.jpg",
     "verso": "https://coverartarchive.org/release/ed286309-6e64-48e3-835b-61aaf86cdb86/32451259245-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/ed286309-6e64-48e3-835b-61aaf86cdb86/32458185078-1200.jpg"
   },
   "mothership": {
     "edicao": "Casablanca Records NBLP 7022 · Estados Unidos, 1975",
@@ -3010,7 +3011,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/e940cc84-d063-49e5-ad38-8fc1fd46b9ab/32873641531-500.jpg",
     "verso": "https://coverartarchive.org/release/e940cc84-d063-49e5-ad38-8fc1fd46b9ab/32873644603-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/e940cc84-d063-49e5-ad38-8fc1fd46b9ab/32873648173-1200.jpg"
   },
   "mulatu-of-ethiopia": {
     "edicao": "Worthy Records W-1020 · Estados Unidos, 1972",
@@ -3064,7 +3065,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/cd1ed27f-9d32-3c0d-8b71-657ce0b30889/5969546697-500.jpg",
     "verso": "https://coverartarchive.org/release/cd1ed27f-9d32-3c0d-8b71-657ce0b30889/5969523525-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/cd1ed27f-9d32-3c0d-8b71-657ce0b30889/5969525858-1200.jpg"
   },
   "nation-of-millions": {
     "edicao": "Def Jam Recordings BFW 44303 · Estados Unidos, 28/06/1988",
@@ -3097,7 +3098,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/006cb56d-6eff-4b7d-853f-ecd2db97f3b2/31428900589-500.jpg",
       "https://coverartarchive.org/release/006cb56d-6eff-4b7d-853f-ecd2db97f3b2/31428901803-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/7fcef9db-4772-4960-8bd3-cbad0d5432ca/32531949149-1200.jpg"
   },
   "night-at-the-opera": {
     "edicao": "EMI 0C 066 ∘ 97176 · Reino Unido, 21/11/1975",
@@ -3116,7 +3117,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/79a304b8-b5bc-4a61-82ac-6865cc67ee22/5453504019-500.jpg",
     "verso": "https://coverartarchive.org/release/79a304b8-b5bc-4a61-82ac-6865cc67ee22/997671055-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/57e8de8c-9386-49b8-bd67-d2997c477414/22288521855-1200.jpg"
   },
   "no-na-orelha": {
     "edicao": "Brasil, 25/04/2011",
@@ -3170,7 +3171,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/def4619f-0de9-4b13-b3c3-0e2049f39bfd/11969760815-500.jpg",
     "verso": "https://coverartarchive.org/release/def4619f-0de9-4b13-b3c3-0e2049f39bfd/11969762170-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/def4619f-0de9-4b13-b3c3-0e2049f39bfd/26576906684-1200.jpg"
   },
   "nx-zero": {
     "edicao": "Universal Music Ltda. · mundo, 23/08/2011",
@@ -3186,7 +3187,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/c640497b-3857-3539-9f43-3ed77f99fd88/7359463008-500.jpg",
     "verso": "https://coverartarchive.org/release/c640497b-3857-3539-9f43-3ed77f99fd88/7361194141-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/3c5aeaf3-49df-3d63-9829-3a1eede0b9e9/6670321135-500.jpg"
   },
   "off-the-wall": {
     "edicao": "Epic 25·3P-149 · Japão, 1979",
@@ -3197,7 +3198,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/013d3033-ba85-4bfb-84be-f117db777452/28673982761-500.jpg",
       "https://coverartarchive.org/release/013d3033-ba85-4bfb-84be-f117db777452/28673985337-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/730be8cf-eafc-3267-8f49-668d25b71a94/5889693407-1200.jpg"
   },
   "ok-computer": {
     "edicao": "Parlophone NODATA 02 · Reino Unido, 16/06/1997",
@@ -3216,7 +3217,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/b08d747a-0345-4734-8513-19642e895aed/8949535562-500.jpg",
     "verso": "https://coverartarchive.org/release/b08d747a-0345-4734-8513-19642e895aed/26163033727-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/b08d747a-0345-4734-8513-19642e895aed/26163010653-1200.jpg"
   },
   "one-in-a-million": {
     "edicao": "Atlantic 92715-2 · Estados Unidos, 27/08/1996",
@@ -3224,7 +3225,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/fd5b992e-23fa-3a3d-9422-772bedae2ab3/10355273764-500.jpg",
     "verso": "https://coverartarchive.org/release/fd5b992e-23fa-3a3d-9422-772bedae2ab3/10355274152-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/fd5b992e-23fa-3a3d-9422-772bedae2ab3/46885346062-1200.jpg"
   },
   "oracular": {
     "edicao": "Columbia 88697195122 · Reino Unido, 10/03/2008",
@@ -3301,7 +3302,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/c4944da6-84d6-498a-9aaa-94687305c8c2/1190824139-500.jpg",
     "verso": "https://coverartarchive.org/release/c4944da6-84d6-498a-9aaa-94687305c8c2/38621850911-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/c4944da6-84d6-498a-9aaa-94687305c8c2/38621851534-1200.jpg"
   },
   "perola-negra": {
     "edicao": "Philips 6349.067 · Brasil, 1973",
@@ -3334,7 +3335,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/3eb5ec18-4f0f-4daf-b9cd-ae21bb867e05/29060822958-500.jpg",
       "https://coverartarchive.org/release/3eb5ec18-4f0f-4daf-b9cd-ae21bb867e05/29060824026-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/3eb5ec18-4f0f-4daf-b9cd-ae21bb867e05/29060807829-1200.jpg"
   },
   "pink-moon": {
     "edicao": "Island ILPS 9184 · Reino Unido, 25/02/1972",
@@ -3353,7 +3354,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/07833ad1-9638-3127-804a-e5a7d4e2ad21/21431672281-500.jpg",
     "verso": "https://coverartarchive.org/release/07833ad1-9638-3127-804a-e5a7d4e2ad21/21431673057-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/025d4f1a-2e0a-3e0e-9808-f91f77340cf4/41214968260-1200.jpg"
   },
   "please-please-me": {
     "edicao": "Parlophone PMC 1202 · Reino Unido, 22/03/1963",
@@ -3426,7 +3427,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/2a7efb0f-cce9-41e8-bf09-78ebef089e20/5330409808-500.jpg",
     "verso": "https://coverartarchive.org/release/2a7efb0f-cce9-41e8-bf09-78ebef089e20/6190666561-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2a7efb0f-cce9-41e8-bf09-78ebef089e20/6190657399-500.jpg"
   },
   "purple-rain": {
     "edicao": "Warner Bros. Records 25110-1 · Estados Unidos, 25/06/1984",
@@ -3445,7 +3446,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/2f5e834a-e37b-4644-b5e2-69dad3352c1b/20520303264-500.jpg",
     "verso": "https://coverartarchive.org/release/2f5e834a-e37b-4644-b5e2-69dad3352c1b/33597106425-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2f5e834a-e37b-4644-b5e2-69dad3352c1b/33597103012-1200.jpg"
   },
   "queen-is-dead": {
     "edicao": "Rough Trade ROUGH 96 · Reino Unido, 16/06/1986",
@@ -3480,7 +3481,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/20d819ae-beab-48bd-be19-6b1f8f67afbd/36046294463-500.jpg",
     "verso": "https://coverartarchive.org/release/20d819ae-beab-48bd-be19-6b1f8f67afbd/45980821390-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/20d819ae-beab-48bd-be19-6b1f8f67afbd/45980819996-1200.jpg"
   },
   "raio-x": {
     "edicao": "Zimbabwe Records ZB0015 · Brasil, 1993",
@@ -3502,7 +3503,8 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/4867ceba-ffe7-40c0-a093-45be6c03c655/6729986492-500.jpg",
       "https://coverartarchive.org/release/4867ceba-ffe7-40c0-a093-45be6c03c655/6729990430-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/6940fcdf-6e70-4764-8782-18e2c1e600de/43788052682-1200.jpg",
+    "dentroDir": "https://coverartarchive.org/release/6940fcdf-6e70-4764-8782-18e2c1e600de/43788053117-1200.jpg"
   },
   "ramones": {
     "edicao": "Sire Records SR 6020 NP · Portugal, 1978",
@@ -3521,7 +3523,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/d6ad4e07-f613-42e3-87e9-9d04b9dbd22f/3983144830-500.jpg",
     "verso": "https://coverartarchive.org/release/d6ad4e07-f613-42e3-87e9-9d04b9dbd22f/3983158339-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/d6ad4e07-f613-42e3-87e9-9d04b9dbd22f/15125618638-500.jpg"
   },
   "raridade": {
     "edicao": "MK Music · Brasil, 2013",
@@ -3572,7 +3574,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/5c935b7b-672b-428a-8856-ab7d69343c9d/45921294441-500.jpg",
     "verso": "https://coverartarchive.org/release/5c935b7b-672b-428a-8856-ab7d69343c9d/45921298977-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/5c935b7b-672b-428a-8856-ab7d69343c9d/45921295154-1200.jpg"
   },
   "realidade": {
     "edicao": "Som Livre · Brasil, 24/02/2017",
@@ -3626,7 +3628,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/eee3199e-8000-4777-aabc-daef3a5e84d9/26771792118-500.jpg",
     "verso": "https://coverartarchive.org/release/eee3199e-8000-4777-aabc-daef3a5e84d9/26771808586-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/eee3199e-8000-4777-aabc-daef3a5e84d9/26771798267-1200.jpg"
   },
   "reign-in-blood": {
     "edicao": "Def Jam Recordings GHS 24131 · Estados Unidos, 07/10/1986",
@@ -3667,7 +3669,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/11e1c7e5-61fd-49a4-8030-1287f8f31a0f/33212770750-500.jpg",
     "verso": "https://coverartarchive.org/release/11e1c7e5-61fd-49a4-8030-1287f8f31a0f/33212764048-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/11e1c7e5-61fd-49a4-8030-1287f8f31a0f/38161747088-1200.jpg"
   },
   "residente-o-visitante": {
     "edicao": "Norte 8869 703170 2 · Estados Unidos, 24/04/2007",
@@ -3675,7 +3677,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/81ffd3bb-aee7-4d83-bcbb-eed4f252534c/40789062458-500.jpg",
     "verso": "https://coverartarchive.org/release/81ffd3bb-aee7-4d83-bcbb-eed4f252534c/40789109548-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/81ffd3bb-aee7-4d83-bcbb-eed4f252534c/40789065826-1200.jpg"
   },
   "revelacao-olimpo": {
     "edicao": "DeckDisc · Brasil, 25/04/2002",
@@ -3743,7 +3745,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/e76f7335-2010-4d07-838f-7cc35bf25410/25191875731-500.jpg",
       "https://coverartarchive.org/release/e76f7335-2010-4d07-838f-7cc35bf25410/25191876471-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/e76f7335-2010-4d07-838f-7cc35bf25410/25191874456-1200.jpg"
   },
   "ritual": {
     "edicao": "Universal Music Ltda. 04400645212 · Brasil, 02/08/2002",
@@ -3751,7 +3753,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/eb29acc0-cd56-407d-82cd-0129a95bbb57/45352762390-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/17b7628d-36f6-3d12-b3bd-5680682bf178/24157642853-1200.jpg"
   },
   "rodeo": {
     "edicao": "Epic G010003396670U · mundo, 04/09/2015",
@@ -3770,7 +3772,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/98e90fe5-2364-46fd-9a41-0b8d71be8a92/8871816643-500.jpg",
       "https://coverartarchive.org/release/98e90fe5-2364-46fd-9a41-0b8d71be8a92/8871817778-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/c50edb28-ed2a-4f21-9bd9-9672520a835a/12023768952-500.jpg"
   },
   "rosa-de-saron": {
     "edicao": "Codimuc · Brasil, 2008",
@@ -3808,7 +3810,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/64c5a490-dbbd-3887-a489-d95ab8ba4dc9/26268379258-500.jpg",
     "verso": "https://coverartarchive.org/release/64c5a490-dbbd-3887-a489-d95ab8ba4dc9/26268382620-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/bfae6df7-3ee2-4031-ac09-8dc63c6ce6ca/7246094941-1200.jpg"
   },
   "rust-in-peace": {
     "edicao": "Capitol Records D111053 · Estados Unidos, 21/09/1990",
@@ -3816,7 +3818,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/d12dd8d0-8ce1-4c60-afb9-f5e1eedbf0e0/11086062100-500.jpg",
     "verso": "https://coverartarchive.org/release/d12dd8d0-8ce1-4c60-afb9-f5e1eedbf0e0/11086071564-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/d12dd8d0-8ce1-4c60-afb9-f5e1eedbf0e0/11086063492-500.jpg"
   },
   "sabbath-bloody": {
     "edicao": "WWA Records ACB 00166 · Reino Unido, 01/12/1973",
@@ -3827,7 +3829,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/92e271cc-7f34-4897-a6e2-86c019860565/12525899612-500.jpg",
       "https://coverartarchive.org/release/92e271cc-7f34-4897-a6e2-86c019860565/12525900977-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/0025d375-1ec1-42b4-b4e3-3922f0361f56/28697463227-1200.jpg"
   },
   "sabotage": {
     "edicao": "Vertigo 6366 115 · Alemanha, 1975",
@@ -3891,7 +3893,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/46eb98dd-acaf-4e7d-b11f-2f3fb784536a/9921509564-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/cdf1a3ef-552a-43fb-ba6c-67f231758488/9447932961-1200.jpg"
   },
   "seja-como-for": {
     "edicao": "24/11/1999",
@@ -3923,7 +3925,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/e4ade44a-af9d-424f-b75b-a21450aded93/19214750204-500.jpg",
     "verso": "https://coverartarchive.org/release/e4ade44a-af9d-424f-b75b-a21450aded93/27922071631-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/e4ade44a-af9d-424f-b75b-a21450aded93/27922072273-1200.jpg"
   },
   "seventeen": {
     "edicao": "Bad Vibes Forever · mundo, 25/08/2017",
@@ -3972,7 +3974,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/2a5080bb-3da8-4c7a-b853-e60fbea6f886/39690172090-500.jpg",
       "https://coverartarchive.org/release/2a5080bb-3da8-4c7a-b853-e60fbea6f886/39690173201-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/73ec6628-e60f-4c8a-ba2a-e12a2d5d9b9b/42729439768-1200.jpg"
   },
   "siamese-dream": {
     "edicao": "Virgin 0170 4 61740 1 5 · Estados Unidos, 27/07/1993",
@@ -3983,7 +3985,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/22e5b621-7b7c-4168-a536-3090b79c17b6/40991281005-500.jpg",
       "https://coverartarchive.org/release/22e5b621-7b7c-4168-a536-3090b79c17b6/40991281477-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/22e5b621-7b7c-4168-a536-3090b79c17b6/40991280015-1200.jpg"
   },
   "siembra": {
     "edicao": "Fania JM-00537 · Estados Unidos, 1978",
@@ -3999,7 +4001,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/bd7e23d5-c586-47ab-93d6-706487609d9e/42925789989-500.jpg",
     "verso": "https://coverartarchive.org/release/bd7e23d5-c586-47ab-93d6-706487609d9e/42925796947-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/bd7e23d5-c586-47ab-93d6-706487609d9e/42925799262-1200.jpg"
   },
   "significant-other": {
     "edicao": "Flip Records INT2-90335 · Estados Unidos, 1999",
@@ -4048,7 +4050,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/06459c97-b386-4544-abc6-d39af991556d/38019027329-500.jpg",
     "verso": "https://coverartarchive.org/release/06459c97-b386-4544-abc6-d39af991556d/38019028348-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/06459c97-b386-4544-abc6-d39af991556d/38019032109-1200.jpg"
   },
   "smash": {
     "edicao": "Epitaph 86432-1 · Estados Unidos, 08/04/1994",
@@ -4067,7 +4069,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/fbabea02-d690-4bfb-8c42-a9e56260e859/5969567907-500.jpg",
     "verso": "https://coverartarchive.org/release/fbabea02-d690-4bfb-8c42-a9e56260e859/5969572063-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/fbabea02-d690-4bfb-8c42-a9e56260e859/5969573629-500.jpg"
   },
   "soldiers-of-sunrise": {
     "edicao": "Rock Brigade Records RBR 060 · Brasil, 1987",
@@ -4102,7 +4104,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/7a629d52-6a61-3ea1-a0a0-dd50bdef63b4/46130360105-500.jpg",
     "verso": "https://coverartarchive.org/release/7a629d52-6a61-3ea1-a0a0-dd50bdef63b4/835765859-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/3ac44636-6d49-41d9-ac04-6dd5b54acdee/30975274950-1200.jpg"
   },
   "songs-in-the-key": {
     "edicao": "Motown 3C 164-98261/63 · Itália, 1976",
@@ -4129,7 +4131,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/76a05bcd-9a8b-4c38-9110-f6d7d8bd67fe/35811156024-500.jpg",
     "verso": "https://coverartarchive.org/release/76a05bcd-9a8b-4c38-9110-f6d7d8bd67fe/35811156535-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/7461ca27-65e8-4106-a75e-de068dc3a619/38184319949-1200.jpg"
   },
   "sour": {
     "edicao": "Geffen 00602438119462 · Europa, 20/08/2021",
@@ -4186,7 +4188,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/a2b29338-5ac1-4b1a-a90c-a5c944ef34cd/42377026584-500.jpg",
     "verso": "https://coverartarchive.org/release/a2b29338-5ac1-4b1a-a90c-a5c944ef34cd/42377031460-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/a2b29338-5ac1-4b1a-a90c-a5c944ef34cd/42377027693-1200.jpg"
   },
   "symphony-enchanted": {
     "edicao": "Limb Music Products LMP 9810-007 CD · Europa, 20/10/1998",
@@ -4221,7 +4223,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/31137e7a-dce1-4066-9c7a-05de177f1163/4254007853-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/c36dc93f-4a16-32a1-8acd-69b8324b3805/21838980378-1200.jpg"
   },
   "talking-timbuktu": {
     "edicao": "World Circuit WCD040 · Reino Unido, 28/03/1994",
@@ -4229,7 +4231,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/c6cd94ef-65b3-3850-bd6c-ce55cb29cac5/5613354491-500.jpg",
     "verso": "https://coverartarchive.org/release/c6cd94ef-65b3-3850-bd6c-ce55cb29cac5/22008875783-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/c6cd94ef-65b3-3850-bd6c-ce55cb29cac5/22008877931-1200.jpg"
   },
   "tapestry": {
     "edicao": "Ode Records ODE SP 77009 · Estados Unidos, 30/01/1971",
@@ -4256,7 +4258,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/e418b52e-952b-4131-98a1-14fa0f1fe371/19296441919-500.jpg",
     "verso": "https://coverartarchive.org/release/e418b52e-952b-4131-98a1-14fa0f1fe371/27431653495-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/e418b52e-952b-4131-98a1-14fa0f1fe371/27431671861-1200.jpg"
   },
   "ten": {
     "edicao": "Epic EPC 468884 1 · Europa, 24/02/1992",
@@ -4294,7 +4296,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/fc6ef0f1-5dc9-4b30-bdad-22cb9db92220/20158533713-500.jpg",
     "verso": "https://coverartarchive.org/release/fc6ef0f1-5dc9-4b30-bdad-22cb9db92220/20158512916-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/fc6ef0f1-5dc9-4b30-bdad-22cb9db92220/20158539913-1200.jpg"
   },
   "the-score": {
     "edicao": "Columbia 483549 1 · Europa, 24/04/1996",
@@ -4350,7 +4352,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/45b0cfa6-826c-4736-9c74-f0b73ec14bc7/28128122695-500.jpg",
     "verso": "https://coverartarchive.org/release/45b0cfa6-826c-4736-9c74-f0b73ec14bc7/28128125455-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/45b0cfa6-826c-4736-9c74-f0b73ec14bc7/28128126770-1200.jpg"
   },
   "three-cheers": {
     "edicao": "Reprise Records 9362-48615-2 · Europa, 06/09/2004",
@@ -4358,7 +4360,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/9f6a97b9-f543-4fe9-abca-eb45b0e43e60/41758342030-500.jpg",
     "verso": "https://coverartarchive.org/release/9f6a97b9-f543-4fe9-abca-eb45b0e43e60/23883580746-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/9f6a97b9-f543-4fe9-abca-eb45b0e43e60/31678456954-1200.jpg"
   },
   "thriller": {
     "edicao": "Epic EPC 85930 · Europa, 30/11/1982",
@@ -4369,7 +4371,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/da0cca22-ddb1-4b5b-8021-cae686c37675/16942165796-500.jpg",
       "https://coverartarchive.org/release/da0cca22-ddb1-4b5b-8021-cae686c37675/16942166689-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/da0cca22-ddb1-4b5b-8021-cae686c37675/16942164754-500.jpg"
   },
   "tim-maia-1970": {
     "edicao": "Polydor LPNG 44.053 · Brasil, 1970",
@@ -4385,7 +4387,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/a6507c51-520b-443d-a6f7-550823068140/20554212221-500.jpg",
     "verso": null,
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/4d7f832b-3399-4c6b-a60d-d320b2a0a399/39198766537-1200.jpg"
   },
   "time-out": {
     "edicao": "Columbia CL 1397 · Estados Unidos, 1959",
@@ -4404,7 +4406,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/98ab8a25-eebd-42cf-a549-54f8de4c1e0e/8544879120-500.jpg",
     "verso": "https://coverartarchive.org/release/98ab8a25-eebd-42cf-a549-54f8de4c1e0e/10011494078-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/797670f2-601d-4485-93e4-98573ebbd6b5/40715895867-1200.jpg"
   },
   "titas-acustico": {
     "edicao": "wea music 063018267-2 · Brasil, 1997",
@@ -4412,7 +4414,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/dd37a980-36c8-41ec-882d-fdd1b5e90132/10427852511-500.jpg",
     "verso": "https://coverartarchive.org/release/dd37a980-36c8-41ec-882d-fdd1b5e90132/44893201442-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/dd37a980-36c8-41ec-882d-fdd1b5e90132/44893202193-1200.jpg"
   },
   "toxicity": {
     "edicao": "American Recordings 501534 9 · Europa, 27/08/2001",
@@ -4420,7 +4422,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/03bfb2be-bb2e-3252-ae04-ed15e2c333c6/45095961914-500.jpg",
     "verso": "https://coverartarchive.org/release/03bfb2be-bb2e-3252-ae04-ed15e2c333c6/26773016825-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/1d09394c-512f-4534-bc11-f80c59742e4f/26773056560-1200.jpg"
   },
   "tpab": {
     "edicao": "Aftermath Entertainment B0023464-01 · Estados Unidos, 23/10/2015",
@@ -4465,7 +4467,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/b942f629-d972-33be-bb46-3324db3c88ce/8041217224-500.jpg",
     "verso": "https://coverartarchive.org/release/b942f629-d972-33be-bb46-3324db3c88ce/29356003950-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/63023b75-9c50-4679-8de2-a49d7c125c70/46379901328-1200.jpg"
   },
   "tropicalia": {
     "edicao": "Philips R 765.040 L · Brasil, 1968",
@@ -4540,7 +4542,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/aa156c4a-8192-3a44-bae9-e3bbdbc2c2c1/32706153798-500.jpg",
     "verso": "https://coverartarchive.org/release/aa156c4a-8192-3a44-bae9-e3bbdbc2c2c1/32706154310-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/aa156c4a-8192-3a44-bae9-e3bbdbc2c2c1/32706154634-1200.jpg"
   },
   "velvet-nico": {
     "edicao": "Verve V6-5008 · Estados Unidos, 03/1967",
@@ -4551,7 +4553,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/2657e677-49ce-480f-8868-04a0b354aec2/1122373676-500.jpg",
       "https://coverartarchive.org/release/2657e677-49ce-480f-8868-04a0b354aec2/1122376551-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/2657e677-49ce-480f-8868-04a0b354aec2/1122382046-1200.jpg"
   },
   "verde-anil": {
     "edicao": "EMI Odeon Brazil 8 30080 2 · Brasil, 1994",
@@ -4586,7 +4588,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/54411502-ddb1-48e3-b99c-5bb05dfe9a58/13835013516-500.jpg",
     "verso": "https://coverartarchive.org/release/54411502-ddb1-48e3-b99c-5bb05dfe9a58/13835018743-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/54411502-ddb1-48e3-b99c-5bb05dfe9a58/13835024093-500.jpg"
   },
   "vol-4": {
     "edicao": "Warner Bros. Records BS 2602 · Estados Unidos, 25/09/1972",
@@ -4597,7 +4599,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/e2f1366f-a112-45d2-84d3-db03ba5d4003/4235307329-500.jpg",
       "https://coverartarchive.org/release/e2f1366f-a112-45d2-84d3-db03ba5d4003/4235320184-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/e2f1366f-a112-45d2-84d3-db03ba5d4003/4235302766-500.jpg"
   },
   "voodoo": {
     "edicao": "Cheeba Sound 7243 8 48499 1 7 · Estados Unidos, 25/01/2000",
@@ -4616,7 +4618,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/ffcec0de-d12e-3677-9607-4ece6d5c97a5/7967409791-500.jpg",
     "verso": "https://coverartarchive.org/release/ffcec0de-d12e-3677-9607-4ece6d5c97a5/7967411361-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/a9ad6c14-9db0-426d-b3fc-0eae8985a88e/22369019350-1200.jpg"
   },
   "welcome-to-oblock": {
     "edicao": "EMPIRE · mundo, 30/10/2020",
@@ -4646,7 +4648,8 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
       "https://coverartarchive.org/release/ba91f9e2-2391-4bbd-9114-c9eff138fd98/23121344502-500.jpg",
       "https://coverartarchive.org/release/ba91f9e2-2391-4bbd-9114-c9eff138fd98/23121344952-500.jpg"
     ],
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/ba91f9e2-2391-4bbd-9114-c9eff138fd98/23121343108-1200.jpg",
+    "dentroDir": "https://coverartarchive.org/release/44d0ef6b-3c8a-4462-8f45-0e34ee2557be/41665714179-1200.jpg"
   },
   "when-we-all-fall-asleep": {
     "edicao": "Darkroom Records B0029729-01JK02 · Irlanda, 29/03/2019",
@@ -4695,7 +4698,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/a6545e7f-991e-3d1b-8ada-e2182adcbc8a/2013004401-500.jpg",
     "verso": "https://coverartarchive.org/release/a6545e7f-991e-3d1b-8ada-e2182adcbc8a/2013007725-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/22a9208a-315f-444f-bc5e-f46cd43164d4/36829981314-1200.jpg"
   },
   "wish-you-were-here": {
     "edicao": "Columbia PC 33453 · Estados Unidos, 12/09/1975",
@@ -4725,7 +4728,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/9eb29df0-8ea8-4278-98cd-7ac2479fdfd3/36195862181-500.jpg",
     "verso": "https://coverartarchive.org/release/9eb29df0-8ea8-4278-98cd-7ac2479fdfd3/36195863634-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/9eb29df0-8ea8-4278-98cd-7ac2479fdfd3/36195865316-1200.jpg"
   },
   "yankee-hotel-foxtrot": {
     "edicao": "Nonesuch 7559-79669-2 · Alemanha, 22/04/2002",
@@ -4733,7 +4736,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/667f92d8-2ea5-49fd-914b-54f955622ea9/3636036495-500.jpg",
     "verso": "https://coverartarchive.org/release/667f92d8-2ea5-49fd-914b-54f955622ea9/23645488103-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/d67d3f47-f7b5-45fe-9567-a237746a6105/34472764288-1200.jpg"
   },
   "yeezus": {
     "edicao": "Def Jam Recordings 3743213 ST03 · Austrália, 18/06/2013",
@@ -4741,7 +4744,7 @@ export const EDICOES_DA_BUSCA: Readonly<Record<string, EdicaoOriginal>> = {
     "frente": "https://coverartarchive.org/release/5b78aa6b-67be-43b5-8f56-a89116e48087/44401413373-500.jpg",
     "verso": "https://coverartarchive.org/release/5b78aa6b-67be-43b5-8f56-a89116e48087/40775042019-500.jpg",
     "selos": null,
-    "dentro": null
+    "dentro": "https://coverartarchive.org/release/141832c3-de98-4c4d-bcd7-1733b9141ba7/27939192145-1200.jpg"
   },
   "zeca-acustico": {
     "edicao": "Universal Music Ltda. 80249810667 · Brasil, 2003",

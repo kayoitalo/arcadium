@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useAnimationControls, useMotionTemplate, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import { inkOn, readTint, type Tint } from "@/lib/cover-tint";
-import { privateFetch } from "@/lib/http/private-fetch";
 import type { AlbumState, ClassicEstante } from "@/modules/classics/application/classics-service";
 import { carrega } from "./foto";
+import { useParteDeDentro } from "./parte-de-dentro";
+import { leEstante } from "./previa-estante";
 import { Capa, Filtros, MOLA, NOTAS, grao, madeira, molaPesada } from "./kit";
 import styles from "./estante.module.css";
 
@@ -45,7 +46,8 @@ function matiz(tint: Tint | undefined) {
   return (h * 60 + 360) % 360;
 }
 
-type Item = Disco | { divisoria: string; key: string };
+/** Cada disco na ordem da estante; o primeiro de cada grupo leva a divisória junto, pra ela não ficar sozinha no fim da prateleira. */
+type Item = { d: Disco; divisoria: string | null };
 function ordena(lista: Disco[], modo: Modo, cores: Record<string, Tint>): Item[] {
   const l = [...lista];
   const fila = (d: Disco) => (d.lugar === "fila" ? 1 : 0);
@@ -61,12 +63,20 @@ function ordena(lista: Disco[], modo: Modo, cores: Record<string, Tint>): Item[]
   };
   const out: Item[] = [];
   let antes: string | null = null;
-  for (const d of l) { const g = grupo(d); if (g && g !== antes) { out.push({ divisoria: g, key: `div-${g}` }); antes = g; } out.push(d); }
+  for (const d of l) { const g = grupo(d); out.push({ d, divisoria: g && g !== antes ? g : null }); if (g) antes = g; }
   return out;
 }
 
 const salaDe = (d: Disco) =>
   d.lugar === "hoje" ? `/classicos/sala${d.dia && d.dia.slot > 0 ? `?slot=${d.dia.slot}` : ""}` : d.dia ? `/classicos/sala?dia=${d.dia.dayKey}&slot=${d.dia.slot}` : null;
+/** As voltas, numa frase: o disco que ficou, contado sem placar. */
+function voltasTexto(d: Disco): string | null {
+  const v = d.voltas;
+  if (!v) return null;
+  const dias = v.dias === 1 ? "um dia" : `${v.dias} dias`;
+  return `voltou à vitrola em ${dias}${v.inteiras ? `, ${v.inteiras === 1 ? "uma vez" : `${v.inteiras} vezes`} inteiro` : ""}`;
+}
+
 function etiqueta(d: Disco) {
   if (d.lugar === "fila") return "lacrado, na fila do jornal";
   if (d.lugar === "hoje") return fechado(d.state) ? "fechado hoje" : "tocando hoje";
@@ -84,9 +94,8 @@ export function Estante() {
   const carregar = async () => {
     setErro(null);
     try {
-      const response = await privateFetch("/api/classics?estante", { cache: "no-store" });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.estante) throw new Error(payload?.error ?? "A estante não abriu agora.");
+      const { ok, payload } = await leEstante();
+      if (!ok || !payload?.estante) throw new Error(payload?.error ?? "A estante não abriu agora.");
       setDiscos((payload.estante as ClassicEstante).discos);
     } catch (error) { setErro((error as Error).message); }
   };
@@ -142,7 +151,7 @@ export function Estante() {
         <div className={styles.parede} style={{ backgroundImage: grao(0.55, 0.3, 5) }} />
         <motion.div className={styles.foco} style={{ background: foco }} />
         <AnimatePresence>
-          {luz && <motion.div key={`${luz.c}${luz.x}`} className={styles.paredeCor} style={{ background: `radial-gradient(22% 46% at ${luz.x}% ${luz.y}px, ${luz.c}, transparent 75%)` }}
+          {luz && <motion.div key={`${luz.c}${luz.x}`} className={styles.paredeCor} style={{ background: `radial-gradient(26% 54% at ${luz.x}% ${luz.y}px, ${luz.c}, color-mix(in srgb, ${luz.c} 45%, transparent) 38%, color-mix(in srgb, ${luz.c} 12%, transparent) 62%, transparent 82%)` }}
             initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0, transition: { duration: 0.9 } }} transition={{ duration: 0.7 }} />}
         </AnimatePresence>
         <header className={styles.cab}>
@@ -170,11 +179,7 @@ export function Estante() {
             <div className={styles.prateleiras}>
               <div className={styles.tabuas} style={{ backgroundImage: madeira(0.55) }} />
               <AnimatePresence mode="popLayout" initial={false}>
-                {itens.map((e) => "divisoria" in e
-                  ? <motion.div key={e.key} layout className={`${styles.slot} ${styles.divisoria}`} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={MOLA}>
-                      <div className={styles.divCartao}><span>{e.divisoria}</span></div>
-                    </motion.div>
-                  : <Lombada key={e.key} d={e} cor={corDe(e, cores[e.key])} oculto={aberto?.d.key === e.key} salaRef={salaRef} onAbrir={(rect) => setAberto({ d: e, rect })} onLuz={setLuz} />)}
+                {itens.map(({ d: e, divisoria }) => <Lombada key={e.key} d={e} divisoria={divisoria} cor={corDe(e, cores[e.key])} oculto={aberto?.d.key === e.key} salaRef={salaRef} onAbrir={(rect) => setAberto({ d: e, rect })} onLuz={setLuz} />)}
               </AnimatePresence>
             </div>
           </LayoutGroup>
@@ -185,8 +190,8 @@ export function Estante() {
   );
 }
 
-function Lombada({ d, cor, oculto, salaRef, onAbrir, onLuz }: {
-  d: Disco; cor: ReturnType<typeof corDe>; oculto: boolean; salaRef: React.RefObject<HTMLDivElement | null>;
+function Lombada({ d, divisoria, cor, oculto, salaRef, onAbrir, onLuz }: {
+  d: Disco; divisoria: string | null; cor: ReturnType<typeof corDe>; oculto: boolean; salaRef: React.RefObject<HTMLDivElement | null>;
   onAbrir: (rect: DOMRect) => void; onLuz: (luz: { c: string; x: number; y: number } | null) => void;
 }) {
   const [sobre, setSobre] = useState(false);
@@ -200,19 +205,28 @@ function Lombada({ d, cor, oculto, salaRef, onAbrir, onLuz }: {
   };
   const apaga = () => { setSobre(false); onLuz(null); };
   return (
-    <motion.div layout className={styles.slot} transition={MOLA} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} style={{ zIndex: sobre ? 5 : 1 }}>
+    <motion.div layout className={styles.slot} transition={MOLA} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} style={{ zIndex: sobre ? 5 : 1, paddingLeft: divisoria ? 30 : 0 }}>
+      <AnimatePresence initial={false}>
+        {divisoria && (
+          <motion.div key={divisoria} className={styles.divisoria} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40, transition: { duration: 0.15 } }} transition={MOLA}>
+            <div className={styles.divCartao}><span>{divisoria}</span></div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <motion.button ref={ref} type="button" className={styles.lombada} data-lacrado={lacrado || undefined} data-hoje={d.lugar === "hoje" || undefined}
         style={{ width: w, height: h, "--c": cor.fundo, "--t": cor.tinta, "--a": cor.acento, opacity: oculto ? 0 : 1 } as React.CSSProperties}
         onPointerEnter={acende} onPointerLeave={apaga} onFocus={acende} onBlur={apaga}
         animate={{ y: sobre ? -16 : 0, scale: sobre ? 1.05 : 1 }} transition={{ type: "spring", stiffness: MOLA.stiffness * 1.6, damping: MOLA.damping * 0.8 }}
         onClick={() => ref.current && onAbrir(ref.current.getBoundingClientRect())}
-        aria-label={`${d.title}, ${d.artist}, ${d.year}. ${d.rating ? `${d.rating} ${d.rating === 1 ? "estrela" : "estrelas"}, ` : ""}${etiqueta(d)}`}>
+        aria-label={`${d.title}, ${d.artist}, ${d.year}. ${d.rating ? `${d.rating} ${d.rating === 1 ? "estrela" : "estrelas"}, ` : ""}${etiqueta(d)}${d.voltas ? `, ${voltasTexto(d)}` : ""}`}>
         <span className={styles.lombTit}>{d.title}</span>
         <span className={styles.lombArt}>{d.artist}</span>
         <span className={styles.lombAno}>{d.year}</span>
         {lacrado && <i className={styles.celofane} />}
+        {/* o disco que volta pra vitrola gasta: as quinas clareiam um pouco a cada dia de volta */}
+        {d.voltas && <i className={styles.gasto} data-n={Math.min(3, d.voltas.dias)} aria-hidden="true" />}
       </motion.button>
-      <motion.i className={styles.lombSombra} animate={{ opacity: sobre ? 0.9 : 0.5, scaleX: sobre ? 1.3 : 1 }} transition={MOLA} style={{ width: w }} />
+      <motion.i className={styles.lombSombra} data-solto={sobre || undefined} animate={{ opacity: sobre ? 0.55 : 0.85, scaleX: sobre ? 1.3 : 1 }} transition={MOLA} style={{ width: w }} />
       <AnimatePresence>
         {sobre && !oculto && (
           <motion.div className={styles.selo} initial={{ opacity: 0, y: 10, rotate: -6, scale: 0.9 }} animate={{ opacity: 1, y: 0, rotate: -2, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.95 }}
@@ -233,6 +247,11 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   const [tela] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const S = Math.min(tela.w * 0.72, tela.h * 0.62, 460);
   const T = Math.max(6, rect.width * (S / rect.height));
+  // na prateleira a lombada é grossa pra caber o título; na mão, o disco afina até a grossura de um LP
+  // (o duplo, um pouco mais), e engrossa de novo antes de voltar pro lugar
+  const fino = Math.max(14, Math.min(T, S * 0.095 * (rect.width / 64)));
+  const espessura = useSpring(T, molaPesada(0.5, 0.95));
+  const varT = useTransform(espessura, (v) => `${v}px`);
   const de = { x: rect.left + rect.width / 2 - tela.w / 2, y: rect.top + rect.height / 2 - tela.h / 2, scale: rect.height / S, rotateY: 90, rotateX: 0 };
   const [verso, setVerso] = useState(false);
   const [saindo, setSaindo] = useState(false);
@@ -242,14 +261,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   const deRef = useRef(de);
 
   // o encarte: a capa dupla de verdade, quando a imagem de dentro carrega; sem ela, o encarte do Arcadium sai da capa
-  const dentro = coverProxyUrl(d.dentro);
-  const [dentroOk, setDentroOk] = useState(false);
-  useEffect(() => {
-    let vivo = true;
-    if (dentro) void carrega(dentro).then((img) => { if (vivo) setDentroOk(Boolean(img)); });
-    return () => { vivo = false; };
-  }, [dentro]);
-  const dupla = Boolean(dentro) && dentroOk;
+  const { dupla, esq: dentroEsq, dir: dentroDir } = useParteDeDentro(d.dentro, d.dentroDir);
   const podeAbrir = d.lugar !== "fila";
   const [aberto, setAberto] = useState(false);
   // aberta, a capa ocupa duas: o disco anda meio passo pro lado e diminui pra caber na tela
@@ -262,7 +274,8 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   useEffect(() => {
     ctl.set(deRef.current);
     void ctl.start({ x: 0, y: -10, scale: 1, rotateY: 0, transition: molaPesada(0.55, 0.95) });
-  }, [ctl]);
+    espessura.set(fino);
+  }, [ctl, espessura, fino]);
   useEffect(() => { if (!saindo) void ctl.start({ rotateY: verso ? 180 : 0, transition: MOLA }); }, [verso, saindo, ctl]);
   const primeiro = useRef(true);
   useEffect(() => {
@@ -274,6 +287,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
     if (saindo) return;
     if (aberto) { setAberto(false); await new Promise((r) => setTimeout(r, 380)); }
     setSaindo(true);
+    espessura.set(T);
     await ctl.start({ ...deRef.current, transition: molaPesada(0.7) });
     onFechar();
   };
@@ -290,12 +304,14 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
   useEffect(() => { virarRef.current?.focus({ preventScroll: true }); }, []);
   const sala = salaDe(d);
   const versoImg = coverProxyUrl(d.verso);
+  // o verso vem do Cover Art Archive, que demora: pede assim que o disco sai da prateleira, não quando vira
+  useEffect(() => { void carrega(versoImg); }, [versoImg]);
   return (
     <motion.div className={styles.mao} role="dialog" aria-modal="true" aria-label={`${d.title}, ${d.artist}`} initial={{ opacity: 0 }} animate={{ opacity: saindo ? 0 : 1 }} transition={{ duration: 0.5 }}
       onPointerMove={(ev) => { mx.set(ev.clientX / tela.w - 0.5); my.set(ev.clientY / tela.h - 0.5); }}>
       <button type="button" className={styles.maoFundo} onClick={() => void fechar()} aria-label="Devolver o disco pra estante" tabIndex={-1} />
       <motion.div className={styles.inclina} style={{ rotateY: tx, rotateX: ty }}>
-        <motion.div className={styles.caixa} animate={ctl} style={{ width: S, height: S, marginLeft: -S / 2, marginTop: -S / 2, "--T": `${T}px`, "--S": `${S}px` } as React.CSSProperties}>
+        <motion.div className={styles.caixa} animate={ctl} style={{ width: S, height: S, marginLeft: -S / 2, marginTop: -S / 2, "--T": varT, "--S": `${S}px` } as unknown as React.CSSProperties}>
           <div className={`${styles.cx} ${styles.frente}`}>
             <Capa src={coverProxyUrl(d.artworkUrl)} titulo={d.title} artista={d.artist} />
             <div className={styles.brilho} />
@@ -308,6 +324,8 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
               {d.rating ? <p className={styles.trasEst}>{"★".repeat(d.rating)}<i>{"★".repeat(5 - d.rating)}</i><span>{NOTAS[d.rating - 1]}</span></p> : null}
               {d.comment ? <blockquote>{d.comment}</blockquote> : d.state ? <p className={styles.semCritica}>Sem crítica ainda. Dá pra escrever no caderno da sala.</p> : null}
               <p className={styles.trasData}>{etiqueta(d)}{d.collection ? ` · ${d.collection}` : ""}</p>
+              {d.voltas && <p className={styles.trasVoltas}>{voltasTexto(d)}</p>}
+              {d.favoritas?.length ? <p className={styles.trasFavs}><span>★</span> {d.favoritas.map((f) => f.nome).join(" · ")}</p> : null}
               {sala
                 ? <button type="button" className={styles.reouvir} onClick={() => router.push(sala)}>{fechado(d.state) ? "reouvir na sala" : "ouvir na sala"}</button>
                 : <p className={styles.trasData}>Chega no jornal num dos próximos dias.</p>}
@@ -316,7 +334,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
           {podeAbrir && (
             <div className={styles.folha} inert={verso} data-aberto={aberto || undefined} onClick={() => { if (!aberto && !verso) abrir(); }}>
               {dupla && (
-                <motion.div className={styles.gfBase} style={{ opacity: baseVis, backgroundImage: `url(${dentro})` }} aria-hidden="true">
+                <motion.div className={styles.gfBase} style={{ ...dentroDir, opacity: baseVis }} aria-hidden="true">
                   <i className={styles.gfBaseLombada} />
                   <motion.i className={styles.gfBaseLuz} style={{ opacity: sombraGiro }} />
                 </motion.div>
@@ -324,7 +342,7 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
               {dupla && (
                 <motion.div className={styles.gfCapa} style={{ rotateY: giro }} aria-hidden="true">
                   <div className={styles.gfFrente}><Capa src={coverProxyUrl(d.artworkUrl)} titulo={d.title} artista={d.artist} /><div className={styles.brilho} /></div>
-                  <div className={styles.gfDentro} style={{ backgroundImage: `url(${dentro})` }}><i /></div>
+                  <div className={styles.gfDentro} style={dentroEsq}><i /></div>
                 </motion.div>
               )}
               {!dupla && (
@@ -358,6 +376,8 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${dois(Math.round(s % 60))}`;
 function Encarte({ d }: { d: Disco }) {
   const faixas = d.faixas ?? [];
   const meio = Math.ceil(faixas.length / 2);
+  const favs = new Set((d.favoritas ?? []).map((f) => f.i));
+  const anotadas = (d.favoritas ?? []).filter((f) => f.nota);
   return (
     <div className={styles.papel}>
       <div className={styles.papelCab}><b>{d.title}</b><span>{d.artist} · {d.year}</span></div>
@@ -370,7 +390,7 @@ function Encarte({ d }: { d: Disco }) {
                 {metade.map((fx, k) => (
                   <li key={`${k}${fx.name}`} className={styles.papelFx}>
                     <span className={styles.papelN}>{dois((l ? meio : 0) + k + 1)}</span>
-                    <span className={styles.papelNome}>{fx.name}</span>
+                    <span className={styles.papelNome}>{favs.has((l ? meio : 0) + k) && <i className={styles.papelFav} aria-label="favorita">★</i>}{fx.name}</span>
                     <span className={styles.papelD}>{mmss(fx.durationSec)}</span>
                   </li>
                 ))}
@@ -379,11 +399,15 @@ function Encarte({ d }: { d: Disco }) {
           ))}
         </div>
       ) : <div />}
-      <p className={styles.papelWhy}>{d.why}</p>
+      {/* com anotação nas favoritas, o lápis do leitor toma o lugar da linha do catálogo */}
+      {anotadas.length
+        ? <ul className={styles.papelLapis}>{anotadas.map((f) => <li key={f.i}><b>★ {dois(f.i + 1)} {f.nome}</b> {f.nota}</li>)}</ul>
+        : <p className={styles.papelWhy}>{d.why}</p>}
       <dl className={styles.papelFicha}>
         <div><dt>Gênero</dt><dd>{d.genre}</dd></div>
         {d.edicao && <div><dt>Edição</dt><dd>{d.edicao}</dd></div>}
         {d.dia && <div><dt>No jornal</dt><dd>{curta(d.dia.dayKey)}</dd></div>}
+        {d.voltas && <div><dt>De volta</dt><dd>{d.voltas.dias === 1 ? "um dia" : `${d.voltas.dias} dias`}{d.voltas.inteiras ? `, ${d.voltas.inteiras}× inteiro` : ""}</dd></div>}
       </dl>
     </div>
   );

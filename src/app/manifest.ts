@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 
 /**
- * O Arcadium na tela inicial do celular: o papel escuro e a espiral do
- * traço. O sistema desenha a abertura sozinho com o fundo e o ícone daqui;
+ * O Arcadium na tela inicial do celular: o papel escuro e o monograma, o A
+ * de capa saindo com o disco. O sistema desenha a abertura sozinho com o fundo e o ícone daqui;
  * nenhum dado de quem ouve passa por este arquivo, que é público.
  */
 export default function manifest(): MetadataRoute.Manifest {
