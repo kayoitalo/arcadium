@@ -143,6 +143,19 @@ export interface DayResult {
   heard: number; total: number; last: number; breaks: number; complete: boolean; tacada: boolean;
   /** Os intervalos do dia. Os resultados guardados antes dele não têm, e contavam a pausa como quebra. */
   intervalos?: number;
+  /** A versão da conta que fechou o dia; sem ela, a 1ª (antes da tocada repetida deixar de derrubar a tacada). */
+  contagem?: number;
 }
+/** A conta de hoje. Subir este número faz os dias fechados por uma conta mais velha serem recontados uma vez. */
+export const CONTAGEM = 2;
 export const resultOf = (progress: DayProgress, total: number): DayResult =>
-  ({ heard: progress.heard.length, total, last: progress.last, breaks: progress.breaks.length, intervalos: progress.intervalos.length, complete: progress.complete, tacada: progress.tacada });
+  ({ heard: progress.heard.length, total, last: progress.last, breaks: progress.breaks.length, intervalos: progress.intervalos.length, complete: progress.complete, tacada: progress.tacada, contagem: CONTAGEM });
+
+/**
+ * O placar recontado, se vale trocar o guardado por ele: só com a conta nova
+ * e sem perder faixa (uma audição que saiu do banco não desfaz o que contou).
+ */
+export function recontado(guardado: DayResult, novo: DayResult): DayResult {
+  if (novo.heard < guardado.heard || novo.total !== guardado.total) return { ...guardado, contagem: CONTAGEM };
+  return { ...novo, contagem: CONTAGEM };
+}

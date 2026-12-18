@@ -10,7 +10,7 @@ import { chaveDoDia, daysBetween, dayWindow, longDate, windowOf, type DayWindow 
 import { favoritasDoDisco, limpaNotaFavorita, type Favorita } from "../domain/favoritas";
 import { acharVoltas, juntarVoltas, lerVoltas, resumoVoltas, type DiscoPassado, type ResumoVoltas, type Volta } from "../domain/voltas";
 import { pastManchete, todayHeadline, type Manchete } from "../domain/manchete";
-import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
+import { CONTAGEM, dayProgress, emptyProgress, recontado, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
 import type { ClassicStory } from "../domain/story";
 import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
 import { cleanReview, type ClassicReview } from "../domain/review";
@@ -899,6 +899,35 @@ export class ClassicsService {
       }
       // duas visitas fechando o mesmo dia: vale a primeira, a outra não sobrescreve
       await prisma.classicDay.updateMany({ where: { id: row.id, result: { equals: Prisma.DbNull } }, data: { result: result as unknown as Prisma.InputJsonValue } });
+    }
+    await this.recontar(userId, todayKey);
+  }
+
+  /**
+   * Os dias fechados por uma conta mais velha, recontados uma vez com as
+   * audições guardadas. Só o disco que fechou inteiro sem tacada pode mudar
+   * (a tocada repetida derrubava a tacada); o resto só ganha a versão nova.
+   */
+  private async recontar(userId: string, todayKey: string) {
+    const fechados = await prisma.classicDay.findMany({ where: { userId, dayKey: { lt: todayKey }, NOT: { result: { equals: Prisma.DbNull } } }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
+    for (const row of fechados) {
+      const guardado = resultFrom(row);
+      if (!guardado || (guardado.contagem ?? 1) >= CONTAGEM) continue;
+      let novo: DayResult = { ...guardado, contagem: CONTAGEM };
+      const edition = editionOf(row), album = classicByKey(row.albumKey);
+      if (guardado.complete && !guardado.tacada && edition?.tracks.length && album) {
+        const { start, end } = windowOf(row.dayKey, row.timezone);
+        const irmas = fechados.filter((other) => other.dayKey === row.dayKey && other.id !== row.id);
+        const primeira = row.slot > 0 ? irmas.find((other) => other.slot === 0) ?? null : null;
+        const seguinte = irmas.find((other) => other.slot === row.slot + 1) ?? null;
+        let listens = comOuvidas(await this.storedListens(userId, start, end), [row, primeira]);
+        // a 2ª edição conta o que veio depois de a 1ª fechar; a edição que teve uma seguinte, o que veio antes de ela sair
+        if (primeira) listens = partir(primeira, row, listens).segunda;
+        if (seguinte) listens = listens.filter((listen) => listen.at < Math.floor(seguinte.createdAt.getTime() / 1000));
+        novo = recontado(guardado, resultOf(dayProgress(edition.tracks, [album.artist, edition.artistName], listens), edition.tracks.length));
+      }
+      // só troca o que ainda está como foi lido: outra visita recontando junto não grava por cima
+      await prisma.classicDay.updateMany({ where: { id: row.id, updatedAt: row.updatedAt }, data: { result: novo as unknown as Prisma.InputJsonValue } });
     }
   }
 

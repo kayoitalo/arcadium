@@ -321,6 +321,26 @@ describe("voltar numa edição que passou", () => {
     expect(edicaoDeOntem.progress.intervalos).toEqual([{ at: 2 }]);
     vi.unstubAllEnvs();
   });
+  it("o dia que a tocada repetida tirou a tacada é recontado uma vez, e o que perdeu audição fica como estava", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    // cada faixa de novo quando acaba: a mesma tocada vista por outra fonte
+    const toca = (track: string, inicio: string) => [{ artist: album.artist, track, at: inicio }, { artist: album.artist, track, at: new Date(Date.parse(inicio) + 205_000).toISOString() }];
+    const semTacada = { heard: 3, total: 3, last: 2, breaks: 0, intervalos: 0, complete: true, tacada: false };
+    const service = await monta([linha({ result: semTacada }), linha({ id: "d9", dayKey: "2026-12-08", albumKey: outro.key, edition: edicao(outro), result: semTacada })], [
+      ...toca("Faixa A", `${ontem}T10:00:00Z`), ...toca("Faixa B", `${ontem}T10:03:20Z`), ...toca("Faixa C", `${ontem}T10:06:40Z`),
+    ]);
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: { classicDay: Record<string, unknown> } };
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    prisma.classicDay.updateMany = updateMany;
+    await service.day("u1", ontem, agora);
+    const gravado = (id: string) => (updateMany.mock.calls as unknown as Array<[{ where: { id: string; updatedAt?: Date }; data: { result: Record<string, unknown> } }]>)
+      // só a gravação da recontagem (o banco de mentira não filtra o resultado vazio do fechamento)
+      .find(([arg]) => arg.where.id === id && arg.where.updatedAt)?.[0].data.result;
+    expect(gravado("d0")).toMatchObject({ heard: 3, complete: true, tacada: true, contagem: 2 });
+    // o disco do dia 8 é de outro artista: no banco não sobrou audição dele, e o placar guardado não se perde
+    expect(gravado("d9")).toEqual({ ...semTacada, contagem: 2 });
+    vi.unstubAllEnvs();
+  });
   it("um dia que ainda não fechou a conta não mostra o placar parcial como final", async () => {
     vi.stubEnv("LISTENBRAINZ_USERNAME", "");
     const service = await monta([linha({ result: null })], [{ artist: album.artist, track: "Faixa A", at: `${ontem}T10:00:00Z` }]);
