@@ -5,10 +5,10 @@ import { prisma } from "@/lib/db/prisma";
 export const SESSION_COOKIE = "grooveyard_session";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 /** A visita dura um dia: o link continua valendo pra entrar de novo. */
-export const VISITOR_SESSION_SECONDS = 24 * 60 * 60;
+const VISITOR_SESSION_SECONDS = 24 * 60 * 60;
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export type SessionRole = "owner" | "visitor";
+type SessionRole = "owner" | "visitor";
 
 export function authConfigured(): boolean {
   return Boolean(process.env.AUTH_USER_ID && /^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(process.env.AUTH_PASSWORD_HASH ?? ""));

@@ -8,9 +8,9 @@ import { consumeLimit } from "./rate-limit";
 import { isPreview } from "@/lib/runtime/deployment-policy.mjs";
 
 /** Quantas chamadas uma visita faz por janela: folga pra navegar, pouca pra raspar. */
-export const VISITOR_WINDOW_MS = 10 * 60 * 1000;
-export const VISITOR_CALLS = 400;
-export const VISITOR_LOOKUPS = 40;
+const VISITOR_WINDOW_MS = 10 * 60 * 1000;
+const VISITOR_CALLS = 400;
+const VISITOR_LOOKUPS = 40;
 
 /** `visitor`: quem chama entrou por convite e só lê os dados do dono; a rota esconde dele o que é ao vivo. */
 type Access = { userId: string; visitor: boolean; response?: never } | { userId?: never; visitor?: never; response: NextResponse };

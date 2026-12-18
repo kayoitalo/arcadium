@@ -18,7 +18,7 @@ export interface InviteSummary {
   active: boolean;
 }
 
-export const isInviteToken = (token: string) => TOKEN.test(token);
+const isInviteToken = (token: string) => TOKEN.test(token);
 
 const summary = (invite: { id: string; label: string; createdAt: Date; expiresAt: Date | null; lastUsedAt: Date | null; visits: number; revokedAt: Date | null }, now: Date): InviteSummary => ({
   id: invite.id, label: invite.label, createdAt: invite.createdAt.toISOString(),
