@@ -18,6 +18,10 @@ const ALLOWED_HOSTS = new Set([
   "i.scdn.co",
 ]);
 const PORTRAIT_HOST = "i.scdn.co";
+/** Quanto esperar a fonte. O Cover Art Archive redireciona duas vezes até um espelho do archive.org e passa de 8 s em umas capas; a 1ª vez que falha, o encarte não aparece. */
+const PRAZO_MS = 8_000;
+const PRAZO_ARQUIVO_MS = 20_000;
+const doArquivo = (url: URL) => url.hostname === "coverartarchive.org" || url.hostname === "archive.org" || url.hostname.endsWith(".archive.org") || url.hostname.endsWith(".coverartarchive.org");
 
 function isAllowed(url: URL): boolean {
   if (url.protocol !== "https:") return false;
@@ -56,7 +60,7 @@ export async function GET(request: Request) {
     const upstream = await fetch(target, {
       headers: { "User-Agent": "Arcadium/0.1 (+cover-proxy)", Accept: "image/*" },
       redirect: portrait || target.hostname === PORTRAIT_HOST ? "error" : "follow",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(doArquivo(target) ? PRAZO_ARQUIVO_MS : PRAZO_MS),
     });
 
     if (!upstream.ok || !upstream.body) {

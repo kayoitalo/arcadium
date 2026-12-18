@@ -13,7 +13,6 @@ const READS = new Set([
   "/api/conversation",
   "/api/cover",
   "/api/genre-movers",
-  "/api/genre-race",
   "/api/history",
   "/api/month-covers",
   "/api/overview",

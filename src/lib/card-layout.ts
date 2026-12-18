@@ -4,7 +4,7 @@
  * de fora, então dá pra testar sem navegador.
  */
 
-export interface CardSegment {
+interface CardSegment {
   text: string;
   marked: boolean;
 }

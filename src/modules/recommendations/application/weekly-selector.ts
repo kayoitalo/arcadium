@@ -4,7 +4,7 @@ import { ItunesCatalogAdapter } from "@/modules/enrichment/infrastructure/itunes
 import { filterGenreTags } from "@/modules/enrichment/domain/genre-tags";
 import { normalizeText } from "@/modules/listening/domain/normalization";
 import { trackFeedbackKey } from "../domain/feedback";
-import { representativeArtists, type UserProfile } from "../domain/taste-profile";
+import { representativeArtists } from "../domain/taste-profile";
 import { lastFmSourceURL } from "../domain/cultural-context";
 import { weeklyAlbumKey, weeklyEntrySchema, weeklyFamily, WEEKLY_ROLES, type WeeklyEntry, type WeeklyRole } from "../domain/weekly-journey";
 import { LastFmSimilarArtistProvider } from "../infrastructure/lastfm-similar-adapter";

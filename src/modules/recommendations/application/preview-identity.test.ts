@@ -25,7 +25,7 @@ describe("session recording provenance", () => {
     }] });
     const item = (await new RecommendationService().getSession("s", "owner"))?.items[0];
     expect(item?.previewUrl).toBe("https://audio.test/live");
-    expect(item?.scoreComponents.previewIdentity).toEqual(identity);
+    expect(item?.scoreComponents).toMatchObject({ previewIdentity: identity });
     expect(item?.previewIdentity).toEqual(identity);
   });
 });

@@ -127,14 +127,15 @@ export class ListeningSyncService {
         inserted: totalInserted,
         duplicates: totalDuplicates,
       };
-    } catch (error: any) {
+    } catch (error) {
       console.error("Sync failure:", error);
+      const failure = error instanceof Error ? error : null;
       await prisma.syncRun.update({
         where: { id: syncRun.id },
         data: {
           status: "FAILED",
-          errorCode: error?.name || "SYNC_ERROR",
-          errorMessage: error?.message || "Unknown error during sync",
+          errorCode: failure?.name || "SYNC_ERROR",
+          errorMessage: failure?.message || "Unknown error during sync",
           finishedAt: new Date(),
         },
       });

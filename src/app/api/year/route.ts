@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { json, fail } from "@/lib/http/api";
 import { loadYearReview } from "@/modules/statistics/application/year-review";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +9,8 @@ export async function GET(request: Request) {
   const access = await authorizeApi(request);
   if (access.response) return access.response;
   try {
-    return NextResponse.json(await loadYearReview(access.userId), { headers: { "Cache-Control": "private, no-store" } });
+    return json(await loadYearReview(access.userId));
   } catch {
-    return NextResponse.json({ error: "Não consegui juntar o teu ano." }, { status: 503 });
+    return fail("Não consegui juntar o teu ano.", 503);
   }
 }

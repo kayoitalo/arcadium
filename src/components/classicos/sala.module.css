@@ -200,7 +200,9 @@
   font: inherit; font-size: 16px; line-height: 1.5; font-style: italic; color: #3c372f; resize: none; min-height: calc(1.5em * 3); border: 0; padding: 0;
   background: repeating-linear-gradient(transparent 0 calc(1.5em - 1px), rgba(60, 90, 140, .22) calc(1.5em - 1px) 1.5em);
 }
+/* o foco aparece como a margem do caderno ganhando a tinta da caneta, não como caixa */
 .bilheteTexto:focus { outline: none; }
+.bilheteTexto:focus-visible { box-shadow: -6px 0 0 -3px var(--amarelo); }
 .bilhetePe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: #6a6156; }
 .bilhetePe [role="status"] { margin-left: auto; font-variant-numeric: tabular-nums; }
 .bilheteTirar { background: none; border: 0; padding: 4px 0; min-height: 36px; cursor: pointer; color: #8a3a1a; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }

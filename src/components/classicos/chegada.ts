@@ -1,4 +1,4 @@
-import type { ClassicsView } from "@/modules/classics/application/classics-service";
+import type { ClassicsView } from "@/modules/classics/application/classics-view";
 
 /*
  * A passagem do jornal pra Sala: o jornal já tem a folha de hoje na mão e

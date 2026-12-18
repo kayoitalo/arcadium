@@ -17,6 +17,10 @@ export const molaPesada = (fator = 0.45, amortece = 1) => ({ ...MOLA, stiffness:
 
 export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 export const dois = (n: number) => String(n).padStart(2, "0");
+/** Fora do React (efeitos, canvas, rolagem): a pessoa pediu menos movimento? */
+export const reduzido = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** A fonte do corpo, pra desenhar no canvas com a mesma letra da folha. */
+export const familia = () => (typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily : "sans-serif");
 
 /** Grão de papel em SVG (feTurbulence), pra fundo parado: nunca animado. */
 export const grao = (freq = 0.85, alpha = 0.5, seed = 3) =>
@@ -33,7 +37,7 @@ export const madeira = (alpha = 0.55) =>
  * de tinta em texto que se mexe e o desfoque palavra por palavra saem; o resto fica igual.
  * Marca o <html> com data-leve, que as folhas de estilo leem.
  */
-export function aparelhoLeve(): boolean {
+function aparelhoLeve(): boolean {
   if (typeof window === "undefined") return false;
   const nav = navigator as Navigator & { deviceMemory?: number };
   return window.matchMedia("(pointer: coarse)").matches || (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
@@ -222,7 +226,7 @@ export function Carimbo({ texto, sub, giro = -7, cor = "#b3261e", onBate, gotas 
 }
 
 /** Um círculo feito à mão, de uma volta e um pouco, sempre igual pra mesma semente. */
-export function rodaPath(semente: string, cx: number, cy: number, rx: number, ry: number) {
+function rodaPath(semente: string, cx: number, cy: number, rx: number, ry: number) {
   let h = 2166136261; for (const c of semente) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const r = () => { h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h >>> 0) % 1000) / 1000; };
   const a0 = -Math.PI * (0.55 + r() * 0.3), voltas = 1.1 + r() * 0.08, fase = r() * 6, pts: string[] = [];

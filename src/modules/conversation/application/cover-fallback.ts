@@ -12,7 +12,7 @@ import { ItunesPreviewAdapter } from "@/modules/recommendations/infrastructure/i
  * grava quando chegar. Sem resultado, espera algumas horas antes de tentar de
  * novo nesta instância; o enriquecimento de hora em hora continua tentando.
  */
-export type CoverSource = "itunes" | "itunes-track";
+type CoverSource = "itunes" | "itunes-track";
 export interface CoverFallbackDeps {
   findAlbumCover: (artist: string, album: string) => Promise<string | null>;
   findTrackArtwork: (artist: string, track: string) => Promise<string | null>;

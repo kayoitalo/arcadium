@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
-export interface PortraitArtist { name: string; plays: number; days: number;
+interface PortraitArtist { name: string; plays: number; days: number;
   /** Em quantos dos últimos 30 dias o nome apareceu, no fuso de quem ouve: é o que os risquinhos contam. */
   recentDays: number; firstAt: Date; lastAt: Date }
 export class PortraitService {

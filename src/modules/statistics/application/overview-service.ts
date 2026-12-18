@@ -30,7 +30,7 @@ export function percentChange(current: number, previous: number): number | null 
   return previous === 0 ? null : Math.round(((current - previous) / previous) * 100);
 }
 
-export interface MetricSummary {
+interface MetricSummary {
   totalPlays: number; uniqueArtists: number; uniqueTracks: number; listeningMinutes: number;
   durationSource: "TRACK_METADATA" | "ESTIMATE";
   /** Quanto das audições do período tem duração real (do catálogo), em %. O resto é estimado. */
@@ -38,9 +38,9 @@ export interface MetricSummary {
   playsChangePercent: number | null;
   artistsChangePercent: number | null; tracksChangePercent: number | null;
 }
-export interface ConcentrationMetrics { top5ArtistShare: number; top10TrackShare: number; artistDiversityRatio: number }
-export interface TopArtistItem { id: string | null; name: string; plays: number; share: number; country?: string | null; tags?: string[] }
-export interface TopTrackItem { id: string | null; name: string; artistName: string; plays: number }
+interface ConcentrationMetrics { top5ArtistShare: number; top10TrackShare: number; artistDiversityRatio: number }
+interface TopArtistItem { id: string | null; name: string; plays: number; share: number; country?: string | null; tags?: string[] }
+interface TopTrackItem { id: string | null; name: string; artistName: string; plays: number }
 export interface AlbumItem {
   id: string | null; title: string; artistName: string; plays: number; coverUrl?: string;
   /** Prévia da faixa mais ouvida do disco que tem prévia no catálogo. */
@@ -51,10 +51,10 @@ export interface AlbumItem {
 export interface ActivityPoint { label: string; hours: number; plays: number }
 /** Fatias em % da escuta com gênero conhecido; `delta` é a diferença, em pontos. */
 export interface TasteShiftItem { genre: string; delta: number; currentShare: number; previousShare: number }
-export interface DiscoveryItem { id: string; artistName: string; albumName: string; discoveredAt: string; plays: number; coverUrl?: string }
-export interface RecommendationItem { id: string; title: string; artistName: string; coverUrl?: string; reason: string }
-export interface AiStorySummary { headline: string; narrative: string; insight: string }
-export interface DataQuality {
+interface DiscoveryItem { id: string; artistName: string; albumName: string; discoveredAt: string; plays: number; coverUrl?: string }
+interface RecommendationItem { id: string; title: string; artistName: string; coverUrl?: string; reason: string }
+interface AiStorySummary { headline: string; narrative: string; insight: string }
+interface DataQuality {
   linkedEvents: number; linkedEventsPercentage: number; enrichedArtists: number; totalArtists: number;
   artistMetadataPercentage: number; coveredAlbums: number; totalAlbums: number; albumCoverPercentage: number;
 }

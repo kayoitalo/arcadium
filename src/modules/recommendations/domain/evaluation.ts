@@ -21,7 +21,7 @@ const candidate = z.object({ artistName: z.string().min(1), trackName: z.string(
 });
 const measured = z.object({ endToEndMs: z.number().nonnegative().nullable(), providerAttempts: z.number().int().nonnegative().nullable(),
   inputTokens: z.number().int().nonnegative().nullable(), outputTokens: z.number().int().nonnegative().nullable() });
-export const evaluationCaseSchema = z.object({ version: z.literal(1), id: z.string().min(1), provenance: z.enum(["SYNTHETIC", "OBSERVED_SNAPSHOT"]),
+const evaluationCaseSchema = z.object({ version: z.literal(1), id: z.string().min(1), provenance: z.enum(["SYNTHETIC", "OBSERVED_SNAPSHOT"]),
   baseline: z.literal("v3-hybrid-3@6a9799c"), treatment: z.literal("v3-hybrid-4"), capturedAt: z.string().datetime(), size: z.number().int().min(1).max(20),
   request: z.object({ intent: z.enum(["DISCOVER", "TERRITORY", "REPERTOIRE"]), genre: z.string().optional() }),
   profile: z.object({ knownArtists: z.array(z.string()), knownTracks: z.array(z.object({ artistName: z.string(), trackName: z.string() })), topGenres: z.array(z.string()) }),
@@ -33,7 +33,6 @@ export const evaluationCaseSchema = z.object({ version: z.literal(1), id: z.stri
   if (value.request.intent === "TERRITORY" && !value.request.genre) ctx.addIssue({ code: "custom", message: "A territory evaluation needs its destination." });
   if (new Set(value.judgments.map((row) => JSON.stringify([row.engine, row.key]))).size !== value.judgments.length) ctx.addIssue({ code: "custom", message: "Duplicate judgments." });
 });
-export type EvaluationCase = z.infer<typeof evaluationCaseSchema>;
 const mean = (values: boolean[]) => values.length ? values.filter(Boolean).length / values.length : null;
 const ratio = (n: number, d: number) => d ? n / d : null;
 export function evaluateDiscovery(input: unknown) {

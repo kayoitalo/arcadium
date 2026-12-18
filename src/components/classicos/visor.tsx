@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion, useTransform, type MotionValue } from "framer-motion";
-import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/classics-service";
+import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/classics-view";
 import type { ClassicTrack } from "@/modules/classics/domain/progress";
 import { MOLA, Relogio, dois, mmss } from "./kit";
 import { PLAY_TEXTO, pedeAoSpotify } from "./no-spotify";
@@ -99,7 +100,7 @@ export function Visor({ tracks, index, tocando, pos, disco, conta, slot, leitura
           {aviso && <span className={styles.aviso} role="status">{aviso}</span>}
         </div>
       )}
-      {!leitura && disco && conta === "reconectar" && <p className={styles.aviso}>Teu Spotify é de antes do Clássico. <a href="/settings">Reconecta nos ajustes</a> pra ele contar o disco e tocar daqui.</p>}
+      {!leitura && disco && conta === "reconectar" && <p className={styles.aviso}>Teu Spotify é de antes do Clássico. <Link href="/settings">Reconecta nos ajustes</Link> pra ele contar o disco e tocar daqui.</p>}
       <AnimatePresence initial={false}>
         {embed && id && (
           <motion.div className={styles.embed} initial={{ height: 0, opacity: 0 }} animate={{ height: 152, opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={MOLA}>

@@ -10,7 +10,7 @@ export const INVITE_DAYS = [1, 7, 30] as const;
 /** visita: lê a conta do dono. amigo: o Clássico próprio, numa conta criada pelo convite. */
 export type InviteKind = "visita" | "amigo";
 /** O e-mail da conta do amigo: único, sem caixa de entrada (`.invalid` nunca resolve), e sem nada de quem é a pessoa. */
-export const guestEmail = (id: string) => `amigo-${id}@convidado.arcadium.invalid`;
+const guestEmail = (id: string) => `amigo-${id}@convidado.arcadium.invalid`;
 
 export interface InviteSummary {
   id: string;
@@ -23,7 +23,7 @@ export interface InviteSummary {
   active: boolean;
 }
 
-export const isInviteToken = (token: string) => TOKEN.test(token);
+const isInviteToken = (token: string) => TOKEN.test(token);
 
 type InviteRow = { id: string; label: string; guestUserId: string | null; createdAt: Date; expiresAt: Date | null; lastUsedAt: Date | null; visits: number; revokedAt: Date | null };
 const summary = (invite: InviteRow, now: Date): InviteSummary => ({

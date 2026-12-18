@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { useSelection } from "./selection-provider";
 import styles from "./discovery-navigation.module.css";
 import { GLIDE, TEMPO } from "@/lib/motion";
-export const DISCOVERY_PAGES = [
+const DISCOVERY_PAGES = [
   { href: "/discovery", title: "Descobrir", hint: "a próxima faixa" },
   { href: "/discovery/week", title: "Semana", hint: "as portas da semana" },
   { href: "/discovery/albums", title: "Álbuns", hint: "do começo ao fim" },

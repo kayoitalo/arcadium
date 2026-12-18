@@ -8,12 +8,12 @@ import { consumeLimit } from "./rate-limit";
 import { isPreview } from "@/lib/runtime/deployment-policy.mjs";
 
 /** Quantas chamadas uma visita faz por janela: folga pra navegar, pouca pra raspar. */
-export const VISITOR_WINDOW_MS = 10 * 60 * 1000;
-export const VISITOR_CALLS = 400;
-export const VISITOR_LOOKUPS = 40;
+const VISITOR_WINDOW_MS = 10 * 60 * 1000;
+const VISITOR_CALLS = 400;
+const VISITOR_LOOKUPS = 40;
 /** O amigo navega o Clássico como a visita; as escritas dele (ouvi, nota, caderno) têm um teto próprio. */
-export const FRIEND_CALLS = VISITOR_CALLS;
-export const FRIEND_WRITES = 60;
+const FRIEND_CALLS = VISITOR_CALLS;
+const FRIEND_WRITES = 60;
 
 /**
  * `visitor`: quem chama entrou por convite de visita e só lê os dados do dono; a rota esconde dele o que é ao vivo.

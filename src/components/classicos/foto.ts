@@ -29,7 +29,7 @@ export function capaTipografica(title: string, artist: string, year: number, fam
 }
 
 /** O estúdio: fundo, vinil com sulcos e selo girando, e a capa por cima. 680×480 em unidades de cena. */
-export function cena(x: CanvasRenderingContext2D, capa: Fonte, tint: string | null, rotulo: string, vx: number, ang: number, family: string) {
+function cena(x: CanvasRenderingContext2D, capa: Fonte, tint: string | null, rotulo: string, vx: number, ang: number, family: string) {
   const g = x.createLinearGradient(0, 0, 0, 480); g.addColorStop(0, "#a49d90"); g.addColorStop(0.72, "#7f786c"); g.addColorStop(1, "#5d574e");
   x.fillStyle = g; x.fillRect(0, 0, 680, 480);
   const lz = x.createRadialGradient(250, 210, 30, 250, 230, 420); lz.addColorStop(0, "rgba(255,250,240,.38)"); lz.addColorStop(1, "rgba(255,250,240,0)");

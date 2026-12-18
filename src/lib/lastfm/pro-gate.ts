@@ -5,7 +5,7 @@
  * um adaptador esbarra nele, todos param de chamar por um tempo em vez de
  * cada um gastar a sua tentativa e cair calado.
  */
-export const LASTFM_PRO_REQUIRED = 33;
+const LASTFM_PRO_REQUIRED = 33;
 
 /** Quanto tempo esperar antes de perguntar de novo: assinar o Pro destrava sem precisar de deploy. */
 const PAUSE_MS = 6 * 60 * 60 * 1000;

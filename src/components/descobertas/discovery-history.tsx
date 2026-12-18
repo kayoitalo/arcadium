@@ -1,12 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { privateFetch } from "@/lib/http/private-fetch";
 import type { DiscoveryContext, DiscoveryIntent } from "@/modules/recommendations/domain/discovery-intent";
 import { intentionLabel } from "./discovery-view";
-import { DiscoveryDisclosure } from "./discovery-disclosure";
 import styles from "./descobertas.module.css";
-import { Esperando } from "@/components/amigo/esperando";
 import { GLIDE, TEMPO } from "@/lib/motion";
 
 export interface JourneySession {
@@ -50,38 +46,4 @@ export function DiscoveryJourneyList({ sessions, currentSessionId, currentRank, 
       </button>
     </li>; })}</ol>
   </motion.section>)}</>;
-}
-
-export function DiscoveryHistory({ currentSessionId, currentRank, busy, onResume }: {
-  currentSessionId: string | null; currentRank: number; busy: boolean; onResume: (sessionId: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [sessions, setSessions] = useState<JourneySession[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [presented, setPresented] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    setLoading(true); setError(false);
-    void privateFetch("/api/recommendations?history=1", { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("history");
-        const data = await response.json();
-        if (!controller.signal.aborted) setSessions(data.sessions ?? []);
-      }).catch(() => { if (!controller.signal.aborted) setError(true); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [open, currentSessionId, attempt]);
-  useEffect(() => { if (open && sessions.length && !loading) setPresented(true); }, [open, sessions.length, loading]);
-  return <DiscoveryDisclosure className={styles.collection} bodyClassName={styles.disclosureContent} open={open} onOpenChange={setOpen}
-    summary={<><span>Caminhos anteriores</span><span aria-hidden="true">↓</span></>}>
-      <p className={styles.mapNote}>As vinte buscas mais recentes, reunidas por caminho. Retomar mantém teu lugar e tuas respostas.</p>
-      {loading && <Esperando className={styles.quiet}>Recuperando os caminhos…</Esperando>}
-      {error && <p role="alert">Não consegui atualizar os caminhos. <button className={styles.textButton} onClick={() => setAttempt((value) => value + 1)}>tentar novamente</button></p>}
-      {!loading && !error && !sessions.length && <p className={styles.quiet}>Teus caminhos aparecem aqui depois da primeira busca.</p>}
-      {sessions.length > 0 && <DiscoveryJourneyList sessions={sessions} currentSessionId={currentSessionId} currentRank={currentRank}
-        busy={busy || loading || error} onResume={onResume} animateEntrance={!presented} />}
-  </DiscoveryDisclosure>;
 }

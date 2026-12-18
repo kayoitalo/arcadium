@@ -139,27 +139,6 @@ export function circle(
   });
 }
 
-/** O risco de "esquece": um zigue-zague largo por cima do texto. */
-export function scribble(box: Box, seed: string): Point[] {
-  const random = seeded(seed);
-  const peaks = clamp(Math.round(box.width / 70), 4, 12);
-  const points: Point[] = [];
-  for (let index = 0; index <= peaks; index += 1) {
-    const t = index / peaks;
-    const high = index % 2 === 0;
-    points.push({
-      x: box.left - 10 + (box.width + 20) * t + (random() - 0.5) * 14,
-      y: box.top + box.height * (high ? 0.22 : 0.78) + (random() - 0.5) * box.height * 0.1 + t * box.height * 0.06,
-    });
-  }
-  // cantos de zigue-zague ficam duros demais com linha grossa: amacia um pouco
-  return points.flatMap((point, index) => {
-    const next = points[index + 1];
-    if (!next) return [point];
-    return [point, { x: point.x + (next.x - point.x) * 0.5, y: point.y + (next.y - point.y) * 0.5 }];
-  });
-}
-
 /**
  * O salto de uma coisa a outra: um arco por cima das duas, que termina em
  * ponta de seta desenhada sem tirar a caneta do papel.

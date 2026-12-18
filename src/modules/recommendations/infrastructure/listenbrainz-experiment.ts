@@ -1,5 +1,4 @@
 import { LISTENBRAINZ_ALGORITHM, parseListenBrainzCandidates, recordingMbidSchema } from "./listenbrainz-contract.mjs";
-export { LISTENBRAINZ_ALGORITHM } from "./listenbrainz-contract.mjs";
 export type ListenBrainzCandidate = ReturnType<typeof parseListenBrainzCandidates>["candidates"][number];
 export const LISTENBRAINZ_CACHE_LIMIT = 100;
 const cache = new Map<string, { expires: number; candidates: ListenBrainzCandidate[] }>();

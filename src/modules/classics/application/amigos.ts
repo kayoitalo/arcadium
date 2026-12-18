@@ -70,7 +70,7 @@ export async function classicoDosAmigos(ownerId: string): Promise<Record<string,
 }
 
 /** Buscas ao catálogo da Apple que o Clássico de um amigo pode fazer por hora, quando a edição do disco ainda não está guardada. */
-export const FRIEND_CATALOG_PER_HOUR = 8;
+const FRIEND_CATALOG_PER_HOUR = 8;
 const HOUR = 60 * 60 * 1000;
 
 /**

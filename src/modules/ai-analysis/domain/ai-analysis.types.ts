@@ -81,7 +81,7 @@ export interface FactsProvider {
 }
 
 /** Por onde cada leitura começa; sorteado para os textos não virarem a mesma piada. */
-export const NARRATIVE_ANGLES = [
+const NARRATIVE_ANGLES = [
   "surpresa", "transicao", "mais-ouvido", "mudanca", "epoca", "volta", "loop", "numeros",
   // os do dia a dia: só existem nas janelas curtas
   "estreia", "madrugada", "maratona",
@@ -143,7 +143,7 @@ export const readingPackSchema = z.object({
 export type ReadingPack = z.infer<typeof readingPackSchema>;
 
 /** Um comentário do modelo sobre um disco do rack. */
-export type AlbumLine = ReadingPack["albumLines"][number];
+type AlbumLine = ReadingPack["albumLines"][number];
 
 /**
  * O pacote guardado de um período, como a conversa o lê — ou o

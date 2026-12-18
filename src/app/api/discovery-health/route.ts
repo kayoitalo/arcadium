@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { json, fail } from "@/lib/http/api";
 import { prisma } from "@/lib/db/prisma";
 import { readBudget } from "@/modules/ai-analysis/application/ai-budget";
 export async function GET(request: Request) {
@@ -12,6 +12,6 @@ export async function GET(request: Request) {
       prisma.aIAnalysisRun.groupBy({ by: ["model", "status", "kind"], where: { userId, createdAt: { gte: since }, provider: { not: "gemini-pack" } }, _count: { id: true, tokenCount: true }, _sum: { tokenCount: true } }),
       readBudget(userId),
     ]);
-    return NextResponse.json({ since, sessions, responses, attempts, budget }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch { return NextResponse.json({ error: "Não consegui reunir os registros de funcionamento." }, { status: 503 }); }
+    return json({ since, sessions, responses, attempts, budget });
+  } catch { return fail("Não consegui reunir os registros de funcionamento.", 503); }
 }

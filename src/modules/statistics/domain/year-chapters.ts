@@ -30,7 +30,7 @@ export interface YearFacts {
   race?: { months: string[]; lanes: Array<{ genre: string; places: Array<number | null>; shares: number[] }> } | null;
 }
 
-export type ChapterProof =
+type ChapterProof =
   /** Com `artist`, o número vem com a foto de quem ele conta. */
   | { kind: "number"; value: number; label: string; artist?: string }
   | { kind: "cover"; title: string; artist: string; coverUrl: string | null; tally: number; tallyLabel: string }
@@ -70,7 +70,7 @@ function biggestClimbOf(lanes: Array<{ genre: string; places: Array<number | nul
 }
 const hourWords = (hour: number) => (hour === 0 ? "meia-noite" : hour === 12 ? "meio-dia" : `${hour}h`);
 /** A hora com a preposição certa: "ao meio-dia", "à meia-noite", "à 1h", "às 19h". */
-export const atHour = (hour: number) => (hour === 12 ? "ao meio-dia" : hour === 0 ? "à meia-noite" : hour === 1 ? "à 1h" : `às ${hour}h`);
+const atHour = (hour: number) => (hour === 12 ? "ao meio-dia" : hour === 0 ? "à meia-noite" : hour === 1 ? "à 1h" : `às ${hour}h`);
 
 /** Os capítulos que o ano sustenta, na ordem em que ele conta. */
 export function yearChapters(facts: YearFacts): YearChapter[] {

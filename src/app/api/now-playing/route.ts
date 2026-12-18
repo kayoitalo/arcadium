@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { json } from "@/lib/http/api";
 import { loadNowPlaying } from "@/modules/listening/application/now-playing";
 
 export const dynamic = "force-dynamic";
@@ -8,5 +8,5 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const access = await authorizeApi(request);
   if (access.response) return access.response;
-  return NextResponse.json({ playing: await loadNowPlaying(access.userId) }, { headers: { "Cache-Control": "private, no-store" } });
+  return json({ playing: await loadNowPlaying(access.userId) });
 }

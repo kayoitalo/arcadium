@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { coverProxyUrl } from "@/lib/cover";
 import { privateFetch } from "@/lib/http/private-fetch";
-import type { ClassicsView } from "@/modules/classics/application/classics-service";
+import type { ClassicsView } from "@/modules/classics/application/classics-view";
 import styles from "./chamada.module.css";
 
 /** Na conversa, a chamada do jornal: o disco de hoje e a manchete, um clique até a banca. Sem jornal, nada aparece. */

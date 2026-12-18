@@ -13,7 +13,7 @@ import { gapLabel } from "@/lib/format/gap";
  * servidor nenhum, e só vira arquivo quando você pede.
  */
 
-export const CARD = { width: 1080, height: 1350 } as const;
+const CARD = { width: 1080, height: 1350 } as const;
 
 /** O que vai no cartão, venha de um assunto da conversa ou de um capítulo do ano. */
 export interface CardContent {
@@ -115,7 +115,7 @@ function drawHeadline(context: Context, lines: CardLine[], size: number, x: numb
 }
 
 /** Desenha o cartão e devolve o canvas pronto. */
-export async function drawCard(moment: CardContent, family: string): Promise<HTMLCanvasElement> {
+async function drawCard(moment: CardContent, family: string): Promise<HTMLCanvasElement> {
   const canvas = document.createElement("canvas");
   canvas.width = CARD.width;
   canvas.height = CARD.height;

@@ -3,10 +3,9 @@ import type { DiscoveryDials, RawCandidate, RecommendationEvidence, Recommendati
 import { MODE_DIALS } from "./recommendation.types";
 import { trackFeedbackKey } from "./feedback";
 export type { UserProfile } from "./taste-profile";
-export { fameOf } from "./legacy-scoring";
 import { fameOf } from "./legacy-scoring";
 
-export const HYBRID_WEIGHTS: ScoreComponents = { artistSimilarity: .12, genreSimilarity: .16, profileRelevance: .17,
+const HYBRID_WEIGHTS: ScoreComponents = { artistSimilarity: .12, genreSimilarity: .16, profileRelevance: .17,
   noveltyFit: .10, feedbackFit: .20, metadataConfidence: .05, proximityFit: .15, fameFit: .05 };
 export const RANKING_VERSION = "hybrid-weights-1";
 
@@ -22,7 +21,7 @@ function relationStrength(evidence: RecommendationEvidence): number {
   return evidence.kind === "track_similarity" || evidence.kind === "artist_similarity"
     ? 1 / (1 + Math.max(0, (evidence.rank ?? 1) - 1) * .15) : 0;
 }
-export function proximityOf(candidate: RawCandidate): number {
+function proximityOf(candidate: RawCandidate): number {
   if (candidate.source === "top_artist_deep_cut" || candidate.isRevisit) return .9;
   const strengths = (candidate.evidence ?? []).map(relationStrength);
   return strengths.length ? Math.max(.3, ...strengths) : typeof candidate.match === "number" ? Math.min(1, Math.max(0, candidate.match)) : .5;
@@ -60,10 +59,10 @@ export function computeComponents(candidate: RawCandidate, profile: UserProfile,
     fameFit: hasReach ? 1 - Math.abs(dials.fame / 100 - fameOf(candidate.listeners)) : .5,
   };
 }
-export function calculateScore(components: ScoreComponents, _mode: RecommendationMode): number {
+function calculateScore(components: ScoreComponents, _mode: RecommendationMode): number {
   return Math.round(100 * Object.entries(HYBRID_WEIGHTS).reduce((sum, [key, weight]) => sum + weight * components[key as keyof ScoreComponents], 0));
 }
-export function buildEvidenceReason(candidate: RawCandidate, profile: UserProfile): string {
+function buildEvidenceReason(candidate: RawCandidate, profile: UserProfile): string {
   const evidence = relations(candidate, profile);
   const territory = evidence.find((entry) => entry.kind === "territory_tag");
   if (territory) return `Você escolheu artistas associados a ${territory.genre}. O catálogo registra essa tag para ${candidate.artistName}; ela não certifica o gênero desta gravação. Sem reprodução desse artista no histórico importado ao escolher a porta.`;

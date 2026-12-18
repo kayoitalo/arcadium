@@ -37,7 +37,7 @@ export interface RankRow {
   plays: number;
 }
 
-export interface DecadeBar {
+interface DecadeBar {
   /** Primeiro ano da década: 1990, 2000… */
   decade: number;
   /** Fatia das audições com ano conhecido, em %. */

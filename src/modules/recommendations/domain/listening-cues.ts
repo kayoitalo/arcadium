@@ -3,7 +3,7 @@ import { albumTrackEditionSchema, catalogTrackURL, catalogURL } from "./album-jo
 import { compatiblePreviewIdentity } from "./preview-identity";
 import { recordingCreditCueSchema } from "./curated-albums";
 import { weeklyCredit } from "./weekly-journey";
-export const CUE_VERSION = "catalog-cues-1" as const;
+const CUE_VERSION = "catalog-cues-1" as const;
 const source = z.object({ provider: z.literal("itunes"), sourceId: z.string().regex(/^\d{1,20}$/),
   url: z.string().refine((value) => catalogURL(value) === value), fetchedAt: z.string().datetime(),
   scope: z.literal("catalog-track"), identity: z.literal("compatible-text-v1") });
