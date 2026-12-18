@@ -65,7 +65,8 @@ vi.mock("@/modules/listening/application/history-source", () => ({
 }));
 vi.mock("@/modules/listening/application/now-playing", () => ({ loadNowPlaying: provedores.agora }));
 
-const { ClassicsService, horariosDasMarcas, noCaderno, pickAlbum, sortear } = await import("./classics-service");
+const { ClassicsService, horariosDasMarcas } = await import("./classics-service");
+const { noCaderno, pickAlbum, sortear } = await import("../domain/selecao");
 const { CLASSICS } = await import("../domain/catalog");
 const { cadernosValidos, guia, ORDEM_DO_GUIA } = await import("../domain/guia");
 

@@ -36,7 +36,7 @@ export function fameOf(listeners?: number): number {
 }
 
 /** Distância do gosto atual: é a própria afinidade medida pelo provedor. */
-export function proximityOf(candidate: RawCandidate): number {
+function proximityOf(candidate: RawCandidate): number {
   if (typeof candidate.match === "number") return Math.min(1, Math.max(0, candidate.match));
   if (candidate.source === "top_artist_deep_cut") return 0.95;
   if (candidate.source === "artist_graph") return 0.6;
@@ -110,7 +110,7 @@ export function scoreAndRank(
       proximity: Math.round(proximityOf(candidate) * 100),
       fame: Math.round(fameOf(candidate.listeners) * 100),
     };
-    const reason = buildReason(candidate, position, score, mode);
+    const reason = buildReason(candidate, position);
 
     return {
       ...candidate,
@@ -154,7 +154,7 @@ function computeGenreSimilarity(candidate: RawCandidate, profile: UserProfile): 
 
   const candidateGenres = candidate.genre
     .toLowerCase()
-    .split(/[\/,]/)
+    .split(/[/,]/)
     .map((g) => g.trim());
 
   const userGenresLower = profile.topGenres.map((g) => g.toLowerCase());
@@ -223,8 +223,6 @@ function computeMetadataConfidence(candidate: RawCandidate): number {
 function buildReason(
   candidate: RawCandidate,
   position: { proximity: number; fame: number },
-  score: number,
-  mode: RecommendationMode
 ): string {
   const origin =
     candidate.source === "similar_artist" && candidate.sourceArtistName

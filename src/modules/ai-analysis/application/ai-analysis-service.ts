@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { type PeriodKey } from "@/modules/statistics/application/overview-service";
 import { ProfileBuilder } from "./profile-builder";
@@ -305,7 +306,7 @@ export class AIAnalysisService {
     const pack: ReadingPack = { readings: sanitized.readings, albumLines: sanitized.albumLines, screenLines: sanitized.screenLines, fingerprint, model };
     const saved = await prisma.aIAnalysisRun.update({
       where: { id: runId },
-      data: { status: "COMPLETED", model, validatedOutput: pack as any },
+      data: { status: "COMPLETED", model, validatedOutput: pack as unknown as Prisma.InputJsonValue },
       select: { createdAt: true },
     });
     return { pack, builtAt: saved.createdAt, dropped: sanitized.dropped };

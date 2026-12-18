@@ -3,11 +3,11 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
 
 export const SESSION_COOKIE = "grooveyard_session";
-export const SESSION_SECONDS = 7 * 24 * 60 * 60;
+const SESSION_SECONDS = 7 * 24 * 60 * 60;
 /** A visita dura um dia: o link continua valendo pra entrar de novo. */
-export const VISITOR_SESSION_SECONDS = 24 * 60 * 60;
+const VISITOR_SESSION_SECONDS = 24 * 60 * 60;
 /** O amigo volta todo dia pro disco do dia: a sessão dele dura como a do dono, sem passar da validade do convite. */
-export const FRIEND_SESSION_SECONDS = SESSION_SECONDS;
+const FRIEND_SESSION_SECONDS = SESSION_SECONDS;
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /**

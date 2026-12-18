@@ -63,7 +63,7 @@ export class ProfileBuilder {
     });
     const uniqueTracks = trackPlays.length;
     const topTrackOf = topTrackByArtist(
-      (trackPlays as any[])
+      trackPlays
         .filter((row) => row.rawTrackName)
         .map((row) => ({ artist: row.rawArtistName, track: row.rawTrackName, plays: row._count?.id ?? 0 })),
     );
@@ -79,14 +79,14 @@ export class ProfileBuilder {
         _count: { id: true },
       });
       for (const item of prevGrouped) {
-        previousArtistPlays.set((item as any).rawArtistName, (item as any)._count.id);
+        previousArtistPlays.set(item.rawArtistName, item._count.id);
       }
       previousTotal = await prisma.listeningEvent.count({
         where: { userId, playedAt: { gte: previous.start, lt: previous.end } },
       });
     }
 
-    const topArtists = topArtistsGrouped.map((item: any) => {
+    const topArtists = topArtistsGrouped.map((item) => {
       const currentShare = totalPlays > 0 ? item._count.id / totalPlays : 0;
       const prevPlays = previousArtistPlays.get(item.rawArtistName) || 0;
       const prevShare = previousTotal > 0 ? prevPlays / previousTotal : 0;
@@ -111,13 +111,13 @@ export class ProfileBuilder {
 
     // tags do MusicBrainz, com o gênero do catálogo da Apple de reserva — de
     // todos os artistas do período, porque a surpresa mora fora do topo
-    const genresByArtist = await loadArtistGenres(artistPlays.map((item: any) => item.rawArtistName));
+    const genresByArtist = await loadArtistGenres(artistPlays.map((item) => item.rawArtistName));
 
     // o mesmo peso que a prova da conversa usa: todos os artistas da janela, e
     // "ROCK" e "rock" são o mesmo gênero. Contando só o topo, ele chamava de
     // "gênero número um" um que a prova ao lado nem mostrava.
     const genrePlays = new Map<string, number>();
-    for (const item of artistPlays as any[]) {
+    for (const item of artistPlays) {
       const tags = [...new Set((genresByArtist.get(item.rawArtistName) ?? []).map((tag) => tag.trim().toLowerCase()).filter(Boolean))];
       const weight = tags.length ? item._count.id / tags.length : 0;
       for (const tag of tags) {
@@ -144,7 +144,7 @@ export class ProfileBuilder {
         if (firstListen._min.playedAt) firstEver.set(firstListen.rawArtistName, firstListen._min.playedAt);
         if (firstListen._min.playedAt && firstListen._min.playedAt >= current.start && firstListen._min.playedAt <= current.end) {
           newArtists++;
-          const currentArtist = topArtistsGrouped.find((item: any) => item.rawArtistName === firstListen.rawArtistName);
+          const currentArtist = topArtistsGrouped.find((item) => item.rawArtistName === firstListen.rawArtistName);
           newArtistPlays += currentArtist?._count.id ?? 0;
         }
       }
@@ -158,7 +158,7 @@ export class ProfileBuilder {
       orderBy: { _count: { id: "desc" } },
       take: 10,
     });
-    const top10TrackPlays = topTracksGrouped.reduce((acc, t: any) => acc + t._count.id, 0);
+    const top10TrackPlays = topTracksGrouped.reduce((acc, t) => acc + t._count.id, 0);
 
     // o que mais tocou: base para as curiosidades sobre "o mais escutado"
     const [topTrack] = await prisma.listeningEvent.groupBy({
@@ -180,7 +180,7 @@ export class ProfileBuilder {
     });
     const [topAlbum] = albumRows;
     // um dia não tem prateleira: pedir dois comentários por disco só engordaria a resposta
-    const rackAlbums = (period === "1d" ? [] : (albumRows as any[]))
+    const rackAlbums = (period === "1d" ? [] : albumRows)
       .filter((row) => row.rawAlbumName)
       .map((row) => ({ album: row.rawAlbumName as string, artist: row.rawArtistName as string, plays: row._count.id as number }));
 
@@ -204,14 +204,14 @@ export class ProfileBuilder {
     const transition = findUnlikelyTransition(
       orderedPlays,
       genresByArtist,
-      new Map((artistPlays as any[]).map((item) => [item.rawArtistName, item._count.id])),
+      new Map(artistPlays.map((item) => [item.rawArtistName, item._count.id])),
     );
 
     // os sinais do dia a dia: quem estreou, a madrugada e o dia de um artista só
     const debuts = period === "all"
       ? []
       : findDebuts(
-          (artistPlays as any[]).map((item) => ({ name: item.rawArtistName, plays: item._count.id })),
+          artistPlays.map((item) => ({ name: item.rawArtistName, plays: item._count.id })),
           firstEver,
           current.start,
         );
@@ -240,7 +240,7 @@ export class ProfileBuilder {
     // medido só pelo topo, o gênero principal de quem ouve muitos artistas
     // pequenos (hip hop, por exemplo) viraria surpresa por engano
     const periodGenreWeight = new Map<string, number>();
-    for (const item of artistPlays as any[]) {
+    for (const item of artistPlays) {
       const genres = genresByArtist.get(item.rawArtistName) ?? [];
       for (const genre of genres) {
         periodGenreWeight.set(genre, (periodGenreWeight.get(genre) ?? 0) + item._count.id / genres.length);
@@ -252,7 +252,7 @@ export class ProfileBuilder {
       .map(([genre]) => genre);
 
     const outliers = findOutliers(
-      artistPlays.map((item: any) => ({
+      artistPlays.map((item) => ({
         name: item.rawArtistName,
         plays: item._count.id,
         genres: genresByArtist.get(item.rawArtistName) ?? [],
@@ -276,17 +276,17 @@ export class ProfileBuilder {
         by: ["rawArtistName"],
         where: {
           userId,
-          rawArtistName: { in: artistPlays.map((item: any) => item.rawArtistName) },
+          rawArtistName: { in: artistPlays.map((item) => item.rawArtistName) },
           playedAt: { lt: current.start },
         },
         _max: { playedAt: true },
       });
       const lastSeen = new Map<string, Date>();
-      for (const row of lastBefore as any[]) {
+      for (const row of lastBefore) {
         if (row._max?.playedAt) lastSeen.set(row.rawArtistName, new Date(row._max.playedAt));
       }
       comebacks = findComebacks(
-        artistPlays.map((item: any) => ({ name: item.rawArtistName, plays: item._count.id })),
+        artistPlays.map((item) => ({ name: item.rawArtistName, plays: item._count.id })),
         lastSeen,
         current.start,
         { minGapDays: COMEBACK_GAP_DAYS },
@@ -312,10 +312,10 @@ export class ProfileBuilder {
       eras,
       mostPlayed: {
         track: topTrack?.rawTrackName
-          ? { name: topTrack.rawTrackName, artist: topTrack.rawArtistName, plays: (topTrack as any)._count.id }
+          ? { name: topTrack.rawTrackName, artist: topTrack.rawArtistName, plays: topTrack._count.id }
           : null,
-        album: (topAlbum as any)?.rawAlbumName
-          ? { name: (topAlbum as any).rawAlbumName, artist: topAlbum.rawArtistName, plays: (topAlbum as any)._count.id }
+        album: topAlbum?.rawAlbumName
+          ? { name: topAlbum.rawAlbumName, artist: topAlbum.rawArtistName, plays: topAlbum._count.id }
           : null,
       },
       outliers,

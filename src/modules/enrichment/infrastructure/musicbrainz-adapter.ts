@@ -3,6 +3,30 @@ import { MetadataProvider, EnrichedArtistResult, EnrichedAlbumResult } from "../
 import { ProviderUnavailableError } from "../domain/provider-errors";
 import { filterGenreTags } from "../domain/genre-tags";
 
+/** Só os campos que o app lê das respostas do MusicBrainz; o resto é ignorado. */
+interface MbCount { name?: string; count?: number }
+interface MbArtist {
+  id: string;
+  name: string;
+  country?: string | null;
+  type?: string | null;
+  disambiguation?: string | null;
+  area?: { "iso-3166-1-codes"?: string[] } | null;
+  tags?: MbCount[];
+  genres?: MbCount[];
+}
+interface MbRelease {
+  id: string;
+  title: string;
+  date?: string;
+  status?: string | null;
+  "release-events"?: Array<{ date?: string }>;
+  "release-group"?: { id?: string; "primary-type"?: string | null };
+}
+
+/** Os mais votados primeiro: é como o MusicBrainz mede o consenso de uma tag. */
+const byCount = (entries: MbCount[] | undefined): MbCount[] => [...(entries ?? [])].sort((a, b) => (b.count || 0) - (a.count || 0));
+
 export class MusicBrainzAdapter implements MetadataProvider {
   private lastRequestTime = 0;
   private readonly minDelayMs: number;
@@ -38,7 +62,7 @@ export class MusicBrainzAdapter implements MetadataProvider {
    * merecem nova tentativa; o que não pode acontecer é virarem "não
    * encontrado", porque aí a entidade é aposentada como FAILED.
    */
-  private async requestJson(url: string, entityName: string, timing?: { attempts: number; timeoutMs: number }): Promise<any | null> {
+  private async requestJson<T = unknown>(url: string, entityName: string, timing?: { attempts: number; timeoutMs: number }): Promise<T | null> {
     let lastCause: unknown;
     const attempts = timing?.attempts ?? MusicBrainzAdapter.MAX_ATTEMPTS;
 
@@ -98,7 +122,7 @@ export class MusicBrainzAdapter implements MetadataProvider {
       ? `https://musicbrainz.org/ws/2/artist/${encodeURIComponent(expectedMbid)}?inc=genres&fmt=json`
       : `https://musicbrainz.org/ws/2/artist?query=artist:${encodeURIComponent(artistName)}&fmt=json`;
 
-    const data = await this.requestJson(url, artistName);
+    const data = await this.requestJson<MbArtist & { artists?: MbArtist[] }>(url, artistName);
     if (!data) return null;
 
     {
@@ -107,7 +131,7 @@ export class MusicBrainzAdapter implements MetadataProvider {
 
       // A search score or substring is not identity. Homonyms require evidence
       // that this name-only search does not carry.
-      const exact = artists.filter((item: { name?: string }) => normalizeText(item.name || "") === normalizedTarget);
+      const exact = artists.filter((item) => normalizeText(item.name || "") === normalizedTarget);
       if (exact.length !== 1) return null;
 
       const bestMatch = exact[0];
@@ -136,22 +160,17 @@ export class MusicBrainzAdapter implements MetadataProvider {
    * deve virar gênero na interface. As tags ficam só como plano B,
    * peneiradas, para artistas que ninguém classificou ainda.
    */
-  private async resolveGenres(bestMatch: any): Promise<string[]> {
-    const fallback = filterGenreTags(
-      (bestMatch.tags || [])
-        .sort((a: any, b: any) => (b.count || 0) - (a.count || 0))
-        .map((tag: any) => String(tag.name || ""))
-    ).slice(0, 5);
+  private async resolveGenres(bestMatch: MbArtist): Promise<string[]> {
+    const fallback = filterGenreTags(byCount(bestMatch.tags).map((tag) => String(tag.name || ""))).slice(0, 5);
 
     try {
-      const detail = Array.isArray(bestMatch.genres) ? bestMatch : await this.requestJson(
+      const detail = Array.isArray(bestMatch.genres) ? bestMatch : await this.requestJson<MbArtist>(
         `https://musicbrainz.org/ws/2/artist/${bestMatch.id}?inc=genres&fmt=json`,
         bestMatch.name || bestMatch.id
       );
 
-      const curated = (detail?.genres || [])
-        .sort((a: any, b: any) => (b.count || 0) - (a.count || 0))
-        .map((genre: any) => String(genre.name || "").toLowerCase())
+      const curated = byCount(detail?.genres)
+        .map((genre) => String(genre.name || "").toLowerCase())
         .filter(Boolean)
         .slice(0, 5);
 
@@ -171,7 +190,7 @@ export class MusicBrainzAdapter implements MetadataProvider {
     }
     const url = `https://musicbrainz.org/ws/2/release?query=${query}&fmt=json`;
 
-    const data = await this.requestJson(url, albumName);
+    const data = await this.requestJson<{ releases?: MbRelease[] }>(url, albumName);
     if (!data) return null;
 
     {

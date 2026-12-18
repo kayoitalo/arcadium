@@ -3,13 +3,13 @@ import { z } from "zod";
 import { catalogTrackURL, catalogURL } from "./album-journey";
 import { lastFmSourceURL } from "./cultural-context";
 import { CARTOLA_1976, CARTOLA_EDITORIAL_URL } from "./curated-albums";
-export const NARRATIVE_COMPARISON_VERSION = "scoped-narrative-1";
+const NARRATIVE_COMPARISON_VERSION = "scoped-narrative-1";
 const scope = z.enum(["artist", "album", "song", "catalog-track", "recording-credit"]);
-export const narrativeEvidenceSchema = z.object({ id: z.string().min(1).max(60), scope,
+const narrativeEvidenceSchema = z.object({ id: z.string().min(1).max(60), scope,
   statement: z.string().min(1).max(700), sourceUrl: z.string().refine((value) => Boolean(catalogURL(value) || lastFmSourceURL(value) || value === CARTOLA_EDITORIAL_URL)),
   sourceId: z.string().max(100).optional(), fetchedAt: z.string().datetime().optional(), checkedOn: z.string().date().optional(), recordingUrl: z.string().optional(),
 }).refine((value) => Boolean(value.fetchedAt || value.checkedOn), "Evidence needs a retrieval date");
-export const narrativeComparisonInput = z.object({ id: z.string().min(1), provenance: z.enum(["SYNTHETIC", "OBSERVED_PUBLIC_FACTS"]),
+const narrativeComparisonInput = z.object({ id: z.string().min(1), provenance: z.enum(["SYNTHETIC", "OBSERVED_PUBLIC_FACTS"]),
   artistName: z.string(), trackName: z.string(), evidence: z.array(narrativeEvidenceSchema).max(12),
   models: z.object({ lite: z.string().min(1), flash: z.string().min(1) }),
 }).strict().superRefine((value, ctx) => {

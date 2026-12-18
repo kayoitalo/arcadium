@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
-import { ClassicsService, isDayKey, isMonthKey } from "@/modules/classics/application/classics-service";
+import { json, fail, serverError } from "@/lib/http/api";
+import { ClassicsService } from "@/modules/classics/application/classics-service";
+import { isDayKey, isMonthKey } from "@/modules/classics/domain/calendar";
 import { CLASSIC_GENRES } from "@/modules/classics/domain/catalog";
 import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
 import { FAVORITA_NOTA_MAX } from "@/modules/classics/domain/favoritas";
@@ -10,7 +11,6 @@ import { cadernosDe, catalogoDoAmigo, escolherCadernos } from "@/modules/classic
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const headers = { "Cache-Control": "private, no-store" };
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("GENRE"), genre: z.enum(CLASSIC_GENRES) }).strict(),
   z.object({ action: z.literal("SHUFFLE") }).strict(),
@@ -34,7 +34,7 @@ function servicoDe(access: Autorizado) {
 async function semCadernos(access: Autorizado) {
   return access.role === "friend" && !(await cadernosDe(access.userId)).length;
 }
-const guiaPrimeiro = () => NextResponse.json({ error: "Escolhe os cadernos no guia antes do primeiro disco.", guia: true }, { status: 409, headers });
+const guiaPrimeiro = () => fail("Escolhe os cadernos no guia antes do primeiro disco.", 409, { guia: true });
 
 /**
  * O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores.
@@ -44,24 +44,23 @@ const guiaPrimeiro = () => NextResponse.json({ error: "Escolhe os cadernos no gu
 export async function GET(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const params = new URL(request.url).searchParams, mes = params.get("mes"), dia = params.get("dia");
-  if ((mes !== null && !isMonthKey(mes)) || (dia !== null && !isDayKey(dia))) return NextResponse.json({ error: "Data fora do calendário." }, { status: 400, headers });
+  if ((mes !== null && !isMonthKey(mes)) || (dia !== null && !isDayKey(dia))) return fail("Data fora do calendário.", 400);
   try {
     // o guia de entrada: os cadernos, a ordem sugerida e o que a pessoa já escolheu
-    if (params.has("guia")) return NextResponse.json({ guia: guia(), porta: PORTA, cadernos: await cadernosDe(access.userId) }, { headers });
+    if (params.has("guia")) return json({ guia: guia(), porta: PORTA, cadernos: await cadernosDe(access.userId) });
     if (await semCadernos(access)) return guiaPrimeiro();
     // na visita a folha sai sem o Spotify do dono e sem o que toca agora
     const service = servicoDe(access);
-    if (mes) return NextResponse.json({ month: await service.month(access.userId, mes) }, { headers });
-    if (params.has("estante")) return NextResponse.json({ estante: await service.estante(access.userId) }, { headers });
+    if (mes) return json({ month: await service.month(access.userId, mes) });
+    if (params.has("estante")) return json({ estante: await service.estante(access.userId) });
     if (dia) {
       // a sala, reouvindo um disco antigo, precisa saber se o Spotify toca daqui
       const [edicoes, spotify] = await Promise.all([service.day(access.userId, dia), params.has("sala") ? service.contaSpotify(access.userId) : null]);
-      return NextResponse.json({ edicoes, spotify }, { headers });
+      return json({ edicoes, spotify });
     }
-    return NextResponse.json(await service.view(access.userId), { headers });
+    return json(await service.view(access.userId));
   } catch (error) {
-    console.error("Classics API error:", error);
-    return NextResponse.json({ error: "O jornal não saiu agora. Tenta de novo em instantes." }, { status: 500, headers });
+    return serverError("classics", error, "O jornal não saiu agora. Tenta de novo em instantes.");
   }
 }
 
@@ -69,33 +68,32 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Escolha um caderno." }, { status: 400, headers });
+  if (!parsed.success) return fail("Escolha um caderno.", 400);
   const friend = access.role === "friend";
   // o "ouvi" e o guia são do amigo: o dono tem o histórico de escuta, e os cadernos dele são todos
-  if ((parsed.data.action === "OUVI" || parsed.data.action === "CADERNOS") && !friend) return NextResponse.json({ error: "Isso é do Clássico dos amigos." }, { status: 403, headers });
+  if ((parsed.data.action === "OUVI" || parsed.data.action === "CADERNOS") && !friend) return fail("Isso é do Clássico dos amigos.", 403);
   try {
     if (parsed.data.action === "CADERNOS") {
       const cadernos = await escolherCadernos(access.userId, parsed.data.cadernos);
-      return cadernos ? NextResponse.json({ cadernos }, { headers }) : NextResponse.json({ error: "Escolhe pelo menos um caderno." }, { status: 400, headers });
+      return cadernos ? json({ cadernos }) : fail("Escolhe pelo menos um caderno.", 400);
     }
     if (await semCadernos(access)) return guiaPrimeiro();
     const service = servicoDe(access);
     if (parsed.data.action === "OUVI") {
-      if (!await service.marcar(access.userId, parsed.data.faixas, parsed.data.marcada)) return NextResponse.json({ error: "Essas faixas não estão no disco de hoje." }, { status: 400, headers });
-      return NextResponse.json(await service.view(access.userId), { headers });
+      if (!await service.marcar(access.userId, parsed.data.faixas, parsed.data.marcada)) return fail("Essas faixas não estão no disco de hoje.", 400);
+      return json(await service.view(access.userId));
     }
     // a favorita é leve: devolve só as marcas do disco, sem refazer a folha
     if (parsed.data.action === "FAVORITA") {
       const favoritas = await service.favorita(access.userId, parsed.data.albumKey, parsed.data.faixa, parsed.data.marcada, parsed.data.nota);
-      return favoritas ? NextResponse.json({ favoritas }, { headers }) : NextResponse.json({ error: "Essa faixa não está num disco do teu jornal." }, { status: 400, headers });
+      return favoritas ? json({ favoritas }) : fail("Essa faixa não está num disco do teu jornal.", 400);
     }
-    if (parsed.data.action === "GENRE") { if (!await service.chooseGenre(access.userId, parsed.data.genre)) return NextResponse.json({ error: "Esse caderno ficou de fora dos teus." }, { status: 400, headers }); }
+    if (parsed.data.action === "GENRE") { if (!await service.chooseGenre(access.userId, parsed.data.genre)) return fail("Esse caderno ficou de fora dos teus.", 400); }
     else if (parsed.data.action === "SHUFFLE") await service.shuffle(access.userId);
     else if (parsed.data.action === "SEGUNDA") await service.segundaEdicao(access.userId);
-    else if (!await service.review(access.userId, parsed.data.albumKey, parsed.data.rating, parsed.data.comment)) return NextResponse.json({ error: "Esse disco ainda não saiu no teu jornal." }, { status: 400, headers });
-    return NextResponse.json(await service.view(access.userId), { headers });
+    else if (!await service.review(access.userId, parsed.data.albumKey, parsed.data.rating, parsed.data.comment)) return fail("Esse disco ainda não saiu no teu jornal.", 400);
+    return json(await service.view(access.userId));
   } catch (error) {
-    console.error("Classics API error:", error);
-    return NextResponse.json({ error: "Não deu pra salvar agora." }, { status: 500, headers });
+    return serverError("classics", error, "Não deu pra salvar agora.");
   }
 }

@@ -280,7 +280,7 @@ export class LastFmSimilarArtistProvider implements SimilarArtistProvider {
       }
 
       return parsed.data;
-    } catch (error) {
+    } catch {
       this.diagnostics.failures++;
       unavailableUntil = Date.now() + 30_000;
       console.warn(`[LastFmSimilar] ${params.method} falhou`);

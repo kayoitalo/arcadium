@@ -1,5 +1,6 @@
 
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { filterGenreTags } from "@/modules/enrichment/domain/genre-tags";
 import { scoreAndRank, RANKING_VERSION, type UserProfile } from "../domain/scoring";
@@ -18,9 +19,9 @@ import type { SimilarArtistProvider } from "../domain/similar-artist-provider.in
 import { FallbackSimilarArtistProvider } from "../infrastructure/similar-artist-fallback";
 import type { PreviewProvider, TrackPreview } from "../domain/preview-provider.interface";
 import { ItunesPreviewAdapter } from "../infrastructure/itunes-preview-adapter";
-import { compatiblePreviewIdentity } from "../domain/preview-identity";
-import { DiscoveryConflict, effectiveFeedback, effectiveTrackFeedback, trackFeedbackKey } from "../domain/feedback";
+import { DiscoveryConflict, effectiveTrackFeedback, trackFeedbackKey } from "../domain/feedback";
 import { SessionMemoryService, type FeedbackOptions } from "./session-memory-service";
+import { sessionInclude, sessionSettings, toSessionResult, type SessionResult } from "./session-result";
 import type { TrackCoverProvider } from "@/modules/enrichment/domain/cover-art-provider.interface";
 import { LastFmCoverAdapter } from "@/modules/enrichment/infrastructure/lastfm-cover-adapter";
 import { loadLovedTracks } from "@/modules/listening/application/loved-tracks";
@@ -34,7 +35,6 @@ import {
   MODE_DIALS,
   type RawCandidate,
   type ScoredCandidate,
-  type RecommendationEvidence,
   DEFAULT_SESSION_SIZE,
   RECENT_RECOMMENDATION_COOLDOWN_DAYS,
 } from "../domain/recommendation.types";
@@ -48,78 +48,9 @@ const MAX_TRACKS_PER_ARTIST = 1;
 /** Enquanto a sessão é recente, trocar de aba não deve refazer tudo. */
 const SESSION_REUSE_WINDOW_MS = 6 * 60 * 60 * 1000;
 
-function toSessionResult(session: {
-  id: string;
-  mode: string;
-  context: string | null;
-  algorithmVersion: string;
-  currentRank?: number | null;
-  profilePeriod?: string;
-  discoveryContext?: unknown;
-  items: Array<Record<string, any>>;
-}): SessionResult {
-  const discovery = readDiscoveryContext(session.discoveryContext);
-  return {
-    sessionId: session.id,
-    mode: session.mode as RecommendationMode,
-    context: session.context,
-    algorithmVersion: session.algorithmVersion,
-    currentRank: session.currentRank ?? session.items.find((item) => item.status === "PENDING")?.rank ?? session.items.length + 1,
-    settings: sessionSettings(session.profilePeriod, session.mode, session.context, session.discoveryContext),
-    coverage: discovery?.coverage ?? null,
-    journey: discovery ? {
-      ...discovery.journey,
-      rootSessionId: discovery.journey.rootSessionId ?? session.id,
-    } : null,
-    items: session.items.map((item) => {
-      const previewIdentity = compatiblePreviewIdentity((item.scoreComponents as any)?.previewIdentity,
-        { artistName: item.artistName, trackName: item.trackName });
-      const rawEvidence = (item.scoreComponents as any)?.evidence;
-      const evidence: RecommendationEvidence[] = Array.isArray(rawEvidence)
-        ? rawEvidence.filter((entry) => entry && typeof entry.kind === "string" && typeof entry.source === "string") : [];
-      return {
-      id: item.id,
-      artistName: item.artistName,
-      trackName: item.trackName,
-      albumName: item.albumName,
-      genre: item.genre,
-      score: item.score,
-      noveltyScore: item.noveltyScore,
-      scoreComponents: item.scoreComponents,
-      rank: item.rank,
-      status: item.status,
-      feedback: effectiveFeedback(item.feedback ?? []),
-      reason: item.reason,
-      evidence,
-      isRevisit: (item.scoreComponents as any)?.isRevisit ?? false,
-      sourceUrl: evidence.some((entry) => entry.source === "lastfm")
-        ? `https://www.last.fm/music/${encodeURIComponent(item.artistName)}/_/${encodeURIComponent(item.trackName)}` : null,
-      coverUrl: item.coverUrl ?? null,
-      previewIdentity,
-      previewUrl: previewIdentity ? item.previewUrl ?? null : null,
-      appleMusicUrl: previewIdentity ? item.appleMusicUrl ?? null : null,
-      position: (item.scoreComponents as any)?.position ?? null,
-      };
-    }),
-  };
-}
-
 function coverKey(candidate: { artistName: string; trackName: string }): string {
   return `${candidate.artistName.toLowerCase()}|${candidate.trackName.toLowerCase()}`;
 }
-
-function sessionSettings(profilePeriod: string | undefined, mode: string, context: string | null, discoveryContext?: unknown) {
-  const [period = "30d", proximity, fame] = (profilePeriod ?? "30d").split(":");
-  const discovery = readDiscoveryContext(discoveryContext);
-  return { period, mode: mode as RecommendationMode, context: (context ?? "GENERAL") as RecommendationContext,
-    intent: discovery?.intent ?? null,
-    destination: discovery?.destination,
-    restrictions: discovery?.restrictions,
-    dials: proximity != null && fame != null ? { proximity: Number(proximity), fame: Number(fame) } : MODE_DIALS[mode as RecommendationMode] };
-}
-
-const sessionInclude = (userId: string) => ({ items: { orderBy: { rank: "asc" as const },
-  include: { feedback: { where: { userId }, orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }] } } } });
 
 export interface GenerateSessionInput {
   userId: string;
@@ -137,39 +68,6 @@ export interface GenerateSessionInput {
   discoveryContext?: DiscoveryContext;
   territory?: TerritoryRequest;
   restrictions?: RepertoireRestriction;
-}
-
-export interface SessionResult {
-  sessionId: string;
-  mode: RecommendationMode;
-  context: string | null;
-  algorithmVersion: string;
-  currentRank: number;
-  settings: ReturnType<typeof sessionSettings>;
-  coverage?: DiscoveryContext["coverage"] | null;
-  journey: (DiscoveryContext["journey"] & { rootSessionId: string }) | null;
-  items: Array<{
-    id: string;
-    artistName: string;
-    trackName: string;
-    albumName: string | null;
-    genre: string | null;
-    score: number;
-    noveltyScore: number | null;
-    scoreComponents: any;
-    rank: number;
-    status: string;
-    feedback: ReturnType<typeof effectiveFeedback>;
-    reason: string | null;
-    evidence: RecommendationEvidence[];
-    isRevisit: boolean;
-    sourceUrl: string | null;
-    coverUrl: string | null;
-    previewUrl: string | null;
-    previewIdentity: TrackPreview["identity"] | null;
-    appleMusicUrl: string | null;
-    position: { proximity: number; fame: number } | null;
-  }>;
 }
 
 export class RecommendationService {
@@ -285,7 +183,7 @@ export class RecommendationService {
         userId, mode, context: context || "GENERAL", profilePeriod: [period, dials.proximity, dials.fame].join(":"),
         algorithmVersion: algorithmVersion(this.strategy), status: "GENERATING", currentRank: 1,
         requestKey: input.requestKey, requestFingerprint: fingerprint,
-        discoveryContext: discovery as any,
+        discoveryContext: discovery as Prisma.InputJsonValue,
         lastOpenedAt: openedAt,
         } });
       });
@@ -354,7 +252,7 @@ export class RecommendationService {
         profilePeriod: `${period}:${dials.proximity}:${dials.fame}`,
         algorithmVersion: algorithmVersion(this.strategy),
         status: "ACTIVE",
-        discoveryContext: discovery as any,
+        discoveryContext: discovery as Prisma.InputJsonValue,
         items: {
           create: scored.map((candidate, idx) => ({
             artistName: candidate.artistName,
@@ -376,7 +274,7 @@ export class RecommendationService {
                 recentPlays: profile.recent?.totalPlays ?? null, weights: PROFILE_WEIGHTS } } : {}),
               providerDiagnostics: this.similarArtists.getDiagnostics?.() ?? null,
               ...(this.strategy === "legacy" && candidate.source === "similar_artist" ? { evidence: [{ kind: "artist_similarity", source: "lastfm", seedArtist: candidate.sourceArtistName }] } : {}),
-            } as any,
+            } as Prisma.InputJsonValue,
             rank: idx + 1,
             status: "PENDING",
             reason: candidate.reason,
@@ -591,20 +489,20 @@ export class RecommendationService {
       take: 20,
     });
 
-    const topArtistNames = topArtistsGrouped.map((a: any) => a.rawArtistName);
+    const topArtistNames = topArtistsGrouped.map((a) => a.rawArtistName);
 
     const allArtists = await prisma.listeningEvent.groupBy({
       by: ["rawArtistName"],
       where: { userId },
     });
-    const knownArtistNames = new Set(allArtists.map((a: any) => a.rawArtistName.toLowerCase()));
+    const knownArtistNames = new Set(allArtists.map((a) => a.rawArtistName.toLowerCase()));
 
     const allTracks = await prisma.listeningEvent.groupBy({
       by: ["rawArtistName", "rawTrackName"],
       where: { userId },
     });
     const knownTrackKeys = new Set(
-      allTracks.map((t: any) => `${t.rawArtistName.toLowerCase()}|${t.rawTrackName.toLowerCase()}`)
+      allTracks.map((t) => `${t.rawArtistName.toLowerCase()}|${t.rawTrackName.toLowerCase()}`)
     );
 
     const enrichedArtists = await prisma.artist.findMany({
@@ -860,15 +758,6 @@ export class RecommendationService {
    * A prévia é o que transforma a tela de sugestões em algo que se escuta
    * em vez de se ler. Buscamos só para os itens que sobraram na sessão.
    */
-  private async resolveFallbackCovers(candidates: ScoredCandidate[], covers: Map<string, string>, previews: Map<string, TrackPreview>, deadline = Date.now() + 8_000): Promise<void> {
-    const missing = candidates.filter((candidate) => !covers.has(coverKey(candidate)) && !previews.get(coverKey(candidate))?.artworkUrl).slice(0, 4);
-    for (const candidate of missing) {
-      if (Date.now() >= deadline) break;
-      const cover = await this.trackCovers.findTrackCover(candidate.artistName, candidate.trackName).catch(() => null);
-      if (cover?.url) covers.set(coverKey(candidate), cover.url);
-    }
-  }
-
   private async resolvePreviews(candidates: ScoredCandidate[]): Promise<Map<string, TrackPreview>> {
     const resolved = new Map<string, TrackPreview>();
 
@@ -886,39 +775,6 @@ export class RecommendationService {
     }
 
     return resolved;
-  }
-
-  /**
-   * Uma capa pode ter faltado por falha de rede na hora em que a sessão
-   * nasceu. Ao reabrir, tentamos de novo só o que está faltando e
-   * guardamos o resultado — a próxima abertura já não paga nada.
-   */
-  private async backfillCovers(
-    items: Array<Record<string, any>>,
-  ): Promise<Array<Record<string, any>>> {
-    const missing = items.filter((item) => !item.coverUrl);
-    if (missing.length === 0) return items;
-
-    const found = await Promise.all(
-      missing.map(async (item) => ({
-        id: item.id,
-        url:
-          (await this.trackCovers
-            .findTrackCover(item.artistName, item.trackName)
-            .catch(() => null))?.url ?? null,
-      })),
-    );
-
-    const resolved = new Map(found.filter((entry) => entry.url).map((entry) => [entry.id, entry.url as string]));
-    if (resolved.size === 0) return items;
-
-    await Promise.all(
-      [...resolved.entries()].map(([id, coverUrl]) =>
-        prisma.recommendationItem.update({ where: { id }, data: { coverUrl } }).catch(() => null),
-      ),
-    );
-
-    return items.map((item) => (resolved.has(item.id) ? { ...item, coverUrl: resolved.get(item.id) } : item));
   }
 
   /**
@@ -1002,7 +858,7 @@ export class RecommendationService {
       select: { artistName: true, trackName: true },
     });
     const recentKeys = new Set(
-      recentItems.map((i: any) => `${i.artistName.toLowerCase()}|${i.trackName.toLowerCase()}`)
+      recentItems.map((i) => `${i.artistName.toLowerCase()}|${i.trackName.toLowerCase()}`)
     );
 
     return eligibleCandidates(candidates, profile, recentKeys, allowKnown);

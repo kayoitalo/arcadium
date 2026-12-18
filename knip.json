@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["scripts/**/*.{mjs,ts,tsx,mts}"],
+  "project": ["src/**/*.{ts,tsx,mjs}", "scripts/**/*.{ts,tsx,mjs,mts}"],
+  "ignore": ["src/modules/recommendations/evaluation/baseline-*.ts"],
+  "prisma": false,
+  "ignoreDependencies": ["tailwindcss"]
+}

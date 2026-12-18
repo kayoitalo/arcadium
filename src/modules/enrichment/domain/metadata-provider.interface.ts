@@ -16,12 +16,6 @@ export interface EnrichedAlbumResult {
   primaryType: string | null;
 }
 
-export interface EnrichedTrackResult {
-  mbid: string;
-  title: string;
-  durationMs: number | null;
-}
-
 export interface MetadataProvider {
   searchArtist(artistName: string): Promise<EnrichedArtistResult | null>;
   searchAlbum(albumName: string, artistMbid?: string): Promise<EnrichedAlbumResult | null>;
