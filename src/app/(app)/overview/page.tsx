@@ -12,6 +12,7 @@ import { DiaDeHoje } from "@/components/conversa/dia";
 import { ChamadaDoClassico } from "@/components/classicos/chamada";
 import { DiscoveryRecall, useDiscoveryRecall } from "@/components/descobertas/discovery-recall";
 import type { ConversationView } from "@/modules/conversation/domain/conversation.types";
+import { useVisita } from "@/components/layout/visita";
 
 /** Enquanto ele escreve a primeira leitura, a tela pergunta de novo nesse ritmo… */
 const POLL_MS = 10_000;
@@ -30,8 +31,9 @@ type State = { status: "loading" } | { status: "error" } | { status: "slow" } | 
 function ConversationBody() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  // a retomada e as respostas do fim leem o mesmo estado da descoberta
-  const recall = useDiscoveryRecall();
+  // a retomada e as respostas do fim leem o mesmo estado da descoberta; a visita não tem descoberta, e o fim leva pro clássico
+  const visita = useVisita() !== null;
+  const recall = useDiscoveryRecall(!visita);
   // enquanto a conversa chega, ele folheia o que tocou por último
   // e o mesmo histórico recente vira o cabeçalho do dia, em cima do fio
   const { fita, later, dia, settled, failed, retry } = useFita();
@@ -133,10 +135,10 @@ function ConversationBody() {
       moments={view.moments}
       // a data fica sempre: enquanto o histórico não vem, guarda o lugar; se ele falhar, diz e deixa tentar de novo
       masthead={<><DiaDeHoje dia={dia} failed={settled && failed} onRetry={retry} /><ChamadaDoClassico /></>}
-      epilogue={<DiscoveryRecall recall={recall} />}
+      epilogue={visita ? null : <DiscoveryRecall recall={recall} />}
       // a retomada logo acima já tem "retomar esse caminho" e "ver o que ficou pra depois":
       // no pé, só o caminho genérico quando ela não tem nada a mostrar
-      endReplies={recall.status === "ready" && !recall.empty ? <></> : <Resposta href="/discovery">seguir descobrindo</Resposta>}
+      endReplies={visita ? <Resposta href="/classicos">ler o clássico de hoje</Resposta> : recall.status === "ready" && !recall.empty ? <></> : <Resposta href="/discovery">seguir descobrindo</Resposta>}
     />
   );
 }

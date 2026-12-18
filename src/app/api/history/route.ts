@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
 import { json, serverError } from "@/lib/http/api";
 import { loadListeningHistory } from "@/modules/listening/application/listening-history";
+import { VISITOR_HISTORY_DELAY_MS } from "@/lib/security/visitor-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,9 @@ export async function GET(request: Request) {
   // cada campo cai no padrão quando vem torto: a lista nunca quebra por um parâmetro
   const parsed = query.parse({ page: params.get("page") ?? "1", limit: params.get("limit") ?? "20", search: params.get("search") ?? "", day: params.get("day") ?? "" });
   try {
-    return json(await loadListeningHistory(access.userId, parsed));
+    // na visita, as últimas horas ficam de fora: o histórico não vira um "o que o dono ouve agora"
+    const before = access.visitor ? new Date(Date.now() - VISITOR_HISTORY_DELAY_MS) : null;
+    return json(await loadListeningHistory(access.userId, parsed, before));
   } catch (error) {
     return serverError("history", error, "Não consegui abrir o histórico.");
   }

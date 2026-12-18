@@ -27,7 +27,8 @@ export async function GET(request: Request) {
     // ?scope=lasting: as leituras do ano e de tudo, que moram no retrato
     const scope = params.get("scope") === "lasting" ? "lasting" : "recent";
     const { view, refresh } = await new ConversationService().load(userId, scope);
-    const writing = automaticAiAllowed();
+    // a visita lê o que já foi escrito: nunca gasta a cota de IA do dono
+    const writing = automaticAiAllowed() && !access.visitor;
     if (refresh && writing) {
       after(() => new AIAnalysisService().refreshPack(userId, refresh).catch((error) =>
         logAi("ai.background_failed", { kind: `PACK:${refresh}`, message: String(error).slice(0, 200) }, "error")));

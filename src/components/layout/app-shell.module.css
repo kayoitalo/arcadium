@@ -261,3 +261,23 @@ button.link[aria-expanded="true"] .seta { transform: rotate(180deg); }
 /* uma tela solta depois de um grupo ganha só o fio, sem nome: senão parece do grupo de cima */
 .caderno li[data-abre]::before { content: attr(data-abre); display: block; margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--fio); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tinta-3); font-variation-settings: "wdth" 100, "wght" 560; }
 .caderno li[data-grupo="conta"] a { font-size: clamp(26px, 8vw, 34px); }
+
+/* a visita: uma linha miúda sob a barra, em tinta; a cor continua só do amigo */
+.visita {
+  margin: 0;
+  padding: 10px var(--gutter);
+  border-bottom: 1px solid var(--fio);
+  color: var(--tinta-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.visitaMarca {
+  margin-right: 8px;
+  padding: 1px 7px;
+  border: 1px solid var(--fio-2);
+  border-radius: 999px;
+  color: var(--tinta);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

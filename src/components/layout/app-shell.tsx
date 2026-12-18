@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CLASSICO, GRUPOS, SECTIONS, sectionFor, type Section } from "@/components/layout/sections";
+import { CLASSICO, GRUPOS, sectionFor, telasDe, type Section } from "@/components/layout/sections";
 import styles from "./app-shell.module.css";
 import { LogoutButton } from "./logout-button";
 import { useReducedMotion } from "framer-motion";
 import { NavPen } from "./nav-pen";
 import { useMenuNotes } from "./use-menu-notes";
+import { useVisita } from "./visita";
 
 /**
  * O cabeçalho do app: o nome e as telas, em texto. A tela atual é a que
@@ -20,6 +21,9 @@ import { useMenuNotes } from "./use-menu-notes";
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const visita = useVisita();
+  // na visita, o descobrir e os ajustes somem da barra e do caderno
+  const telas = telasDe(visita !== null);
   const reduced = Boolean(useReducedMotion());
   const current = sectionFor(pathname);
   const [open, setOpen] = useState(false);
@@ -31,11 +35,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   // a folha pendurada aberta: a do clássico ou a de "tua escuta"
   const [folha, setFolha] = useState<"classico" | "escuta" | null>(null);
   const folhaRef = useRef<HTMLDivElement>(null);
-  const notes = useMenuNotes(open || folha !== null);
-  const daConta = SECTIONS.filter((section) => section.group === "conta");
+  const notes = useMenuNotes(open || folha !== null, visita !== null);
+  const daConta = telas.filter((section) => section.group === "conta");
   // a barra na ordem das telas, com cada grupo virando uma entrada só no lugar da primeira tela dele
   const barra: Array<Section | "classico" | "escuta"> = [];
-  for (const section of SECTIONS) {
+  for (const section of telas) {
     if (section.group === "conta") continue;
     if (!section.group) barra.push(section);
     else if (!barra.includes(section.group)) barra.push(section.group);
@@ -99,7 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             );
             // um grupo numa entrada só: numa tela dele, o botão leva o sublinhado da caneta; na escuta, também o nome dela
-            const dentro = current.group === entrada, telas = SECTIONS.filter((section) => section.group === entrada);
+            const dentro = current.group === entrada, doGrupo = telas.filter((section) => section.group === entrada);
             const nome = dentro && entrada === "escuta" ? current.label : GRUPOS[entrada];
             const aberta = folha === entrada;
             return (
@@ -112,7 +116,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <div id={`arcadium-${entrada}`} className={styles.folhaEscuta} data-grupo={entrada}>
                     <p className={styles.folhaTitulo}>{GRUPOS[entrada]}</p>
                     <ul>
-                      {telas.map((section, index) => (
+                      {doGrupo.map((section, index) => (
                         <li key={section.href} style={{ animationDelay: `${index * 40}ms` }}>
                           <Link href={section.href} aria-current={section.href === current.href ? "page" : undefined} onClick={() => setFolha(null)}>
                             <span className={styles.folhaNome}>{section.label}</span>
@@ -133,7 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {daConta.map((section) => (
             <Link key={section.href} href={section.href} className={styles.conta} aria-current={section.href === current.href ? "page" : undefined}>{section.label}</Link>
           ))}
-          <LogoutButton />
+          <LogoutButton visita={visita !== null} />
         </div>
         <button ref={toggleRef} type="button" className={styles.menuToggle} aria-expanded={open} aria-controls="arcadium-caderno"
           onClick={() => setOpen((value) => !value)}>
@@ -144,9 +148,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav ref={menuRef} id="arcadium-caderno" className={styles.caderno} aria-label="Telas">
           {/* o sumário do caderno: cada tela com uma linha do que ela guarda agora */}
           <ul>
-            {SECTIONS.map((section, index) => (
+            {telas.map((section, index) => (
               <li key={section.href} style={{ animationDelay: `${index * 45}ms` }} data-grupo={section.group}
-                data-abre={SECTIONS[index - 1]?.group !== section.group ? (!section.group ? "" : section.group === "conta" ? "conta" : GRUPOS[section.group]) : undefined}>
+                data-abre={telas[index - 1]?.group !== section.group ? (!section.group ? "" : section.group === "conta" ? "conta" : GRUPOS[section.group]) : undefined}>
                 <Link href={section.href} aria-current={section.href === current.href ? "page" : undefined} onClick={() => setOpen(false)}>
                   <span className={styles.cadernoNome}>{section.label}</span>
                   {notes[section.href] && <span className={styles.cadernoNota}>{notes[section.href]}</span>}
@@ -154,8 +158,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               </li>
             ))}
           </ul>
-          <div className={styles.cadernoFoot}><LogoutButton /></div>
+          <div className={styles.cadernoFoot}><LogoutButton visita={visita !== null} /></div>
         </nav>
+      )}
+      {visita && (
+        <p className={styles.visita} role="note">
+          <span className={styles.visitaMarca}>visita</span> Tu tá vendo a escuta {visita.dono ? `de ${visita.dono}` : "de outra pessoa"}. Só olhar: o que toca agora e as últimas horas ficam de fora.
+        </p>
       )}
       <main className={styles.page}>{children}</main>
     </div>

@@ -10,7 +10,8 @@ interface Selection {
 }
 const Context = createContext<Selection | null>(null);
 /** Account collection is authoritative. Old browser lists require explicit import. */
-export function SelectionProvider({ userId, children }: { userId: string; children: ReactNode }) {
+/** `enabled` falso (a visita): a coleção fica vazia e nada é buscado nem gravado. */
+export function SelectionProvider({ userId, enabled = true, children }: { userId: string; enabled?: boolean; children: ReactNode }) {
   const [items, setItems] = useState<SelectedTrack[]>([]);
   const [localItems, setLocalItems] = useState<SelectedTrack[]>([]);
   const [ready, setReady] = useState(false);
@@ -33,6 +34,7 @@ export function SelectionProvider({ userId, children }: { userId: string; childr
   }, []);
   useEffect(() => {
     mounted.current = true; setItems([]); setReady(false); setLocalItems([]);
+    if (!enabled) { setReady(true); return () => { mounted.current = false; }; }
     try { migrateSelection(localStorage, key); setLocalItems(readStoredSelection(localStorage, key)); } catch { /* Account data remains available. */ }
     void refresh();
     const sync = () => { if (!mutation.current) void refresh(); };
@@ -42,7 +44,7 @@ export function SelectionProvider({ userId, children }: { userId: string; childr
     }
     document.addEventListener("visibilitychange", visibility); window.addEventListener("online", sync);
     return () => { mounted.current = false; sequence.current += 1; channel.current?.close(); channel.current = null; document.removeEventListener("visibilitychange", visibility); window.removeEventListener("online", sync); };
-  }, [key, refresh, userId]);
+  }, [enabled, key, refresh, userId]);
   const remove = useCallback(async (item: SelectedTrack) => {
     if (mutation.current) return; mutation.current = true; setSyncing(true);
     try {

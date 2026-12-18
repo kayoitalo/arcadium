@@ -457,3 +457,15 @@ describe("a data pedida ao calendário", () => {
     expect(isDayKey("2026-13-01")).toBe(false);
   });
 });
+
+describe("na visita", () => {
+  it("a folha sai sem a conta do Spotify do dono e sem o que toca agora", async () => {
+    const port = { catalogo: () => false, conta: vi.fn(async () => "conta" as const), recentes: vi.fn(), agora: vi.fn(), procurar: vi.fn(), guardado: vi.fn() };
+    const visita = new ClassicsService({} as never, port as never, false);
+    expect(await visita.contaSpotify("u1")).toBeNull();
+    expect(await visita.noAr("u1")).toBeNull();
+    expect(port.conta).not.toHaveBeenCalled();
+    expect(port.agora).not.toHaveBeenCalled();
+    expect(await new ClassicsService({} as never, port as never).contaSpotify("u1")).toBe("conta");
+  });
+});

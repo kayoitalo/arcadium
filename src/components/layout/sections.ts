@@ -31,6 +31,12 @@ export const SECTIONS: Section[] = [
   { href: "/settings", label: "ajustes", group: "conta" },
 ];
 
+/** Telas só do dono: o descobrir (que busca em provedores e aprende com cada resposta) e os ajustes. */
+const SO_DO_DONO = new Set(["/discovery", "/settings"]);
+
+/** As telas que quem olha pode abrir: na visita, sem as do dono. */
+export const telasDe = (visita: boolean): Section[] => (visita ? SECTIONS.filter((section) => !SO_DO_DONO.has(section.href)) : SECTIONS);
+
 /** A tela de um endereço: a mais específica que bate (a sala antes do jornal, que começa igual). */
 export function sectionFor(pathname: string): Section {
   const batem = SECTIONS.filter((section) => pathname === section.href || pathname.startsWith(`${section.href}/`));

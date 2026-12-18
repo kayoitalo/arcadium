@@ -1,3 +1,10 @@
+import { redirect } from "next/navigation";
 import { DiscoveryNavigationCurrent } from "@/components/descobertas/discovery-navigation";
 import { weeklyEnabled } from "@/modules/recommendations/domain/weekly-journey";
-export default function DiscoveryLayout({ children }: { children: React.ReactNode }) { return <><DiscoveryNavigationCurrent showWeekly={weeklyEnabled()} />{children}</>; }
+import { currentSession } from "@/lib/security/session";
+
+/** O descobrir busca em provedores e aprende com cada resposta: fica com o dono, a visita volta pro clássico. */
+export default async function DiscoveryLayout({ children }: { children: React.ReactNode }) {
+  if ((await currentSession())?.role === "visitor") redirect("/classicos");
+  return <><DiscoveryNavigationCurrent showWeekly={weeklyEnabled()} />{children}</>;
+}

@@ -11,6 +11,7 @@ import { Fala, Resposta, Respostas } from "@/components/amigo/fala";
 import styles from "./ajustes.module.css";
 import { DiscoveryHealth } from "./discovery-health";
 import { FichaDoCaderno } from "./ficha";
+import { Convites } from "./convites";
 
 interface SyncForm {
   username: string;
@@ -67,9 +68,9 @@ const ADDRESS_OPTIONS: Array<{ value: AddressAs; label: string; sample: string }
 
 const count = (value: number) => value.toLocaleString("pt-BR");
 
-type Tab = "conta" | "conexoes" | "dados" | "bastidores";
+type Tab = "conta" | "conexoes" | "visitas" | "dados" | "bastidores";
 /** Preferência, fontes, dados e manutenção: cada coisa na sua aba, a manutenção por último. */
-const TABS: Array<[Tab, string]> = [["conta", "Conta"], ["conexoes", "Conexões"], ["dados", "Teus dados"], ["bastidores", "Bastidores"]];
+const TABS: Array<[Tab, string]> = [["conta", "Conta"], ["conexoes", "Conexões"], ["visitas", "Visitas"], ["dados", "Teus dados"], ["bastidores", "Bastidores"]];
 const isTab = (value: string | null): value is Tab => TABS.some(([id]) => id === value);
 
 function Secao({ title, state, stateKind, children }: { title: string; state?: ReactNode; stateKind?: "erro"; children: ReactNode }) {
@@ -437,6 +438,12 @@ export function Ajustes() {
               )}
             </Respostas>
           )}
+        </Secao>
+      </div>}
+
+      {tab === "visitas" && <div role="tabpanel" id="painel-visitas" aria-labelledby="aba-visitas" className={styles.panel}>
+        <Secao title="links de visita">
+          <Convites />
         </Secao>
       </div>}
 
