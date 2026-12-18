@@ -1,11 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { visitorMayCall } from "./visitor-policy";
-
-declare global {
-  interface ImportMeta {
-    glob(pattern: string, options?: { query?: string; import?: string; eager?: boolean }): Record<string, unknown>;
-  }
-}
 
 /**
  * Cada rota e cada método, com a decisão escrita aqui. Rota nova quebra este
@@ -17,10 +14,11 @@ const OPEN_TO_VISITORS = new Set([
   "GET /api/preview/[trackId]", "GET /api/user/preferences", "GET /api/year", "POST /api/artist-portrait",
 ]);
 
-const sources = import.meta.glob("../../app/api/**/route.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const routes = Object.entries(sources).flatMap(([file, source]) => {
-  const path = file.replace("../../app", "").replace(/\/route\.ts$/, "");
-  return [...source.matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\b/g)].map(([, method]) => ({ method, path }));
+const app = fileURLToPath(new URL("../../app", import.meta.url));
+const files = readdirSync(join(app, "api"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(`${sep}route.ts`) || file === "route.ts");
+const routes = files.flatMap((file) => {
+  const path = `/${relative(app, join(app, "api", file)).split(sep).join("/")}`.replace(/\/route\.ts$/, "");
+  return [...readFileSync(join(app, "api", file), "utf8").matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\b/g)].map(([, method]) => ({ method, path }));
 });
 
 describe("o que a visita alcança", () => {

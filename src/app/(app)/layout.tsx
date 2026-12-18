@@ -10,11 +10,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await currentSession();
   if (!session) redirect("/login");
   const visita = session.role === "visitor" ? { dono: session.user.displayName?.trim() || null } : null;
-  // a coleção é do descobrir, que a visita não abre: sem ela, nenhuma leitura de coleção que daria 403
+  // a coleção é do descobrir, que a visita não abre: o provedor fica (a conversa lê dele), mas sem buscar nada
   return (
     <VisitaProvider visita={visita}>
-      {visita ? <AppShell>{children}</AppShell>
-        : <SelectionProvider key={session.userId} userId={session.userId}><AppShell>{children}</AppShell></SelectionProvider>}
+      <SelectionProvider key={session.userId} userId={session.userId} enabled={!visita}><AppShell>{children}</AppShell></SelectionProvider>
     </VisitaProvider>
   );
 }
