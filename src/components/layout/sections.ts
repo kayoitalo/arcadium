@@ -34,8 +34,13 @@ export const SECTIONS: Section[] = [
 /** Telas só do dono: o descobrir (que busca em provedores e aprende com cada resposta) e os ajustes. */
 const SO_DO_DONO = new Set(["/discovery", "/settings"]);
 
-/** As telas que quem olha pode abrir: na visita, sem as do dono. */
-export const telasDe = (visita: boolean): Section[] => (visita ? SECTIONS.filter((section) => !SO_DO_DONO.has(section.href)) : SECTIONS);
+/** Quem olha: o dono, a visita (lê a escuta do dono) ou o amigo convidado (só o Clássico, o dele). */
+export type Papel = "dono" | "visita" | "amigo";
+
+/** As telas que quem olha pode abrir: na visita, sem as do dono; pro amigo, só as do Clássico. */
+export const telasDe = (papel: Papel): Section[] =>
+  papel === "amigo" ? SECTIONS.filter((section) => section.group === "classico")
+    : papel === "visita" ? SECTIONS.filter((section) => !SO_DO_DONO.has(section.href)) : SECTIONS;
 
 /** A tela de um endereço: a mais específica que bate (a sala antes do jornal, que começa igual). */
 export function sectionFor(pathname: string): Section {

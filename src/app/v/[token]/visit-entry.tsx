@@ -4,7 +4,7 @@ import { useState } from "react";
 import styles from "@/app/login/login.module.css";
 
 /** O botão que abre a visita. É um POST: prévia de link em chat não abre sessão sozinha. */
-export function VisitEntry({ token }: { token: string }) {
+export function VisitEntry({ token, label = "entrar pelo clássico do dia" }: { token: string; label?: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -31,7 +31,7 @@ export function VisitEntry({ token }: { token: string }) {
     <div className={styles.form}>
       {message && <p role="status" className={styles.error}>{message}</p>}
       <button type="button" onClick={enter} disabled={busy} className={styles.submit}>
-        <span>{busy ? "Abrindo a sala…" : "entrar pelo clássico do dia"}</span>
+        <span>{busy ? "Abrindo a sala…" : label}</span>
         <span className={styles.submitArrow} aria-hidden="true">{busy ? "···" : "→"}</span>
       </button>
     </div>

@@ -70,7 +70,7 @@ const count = (value: number) => value.toLocaleString("pt-BR");
 
 type Tab = "conta" | "conexoes" | "visitas" | "dados" | "bastidores";
 /** Preferência, fontes, dados e manutenção: cada coisa na sua aba, a manutenção por último. */
-const TABS: Array<[Tab, string]> = [["conta", "Conta"], ["conexoes", "Conexões"], ["visitas", "Visitas"], ["dados", "Teus dados"], ["bastidores", "Bastidores"]];
+const TABS: Array<[Tab, string]> = [["conta", "Conta"], ["conexoes", "Conexões"], ["visitas", "Convites"], ["dados", "Teus dados"], ["bastidores", "Bastidores"]];
 const isTab = (value: string | null): value is Tab => TABS.some(([id]) => id === value);
 
 function Secao({ title, state, stateKind, children }: { title: string; state?: ReactNode; stateKind?: "erro"; children: ReactNode }) {
@@ -442,7 +442,7 @@ export function Ajustes() {
       </div>}
 
       {tab === "visitas" && <div role="tabpanel" id="painel-visitas" aria-labelledby="aba-visitas" className={styles.panel}>
-        <Secao title="links de visita">
+        <Secao title="convites">
           <Convites />
         </Secao>
       </div>}

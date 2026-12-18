@@ -29,7 +29,9 @@ import { entregaNaPorta } from "./chegada";
 import { preparaEstante } from "./previa-estante";
 import { Visor } from "./visor";
 import styles from "./jornal.module.css";
-import { useVisita } from "@/components/layout/visita";
+import { useAmigo, useVisita } from "@/components/layout/visita";
+import { useRouter } from "next/navigation";
+import { Guia } from "./guia";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const dois = (n: number) => String(n).padStart(2, "0");
@@ -42,6 +44,10 @@ const familia = () => (typeof document !== "undefined" ? getComputedStyle(docume
 
 /** A aba dos clássicos: busca o jornal do dia uma vez, a cada entrada na aba ou recarga da página; sem ficar perguntando de novo. */
 export function Jornal() {
+  // o amigo convidado: sem cadernos escolhidos, a primeira coisa é o guia de entrada
+  const amigo = useAmigo();
+  const router = useRouter();
+  const [guia, setGuia] = useState<"entrada" | "trocar" | null>(amigo && !amigo.cadernos.length ? "entrada" : null);
   const [view, setView] = useState<ClassicsView | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   // a folha guardada neste aparelho está na tela enquanto a de agora não chega
@@ -49,9 +55,9 @@ export function Jornal() {
 
   // a última folha do dia, guardada: volta pra aba e ela já está ali; a rotativa fica pra primeira do dia
   useEffect(() => {
-    const guardada = lerFolha();
+    const guardada = lerFolha(amigo !== null);
     if (guardada) { setView((atual) => atual ?? guardada); setDoCache(true); }
-  }, []);
+  }, [amigo]);
 
   const carregar = useCallback(async (init?: RequestInit) => {
     try {
@@ -59,18 +65,25 @@ export function Jornal() {
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload) throw new Error(payload?.error ?? "O jornal não saiu agora.");
       setView(payload as ClassicsView); setErro(null); setDoCache(false);
-      guardarFolha(payload as ClassicsView);
+      guardarFolha(payload as ClassicsView, amigo !== null);
       return true;
     } catch (error) { setErro((error as Error).message); return false; }
-  }, []);
+  }, [amigo]);
 
   // uma vez por entrada na aba; se a primeira não vem (rede, servidor acordando), tenta mais duas, com respiro crescente
+  // o amigo no guia de entrada ainda não tem jornal: o primeiro sai quando ele escolher os cadernos
+  const esperandoGuia = guia === "entrada";
   useEffect(() => {
+    if (esperandoGuia) return;
     let alive = true, timer = 0;
     const tenta = async (vez: number) => { if (!(await carregar()) && alive && vez < 3) timer = window.setTimeout(() => void tenta(vez + 1), 2_000 * vez); };
     void tenta(1);
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [carregar]);
+  }, [carregar, esperandoGuia]);
+
+  // o "ouvi" do amigo: marca ou desmarca faixas do disco de hoje, e a folha volta contada
+  const ouvir = useCallback((faixas: number[], marcada: boolean) =>
+    carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "OUVI", faixas, marcada }) }), [carregar]);
 
   const escolher = useCallback((genre: ClassicGenre) => {
     setView((v) => (v ? { ...v, today: { ...v.today, nextGenre: genre } } : v));
@@ -184,10 +197,13 @@ export function Jornal() {
   // uma faixa terminou no Spotify: a folha lê de novo pra contar ela
   const recarregar = useCallback(() => { void carregar(); }, [carregar]);
 
+  if (amigo && guia) return <Guia dono={amigo.dono} primeiraVez={guia === "entrada"} onFechar={guia === "trocar" ? () => setGuia(null) : undefined}
+    onPronto={() => { setGuia(null); setView(null); void carregar(); router.refresh(); topo(); }} />;
   if (!mostrada) return <Rotativa erro={erro} noite={noite} />;
   const leitura = antiga !== null;
   // uma folha por edição: trocar de disco reimprime a página, sem herdar a festa da tacada da outra
   return <Folha key={`${leitura ? "arq" : "hoje"}-${mostrada.today.dayKey}-${mostrada.today.slot}`} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} onRecarregar={recarregar}
+    onOuvi={amigo ? ouvir : undefined} onCadernos={amigo ? () => { setGuia("trocar"); topo(); } : undefined}
     cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu, naoVirou }} />;
 }
 
@@ -198,14 +214,16 @@ const FOLHA_KEY = "arcadium:classicos:folha";
 const hojeAqui = () => new Date().toLocaleDateString("en-CA");
 
 /** A folha guardada, se ainda é a de hoje: de outro dia, mostrar seria mentir a manchete. */
-function lerFolha(): ClassicsView | null {
+/** A folha do amigo guarda noutra gaveta: no mesmo aparelho, um não vê, nem por um instante, o jornal do outro. */
+const gaveta = (amigo: boolean) => (amigo ? `${FOLHA_KEY}:amigo` : FOLHA_KEY);
+function lerFolha(amigo: boolean): ClassicsView | null {
   try {
-    const guardada = JSON.parse(window.localStorage.getItem(FOLHA_KEY) ?? "null") as ClassicsView | null;
+    const guardada = JSON.parse(window.localStorage.getItem(gaveta(amigo)) ?? "null") as ClassicsView | null;
     return guardada?.month?.hoje === hojeAqui() && guardada.today?.dayKey ? guardada : null;
   } catch { return null; }
 }
-function guardarFolha(view: ClassicsView) {
-  try { window.localStorage.setItem(FOLHA_KEY, JSON.stringify(view)); } catch { /* aparelho sem espaço: só não guarda */ }
+function guardarFolha(view: ClassicsView, amigo: boolean) {
+  try { window.localStorage.setItem(gaveta(amigo), JSON.stringify(view)); } catch { /* aparelho sem espaço: só não guarda */ }
 }
 
 /** Enquanto o jornal não chega: a folha passa pelo rolo, sai impressa e cai pra dar lugar à próxima. */
@@ -253,7 +271,7 @@ function usePrevisao(view: ClassicsView) {
 const frac = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 
 /** A folha: a edição de hoje, ou uma que passou (`leitura`), com o mesmo papel e sem o que só vale pra hoje. */
-function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onRecarregar }: { view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onRecarregar: () => void }) {
+function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onRecarregar, onOuvi, onCadernos }: { view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onRecarregar: () => void; onOuvi?: (faixas: number[], marcada: boolean) => Promise<boolean>; onCadernos?: () => void }) {
   const { today } = view;
   // na visita a folha é só de ler: sem sortear, puxar a 2ª edição, escolher o caderno ou dar nota
   const visita = useVisita() !== null;
@@ -569,6 +587,9 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
             </article>
 
             <aside className={`${styles.lateral} ${styles.imprime}`} style={{ animationDelay: "340ms" }}>
+              {onOuvi && !leitura && tracks.length > 0 && <section><h2>O que tu ouviu</h2>
+                <Ouvi tracks={tracks} ouvidas={heardSet} completo={today.progress.complete} onOuvi={onOuvi} />
+              </section>}
               <section><h2>Boletim das faixas</h2>
                 <Boletim titulo={today.album.title} tracks={tracks} notas={notas} tres={tres} ouvidas={heardSet} noAr={playingIndex} pos={pos} quebras={today.progress.breaks} intervalos={today.progress.intervalos ?? []} citada={citando?.i ?? null} />
               </section>
@@ -603,7 +624,8 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
             <div className={styles.grupo} role="group" aria-label="Caderno de amanhã">
               <span className={styles.caps} style={{ color: "var(--cinza)" }}>caderno de amanhã</span>
               {visita ? <span className={styles.fb} aria-current="true">{GENRE_LABEL[view.today.nextGenre]}</span>
-                : CLASSIC_GENRES.map((g) => <button key={g} type="button" className={styles.fb} aria-pressed={view.today.nextGenre === g} onClick={() => onGenre(g)}>{GENRE_LABEL[g]}</button>)}
+                : CLASSIC_GENRES.filter((g) => g === "mistura" || !view.cadernos?.length || view.cadernos.includes(g)).map((g) => <button key={g} type="button" className={styles.fb} aria-pressed={view.today.nextGenre === g} onClick={() => onGenre(g)}>{GENRE_LABEL[g]}</button>)}
+              {onCadernos && <button type="button" className={styles.edicao2} onClick={onCadernos}>trocar os cadernos</button>}
             </div>
             {/* a 2ª edição é de hoje: fica numa caixa à parte do amanhã, e diz qual disco ela puxa */}
             {!visita && today.podeSegunda && <div className={styles.segunda}><span><b>2ª edição de hoje.</b> {today.album.title} fechou: {view.tomorrow.title} não precisa esperar até amanhã.</span><button type="button" className={styles.fb} disabled={puxando} onClick={onSegunda}>{puxando ? "rodando…" : `rodar ${view.tomorrow.title} hoje`}</button></div>}
@@ -624,6 +646,47 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
 }
 
 /** O nome do jornal ocupa o espaço entre as orelhas. */
+/**
+ * O "ouvi" do amigo, que não tem histórico de escuta: cada faixa marca (e
+ * desmarca) na hora; "ouvi inteiro" marca as que faltam emendadas, como
+ * quem ouviu o disco de uma vez. Enquanto o pedido vai, a faixa fica marcada.
+ */
+function Ouvi({ tracks, ouvidas, completo, onOuvi }: { tracks: Array<{ name: string; durationSec: number }>; ouvidas: Set<number>; completo: boolean; onOuvi: (faixas: number[], marcada: boolean) => Promise<boolean> }) {
+  const [indo, setIndo] = useState<Map<number, boolean>>(new Map());
+  const [falhou, setFalhou] = useState(false);
+  const manda = async (faixas: number[], marcada: boolean) => {
+    setFalhou(false);
+    setIndo((atual) => new Map([...atual, ...faixas.map((i) => [i, marcada] as const)]));
+    const ok = await onOuvi(faixas, marcada);
+    setIndo((atual) => { const novo = new Map(atual); for (const i of faixas) novo.delete(i); return novo; });
+    if (!ok) setFalhou(true);
+  };
+  const faltam = tracks.map((_, i) => i).filter((i) => !ouvidas.has(i));
+  return (
+    <div className={styles.ouvi}>
+      <p className={styles.ouviDica}>Sem histórico de escuta, quem conta é tu: marca cada faixa quando ouvir. Na ordem e sem parar, vira tacada.</p>
+      <ol>
+        {tracks.map((track, i) => {
+          const on = indo.get(i) ?? ouvidas.has(i);
+          return (
+            <li key={i}>
+              <button type="button" aria-pressed={on} disabled={indo.has(i)} onClick={() => void manda([i], !on)} aria-label={`${track.name}: ${on ? "ouvida, desmarcar" : "marcar como ouvida"}`}>
+                <span className={styles.ouviN}>{dois(i + 1)}</span>
+                <span className={styles.ouviNome}>{track.name}</span>
+                <span className={styles.ouviMarca} aria-hidden="true">{on ? "✓ ouvi" : "ouvi"}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <button type="button" className={styles.fb} disabled={completo || !faltam.length || indo.size > 0} onClick={() => void manda(faltam, true)}>
+        {completo ? "disco inteiro" : faltam.length === tracks.length ? "ouvi inteiro, de uma vez" : "ouvi o resto, de uma vez"}
+      </button>
+      {falhou && <p role="alert" className={styles.ouviDica}>Não deu pra marcar agora. Tenta de novo.</p>}
+    </div>
+  );
+}
+
 function Masthead() {
   const ref = useRef<HTMLHeadingElement>(null), t = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {

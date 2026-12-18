@@ -16,6 +16,7 @@ import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
 import { cleanReview, type ClassicReview } from "../domain/review";
 import { edicaoOriginal, type EdicaoOriginal } from "../domain/edicoes-originais";
 import { comSpotify, juntarOuvidas, pickSpotifyAlbum, readDaySpotify, spotifyOuvidas, type DaySpotify, type SpotifyAlbumCandidate, type SpotifyPlay } from "../domain/spotify";
+import { cadernosValidos } from "../domain/guia";
 import { getConnectionStatus } from "@/modules/spotify/application/spotify-connection";
 import { spotifyAlbumsSaved, spotifyNowPlaying, spotifyRecentlyPlayed, spotifySearchAlbums, type SpotifyNowPlaying } from "@/modules/spotify/application/spotify-player";
 import { isSpotifyCatalogConfigured } from "@/modules/spotify/infrastructure/spotify-catalog-token";
@@ -96,6 +97,8 @@ export interface ClassicsView {
   voltas: Array<{ albumKey: string; title: string; artworkUrl: string | null; faixas: number; inteiro: boolean }>;
   /** O Spotify da pessoa: conta o disco, pede pra reconectar, ou não está ligado. */
   spotify: SpotifyConta;
+  /** Os cadernos que o leitor topa (o amigo escolhe no guia); vazio é todos. A mistura sorteia só entre eles. */
+  cadernos: AlbumGenre[];
 }
 
 /**
@@ -159,6 +162,21 @@ export const isDayKey = (value: string) => {
 
 type Row = Awaited<ReturnType<typeof prisma.classicDay.findMany>>[number];
 
+/** O que o Clássico lê da conta: o fuso e os cadernos escolhidos. */
+const LEITOR = { timezone: true, classicCadernos: true } as const;
+const cadernosDo = (user: { classicCadernos?: string[] } | null): AlbumGenre[] => cadernosValidos(user?.classicCadernos ?? []);
+
+/** O caderno pedido, se o leitor topa ele; senão a mistura, que sorteia entre os que ele topa. */
+export function noCaderno(genre: ClassicGenre, cadernos: readonly AlbumGenre[]): ClassicGenre {
+  return genre === "mistura" || !cadernos.length || cadernos.includes(genre) ? genre : "mistura";
+}
+
+/** Os discos de um caderno; na mistura, de todos os cadernos que o leitor topa (sem escolha, todos). */
+function poolDe(genre: ClassicGenre, cadernos: readonly AlbumGenre[] = []): ClassicAlbum[] {
+  const caderno = noCaderno(genre, cadernos);
+  return CLASSICS.filter((album) => (caderno === "mistura" ? !cadernos.length || cadernos.includes(album.genre) : album.genre === caderno));
+}
+
 const editionOf = (row: Row): ClassicEdition | null => (row.edition && typeof row.edition === "object" ? (row.edition as unknown as ClassicEdition) : null);
 const resultFrom = (row: Row): DayResult | null => (row.result && typeof row.result === "object" ? (row.result as unknown as DayResult) : null);
 const stateOf = (result: DayResult | null): AlbumState =>
@@ -199,8 +217,9 @@ export function repescagens(history: PickHistory[], todayKey: string): string[] 
  * banca há uma semana; depois o primeiro que ainda não saiu. Na mistura, sem
  * repetir o caderno da véspera. Acabou a estante, volta o mais antigo.
  */
-export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousGenre: string | null, todayKey?: string): ClassicAlbum {
-  const pool = CLASSICS.filter((album) => genre === "mistura" || album.genre === genre);
+export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousGenre: string | null, todayKey?: string, cadernos: readonly AlbumGenre[] = []): ClassicAlbum {
+  const pool = poolDe(genre, cadernos);
+  genre = noCaderno(genre, cadernos);
   const lastUsed = new Map<string, string>();
   for (const row of history) if ((lastUsed.get(row.albumKey) ?? "") < row.dayKey) lastUsed.set(row.albumKey, row.dayKey);
   const fresh = pool.filter((album) => !lastUsed.has(album.key));
@@ -214,8 +233,8 @@ export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousG
  * O disco de amanhã: o mesmo que a folha anuncia em "amanhã nas bancas" e que
  * a 2ª edição puxa pra hoje, então o leitor leva exatamente o que viu.
  */
-export function proximoDisco(history: PickHistory[], nextGenre: ClassicGenre, currentGenre: string | null, todayKey: string): ClassicAlbum {
-  return pickAlbum(nextGenre, history, currentGenre, shiftDay(todayKey, 1));
+export function proximoDisco(history: PickHistory[], nextGenre: ClassicGenre, currentGenre: string | null, todayKey: string, cadernos: readonly AlbumGenre[] = []): ClassicAlbum {
+  return pickAlbum(nextGenre, history, currentGenre, shiftDay(todayKey, 1), cadernos);
 }
 
 /** A sequência: dias seguidos com algum disco começado, contando a 2ª edição; hoje ainda sem nada não quebra. */
@@ -237,8 +256,8 @@ export function partirAudicoes(listens: Listen[], segundaSaiu: number, primeiraF
 }
 
 /** Um disco que ainda não saiu, ao acaso; no caderno pedido, ou em qualquer um na mistura. */
-export function sortear(genre: ClassicGenre, used: Set<string>, random: () => number = Math.random): ClassicAlbum | null {
-  const pool = CLASSICS.filter((album) => !used.has(album.key) && (genre === "mistura" || album.genre === genre));
+export function sortear(genre: ClassicGenre, used: Set<string>, random: () => number = Math.random, cadernos: readonly AlbumGenre[] = []): ClassicAlbum | null {
+  const pool = poolDe(genre, cadernos).filter((album) => !used.has(album.key));
   return pool.length ? pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] : null;
 }
 
@@ -262,14 +281,23 @@ export class ClassicsService {
     private spotify: ClassicSpotifyPort = spotifyDoClassico,
     /** false na visita: a folha sai sem a conta do Spotify do dono e sem o que toca agora. */
     private aoVivo = true,
+    /**
+     * O amigo convidado: sem histórico de escuta, as audições são o "ouvi"
+     * marcado à mão; nenhum provedor por conta dele (nem histórico, nem
+     * Spotify, nem o que toca agora). A edição vem guardada da jornada do dono
+     * quando já saiu lá; só falta dela vai ao catálogo que a rota passar.
+     */
+    private amigo = false,
   ) {
-    if (!aoVivo) this.spotify = { ...spotify, conta: async () => null };
+    if (amigo) this.aoVivo = false;
+    if (!this.aoVivo) this.spotify = { ...spotify, conta: async () => null };
+    if (amigo) this.spotify = { ...this.spotify, catalogo: () => false };
   }
 
   async view(userId: string, now = new Date()): Promise<ClassicsView> {
     // o que não depende de nada sai junto: cada ida ao banco ou ao Spotify em fila somava na espera da folha
     const [user, conta] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } }),
+      prisma.user.findUnique({ where: { id: userId }, select: LEITOR }),
       this.spotify.conta(userId).catch(() => null),
     ]);
     const window = dayWindow(now, user?.timezone);
@@ -288,7 +316,8 @@ export class ClassicsService {
     const reviews = new Map(reviewRows.map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
 
     const editionNo = (row: Row) => rows.findIndex((other) => other.id === row.id) + 1;
-    const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
+    const cadernos = cadernosDo(user);
+    const nextGenre: ClassicGenre = noCaderno(isGenre(today.nextGenre) ? today.nextGenre : "mistura", cadernos);
     // com a 2ª edição na folha, a 1ª continua à mão: o leitor alterna entre as duas
     let primeira = today.slot > 0 ? rows.find((row) => row.dayKey === today.dayKey && row.slot === 0) ?? null : null;
 
@@ -379,7 +408,7 @@ export class ClassicsService {
         artworkUrl: editionOf(row)?.artworkUrl ?? null, headline: manchete, state: stateOf(result), progress: result ? result.heard / Math.max(1, result.total) : 0, rating: reviews.get(row.albumKey)?.rating ?? null };
     });
 
-    const next = proximoDisco(historyOf(rows), nextGenre, album.genre, window.dayKey);
+    const next = proximoDisco(historyOf(rows), nextGenre, album.genre, window.dayKey, cadernos);
     const voltas = await voltando;
 
     return {
@@ -392,6 +421,7 @@ export class ClassicsService {
       liveDown,
       spotify: conta,
       voltas,
+      cadernos,
     };
   }
 
@@ -421,7 +451,7 @@ export class ClassicsService {
 
   /** Uma edição de hoje: a do slot pedido, ou a mais nova. Com `dia`, uma edição que já passou; o futuro não abre. */
   private async edicaoDeHoje(userId: string, slot: number | undefined, now: Date, dia?: string): Promise<Row | null> {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: LEITOR });
     const window = dayWindow(now, user?.timezone);
     if (dia !== undefined && (!isDayKey(dia) || dia > window.dayKey)) return null;
     return prisma.classicDay.findFirst({ where: { userId, dayKey: dia ?? window.dayKey, ...(slot === undefined ? {} : { slot }) }, orderBy: { slot: "desc" } });
@@ -495,10 +525,13 @@ export class ClassicsService {
 
   /** O caderno de amanhã: vale pras duas edições do dia, o amanhã é um só. */
   async chooseGenre(userId: string, genre: ClassicGenre) {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: LEITOR });
+    // um caderno que o leitor deixou de fora no guia não entra pela porta dos fundos
+    if (noCaderno(genre, cadernosDo(user)) !== genre) return false;
     const window = dayWindow(new Date(), user?.timezone);
     await this.ensureToday(userId, window.dayKey, window.timezone);
     await prisma.classicDay.updateMany({ where: { userId, dayKey: window.dayKey }, data: { nextGenre: genre } });
+    return true;
   }
 
   /**
@@ -507,7 +540,7 @@ export class ClassicsService {
    * de quando a 2ª saiu.
    */
   async segundaEdicao(userId: string, now = new Date()) {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: LEITOR });
     const window = dayWindow(now, user?.timezone);
     const today = await this.currentEdition(userId, window.dayKey, window.timezone);
     const edition = editionOf(today), album = classicByKey(today.albumKey);
@@ -516,8 +549,9 @@ export class ClassicsService {
     const progress = dayProgress(edition.tracks, [album.artist, edition.artistName], await this.comSpotifyAgora(userId, today, window.start, window.end, listens));
     if (!progress.complete) return false;
     const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
-    const nextGenre: ClassicGenre = isGenre(today.nextGenre) ? today.nextGenre : "mistura";
-    const next = proximoDisco(historyOf(rows), nextGenre, album.genre, window.dayKey);
+    const cadernos = cadernosDo(user);
+    const nextGenre: ClassicGenre = noCaderno(isGenre(today.nextGenre) ? today.nextGenre : "mistura", cadernos);
+    const next = proximoDisco(historyOf(rows), nextGenre, album.genre, window.dayKey, cadernos);
     let row: Row;
     try {
       // a 2ª edição e o placar congelado da 1ª entram juntos: um não fica gravado sem o outro
@@ -537,7 +571,7 @@ export class ClassicsService {
 
   /** Outro mês do calendário, pra voltar nas edições antigas. Hoje, se cair nele, conta o que o banco já fechou. */
   async month(userId: string, monthKey: string, now = new Date()): Promise<ClassicMonth> {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: LEITOR });
     const window = dayWindow(now, user?.timezone);
     await this.closePastDays(userId, window.dayKey);
     // só o mês pedido sai do banco; da história inteira basta saber onde ela começa
@@ -554,7 +588,7 @@ export class ClassicsService {
 
   /** A estante: os discos que já saíram, com o melhor estado de cada um, e a fila dos próximos do calendário. */
   async estante(userId: string, now = new Date()): Promise<ClassicEstante> {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: LEITOR });
     const window = dayWindow(now, user?.timezone);
     await this.closePastDays(userId, window.dayKey);
     const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] });
@@ -595,9 +629,10 @@ export class ClassicsService {
     if (ultimo) {
       const history = historyOf(rows);
       let genero: string | null = classicByKey(ultimo.albumKey)?.genre ?? null, dia = window.dayKey;
-      const caderno: ClassicGenre = isGenre(ultimo.nextGenre) ? ultimo.nextGenre : "mistura";
+      const cadernos = cadernosDo(user);
+      const caderno: ClassicGenre = noCaderno(isGenre(ultimo.nextGenre) ? ultimo.nextGenre : "mistura", cadernos);
       for (let vez = 0, fila = 0; vez < 16 && fila < 8; vez++) {
-        const album = proximoDisco(history, caderno, genero, dia);
+        const album = proximoDisco(history, caderno, genero, dia, cadernos);
         dia = shiftDay(dia, 1); genero = album.genre;
         history.push({ albumKey: album.key, dayKey: dia, heard: null });
         if (discos.has(album.key)) continue;
@@ -621,7 +656,7 @@ export class ClassicsService {
    * o placar que ficou guardado. Hoje não entra: hoje é a folha.
    */
   async day(userId: string, dayKey: string, now = new Date()): Promise<Array<ClassicsView["today"]>> {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: LEITOR });
     const window = dayWindow(now, user?.timezone);
     if (dayKey >= window.dayKey) return [];
     await this.closePastDays(userId, window.dayKey);
@@ -704,11 +739,44 @@ export class ClassicsService {
   }
 
   /**
+   * O "ouvi" de quem não tem histórico (o amigo convidado): marca ou desmarca
+   * faixas do disco que está na folha hoje, e cada marca vira uma audição.
+   * Uma faixa marca na hora; várias de uma vez ("ouvi inteiro") entram
+   * emendadas, cada uma começando quando a anterior acabou, terminando agora:
+   * é o disco ouvido de uma vez, como o botão diz. Só o disco de hoje, e só a
+   * edição que está na folha (a 1ª, depois da 2ª sair, já fechou a conta).
+   */
+  async marcar(userId: string, faixas: number[], marcada: boolean, now = new Date()): Promise<boolean> {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: LEITOR });
+    const window = dayWindow(now, user?.timezone);
+    const row = await this.currentEdition(userId, window.dayKey, window.timezone);
+    const edition = editionOf(row), album = classicByKey(row.albumKey);
+    if (!edition?.tracks.length || !album) return false;
+    const validas = [...new Set(faixas)].filter((i) => Number.isInteger(i) && i >= 0 && i < edition.tracks.length).sort((x, y) => x - y);
+    if (!validas.length) return false;
+    // a 2ª edição conta o que veio depois de sair: as marcas dela também
+    const desde = new Date(row.slot > 0 ? Math.max(window.start.getTime(), row.createdAt.getTime() + 1000) : window.start.getTime());
+    const doDia = { userId, albumKey: row.albumKey, at: { gte: desde, lt: window.end } };
+    if (!marcada) {
+      await prisma.classicMarca.deleteMany({ where: { ...doDia, faixa: { in: validas } } });
+      return true;
+    }
+    const antes = await prisma.classicMarca.findMany({ where: doDia, select: { faixa: true, at: true } });
+    const ja = new Set(antes.map((marca) => marca.faixa));
+    const novas = validas.filter((i) => !ja.has(i));
+    if (!novas.length) return true;
+    const ats = horariosDasMarcas(novas.map((i) => edition.tracks[i].durationSec), Math.min(now.getTime(), window.end.getTime() - 1000),
+      Math.max(desde.getTime(), ...antes.map((marca) => marca.at.getTime() + 1000)));
+    await prisma.classicMarca.createMany({ data: novas.map((faixa, k) => ({ userId, albumKey: row.albumKey, faixa, nome: edition.tracks[faixa].name, artista: edition.artistName || album.artist, at: new Date(ats[k]) })) });
+    return true;
+  }
+
+  /**
    * Outro disco hoje: um que ainda não saiu, sorteado no caderno do dia.
    * Só enquanto o disco de hoje não começou; ouvido pela metade, ele fica.
    */
   async shuffle(userId: string, now = new Date(), random = Math.random) {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: LEITOR });
     const window = dayWindow(now, user?.timezone);
     const today = await this.currentEdition(userId, window.dayKey, window.timezone);
     const edition = editionOf(today), current = classicByKey(today.albumKey);
@@ -718,8 +786,9 @@ export class ClassicsService {
     }
     const history = await prisma.classicDay.findMany({ where: { userId }, select: { albumKey: true } });
     const used = new Set(history.map((row) => row.albumKey));
-    const genre: ClassicGenre = isGenre(today.genre) ? today.genre : "mistura";
-    const album = sortear(genre, used, random);
+    const cadernos = cadernosDo(user);
+    const genre: ClassicGenre = noCaderno(isGenre(today.genre) ? today.genre : "mistura", cadernos);
+    const album = sortear(genre, used, random, cadernos);
     if (!album) return false;
     await prisma.classicDay.update({ where: { id: today.id }, data: { albumKey: album.key, edition: Prisma.DbNull, spotify: Prisma.DbNull } });
     return true;
@@ -740,8 +809,9 @@ export class ClassicsService {
       const rows = await prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "desc" }, { slot: "desc" }], select: { albumKey: true, dayKey: true, nextGenre: true, result: true } });
       const history = rows.map((r) => ({ albumKey: r.albumKey, dayKey: r.dayKey, heard: r.result && typeof r.result === "object" ? (r.result as unknown as DayResult).heard : null }));
       const yesterday = rows[0];
-      const genre: ClassicGenre = isGenre(yesterday?.nextGenre) ? yesterday.nextGenre : "mistura";
-      const album = pickAlbum(genre, history, yesterday ? classicByKey(yesterday.albumKey)?.genre ?? null : null, dayKey);
+      const cadernos = cadernosDo(await prisma.user.findUnique({ where: { id: userId }, select: { classicCadernos: true } }));
+      const genre: ClassicGenre = noCaderno(isGenre(yesterday?.nextGenre) ? yesterday.nextGenre : "mistura", cadernos);
+      const album = pickAlbum(genre, history, yesterday ? classicByKey(yesterday.albumKey)?.genre ?? null : null, dayKey, cadernos);
       try {
         row = await prisma.classicDay.create({ data: { userId, dayKey, timezone, albumKey: album.key, genre } });
       } catch {
@@ -760,10 +830,23 @@ export class ClassicsService {
   private async ensureEdition(row: Row): Promise<Row> {
     if (row.edition) return row;
     const album = classicByKey(row.albumKey);
-    const edition = album ? await this.resolveEdition(album).catch(() => null) : null;
+    // o amigo pega a edição que o disco já teve noutra jornada (a do dono, na mesma ordem): sem ir ao catálogo
+    const guardada = this.amigo && album ? await this.edicaoGuardada(row.albumKey) : null;
+    const edition = guardada?.edition ?? (album ? await this.resolveEdition(album).catch(() => null) : null);
     if (!edition) return row;
-    const saved = await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey, edition: { equals: Prisma.DbNull } }, data: { edition: edition as unknown as Prisma.InputJsonValue } });
-    return saved.count ? { ...row, edition: edition as unknown as Row["edition"] } : (await prisma.classicDay.findUnique({ where: { id: row.id } })) ?? row;
+    // do Spotify, só o endereço público do disco, pra abrir lá; as ouvidas de quem guardou não vêm
+    const spotify = guardada?.spotify && !row.spotify ? { spotify: guardada.spotify as unknown as Prisma.InputJsonValue } : {};
+    const saved = await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey, edition: { equals: Prisma.DbNull } }, data: { edition: edition as unknown as Prisma.InputJsonValue, ...spotify } });
+    return saved.count ? { ...row, edition: edition as unknown as Row["edition"], ...(spotify.spotify ? { spotify: spotify.spotify as Row["spotify"] } : {}) } : (await prisma.classicDay.findUnique({ where: { id: row.id } })) ?? row;
+  }
+
+  /** A edição de um disco que já saiu noutra jornada, e o disco no Spotify sem as ouvidas de ninguém. */
+  private async edicaoGuardada(albumKey: string): Promise<{ edition: ClassicEdition; spotify: DaySpotify | null } | null> {
+    const found = await prisma.classicDay.findFirst({ where: { albumKey, NOT: { edition: { equals: Prisma.DbNull } } }, orderBy: { createdAt: "desc" }, select: { edition: true, spotify: true } }).catch(() => null);
+    const edition = found?.edition && typeof found.edition === "object" ? (found.edition as unknown as ClassicEdition) : null;
+    if (!edition?.tracks?.length) return null;
+    const lido = readDaySpotify(found!.spotify);
+    return { edition, spotify: lido?.procurado ? { albumId: lido.albumId, uri: lido.uri, url: lido.url, ouvidas: [], procurado: true } : null };
   }
 
   /** A edição do disco na Apple: o tamanho original e o título igual primeiro; faixas-bônus no fim ficam de fora. */
@@ -872,6 +955,11 @@ export class ClassicsService {
   }
 
   private async storedListens(userId: string, start: Date, end: Date): Promise<Listen[]> {
+    // o amigo não tem histórico: as audições dele são o "ouvi" que ele marcou
+    if (this.amigo) {
+      const marcas = await prisma.classicMarca.findMany({ where: { userId, at: { gte: start, lt: end } }, select: { artista: true, nome: true, at: true } });
+      return marcas.map((marca) => ({ artist: marca.artista, track: marca.nome, at: Math.floor(marca.at.getTime() / 1000) }));
+    }
     const events = await prisma.listeningEvent.findMany({ where: { userId, playedAt: { gte: start, lt: end } }, select: { rawArtistName: true, rawTrackName: true, playedAt: true } });
     return events.map((event) => ({ artist: event.rawArtistName, track: event.rawTrackName, at: Math.floor(event.playedAt.getTime() / 1000) }));
   }
@@ -885,12 +973,16 @@ export class ClassicsService {
 
   /** Um dia que acabou: banco e provedor, os dois obrigatórios; sem conta ligada ou sem resposta, é erro e o dia espera. */
   private async closingListens(userId: string, start: Date, end: Date): Promise<Listen[]> {
+    // sem provedor pra esperar: o dia do amigo fecha com o que ele marcou
+    if (this.amigo) return this.storedListens(userId, start, end);
     const stored = await this.storedListens(userId, start, end);
     const live = await this.liveListens(userId, start, end, true);
     return mergeListens(stored, live, end);
   }
 
   private async liveListens(userId: string, start: Date, end: Date, strict = false): Promise<Listen[]> {
+    // o provedor de histórico da configuração é o do dono: o amigo nunca lê dele
+    if (this.amigo) return [];
     const key = `${start.toISOString()}|${end.toISOString()}`, cached = liveCache.get(userId);
     if (cached && cached.key === key && Date.now() - cached.at < LIVE_MS) return cached.listens;
     const source = activeHistorySource();
@@ -957,6 +1049,19 @@ function partir(primeira: Row, segunda: Row, listens: Listen[]) {
   const edition = editionOf(primeira), album = classicByKey(primeira.albumKey);
   const fechou = edition && album ? dayProgress(edition.tracks, [album.artist, edition.artistName], listens.filter((listen) => listen.at < saiu)).completeAt : null;
   return partirAudicoes(listens, saiu, fechou);
+}
+
+/**
+ * Os horários das marcas de várias faixas de uma vez: emendadas, cada uma
+ * começando quando a anterior acabou, a última agora. Sem caber depois de
+ * `piso` (a última marca, ou a hora em que a edição saiu), vão de segundo em
+ * segundo a partir dele: a ordem fica, e nada cai antes do que já contou.
+ */
+export function horariosDasMarcas(duracoesSec: number[], agoraMs: number, pisoMs: number): number[] {
+  const ats: number[] = [];
+  let t = agoraMs;
+  for (let k = duracoesSec.length - 1; k >= 0; k--) { ats[k] = t; if (k > 0) t -= duracoesSec[k - 1] * 1000; }
+  return ats.map((at, k) => Math.max(at, pisoMs + k * 1000));
 }
 
 function historyOf(rows: Row[]): PickHistory[] {

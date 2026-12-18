@@ -13,6 +13,8 @@ export default async function VisitPage({ params }: { params: Promise<{ token: s
   const { token } = await params;
   const invite = authConfigured() ? await usableInvite(token).catch(() => null) : null;
   const owner = invite?.user.displayName?.trim() || null;
+  // o convite de amigo abre o Clássico dele, não a sala do dono
+  const amigo = invite?.guestUserId ? { nome: invite.guest?.displayName?.trim() || null } : null;
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -21,7 +23,16 @@ export default async function VisitPage({ params }: { params: Promise<{ token: s
       <div className={styles.layout}>
         <LoginStory />
         <section className={styles.entry} aria-labelledby="visit-title">
-          {invite ? (
+          {invite && amigo ? (
+            <>
+              <h2 id="visit-title" className={styles.entryTitle}>{amigo.nome ? `${amigo.nome}, ` : ""}{owner ? `${owner} te chamou pro Clássico.` : "te chamaram pro Clássico."}</h2>
+              <p className={styles.status}>
+                Um disco por dia, ouvido do começo ao fim, contado num jornal. O teu Clássico é teu: os mesmos discos, na mesma ordem, e o placar só teu. Na entrada tu escolhe os estilos que topa.
+              </p>
+              <VisitEntry token={token} label="abrir o meu clássico" />
+              <p className={styles.privateNote}>Quem te convidou não vê tuas notas nem tuas críticas, só quantos discos tu já ouviu. Guarda este link: é por ele que tu volta.</p>
+            </>
+          ) : invite ? (
             <>
               <h2 id="visit-title" className={styles.entryTitle}>{owner ? `Entra: essa é a sala de ${owner}.` : "Entra, a sala tá aberta."}</h2>
               <p className={styles.status}>
