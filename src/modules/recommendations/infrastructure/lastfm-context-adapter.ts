@@ -28,7 +28,7 @@ export class LastFmContextAdapter implements CulturalContextProvider {
         const response = await fetch(`https://ws.audioscrobbler.com/2.0/?${params}`, { headers: { "User-Agent": this.userAgent }, signal: AbortSignal.timeout(6000) });
         const { body, proRequired } = await readLastFmBody(response);
         if (!response.ok || proRequired) throw new Error("Context provider unavailable");
-        const payload = body as any;
+        const payload = body as ({ error?: unknown } & Record<string, unknown>) | null;
         if (payload?.error && Number(payload.error) !== 6) throw new Error("Context provider unavailable");
         const parsed = entry.safeParse(payload?.[kind]);
         let value: CulturalContext = { ...base, status: "MISSING", reason: "NO_TEXT" };

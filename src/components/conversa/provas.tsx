@@ -80,7 +80,7 @@ export function ProvaTransicao({
  * O que o amigo escreve embaixo da linha citada: a fatia, se a frase fala
  * em porcentagem; senão a distância para a segunda, ou o empate.
  */
-export function rankingNote(evidence: Extract<Evidence, { kind: "ranking" }>): string {
+function rankingNote(evidence: Extract<Evidence, { kind: "ranking" }>): string {
   const { rows, focusIndex } = evidence;
   if (evidence.citesShare) return `${decimal(evidence.share)}% de tudo`;
   const runnerUp = rows.find((_, index) => index !== focusIndex);

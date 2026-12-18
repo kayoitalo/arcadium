@@ -315,7 +315,8 @@ export class EnrichmentService {
             coverFetchedAt: new Date(),
           },
         });
-        cover ? resolved++ : missing++;
+        if (cover) resolved++;
+        else missing++;
       } catch (error) {
         console.error(`[EnrichmentService] Cover lookup failed for album "${album.name}":`, error);
       }

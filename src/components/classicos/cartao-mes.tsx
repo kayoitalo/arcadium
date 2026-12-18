@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
-import type { AlbumState, ClassicMonth } from "@/modules/classics/application/classics-service";
+import type { AlbumState, ClassicMonth } from "@/modules/classics/application/classics-view";
 import { MOLA, Roda, dois, grao } from "./kit";
 import { roda } from "./tracos";
 import styles from "./cartao-mes.module.css";

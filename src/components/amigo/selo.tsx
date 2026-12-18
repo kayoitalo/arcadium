@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 /** A cor do selo sai do nome: sempre a mesma pro mesmo disco, e sóbria no papel escuro. */
-export function seloHue(name: string): number {
+function seloHue(name: string): number {
   let hue = 0;
   for (const char of name) hue = (hue * 31 + char.charCodeAt(0)) % 360;
   return hue;

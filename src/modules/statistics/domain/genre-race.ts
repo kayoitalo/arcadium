@@ -19,7 +19,7 @@ export interface GenreRace {
 }
 
 /** Quantas raias a pista tem: mais que isso vira emaranhado. */
-export const RACE_LANES = 8;
+const RACE_LANES = 8;
 
 /** Os gêneros de cada mês, a partir das audições por artista. */
 export function monthShares(

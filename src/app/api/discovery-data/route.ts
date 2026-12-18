@@ -1,10 +1,9 @@
 import { z } from "zod";
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { json, fail } from "@/lib/http/api";
 import { sourceSnapshots } from "@/modules/recommendations/domain/source-snapshots";
 import { weeklyEntrySchema } from "@/modules/recommendations/domain/weekly-journey";
-const headers = { "Cache-Control": "private, no-store" };
 const sections = ["sessions", "items", "responses", "collection", "exports", "editorial", "preview-starts", "weekly-journeys", "weekly-entries", "classic-days"];
 const cursorSchema = z.object({ section: z.number().int().min(0).max(sections.length - 1), after: z.string().max(200) }).strict();
 export async function GET(request: Request) {
@@ -14,7 +13,7 @@ export async function GET(request: Request) {
   try {
     if (params.get("cursor")) { const raw = params.get("cursor")!; if (raw.length > 1000) throw new Error(); cursor = cursorSchema.parse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8"))); }
     if (params.get("until")) until = new Date(z.string().datetime().parse(params.get("until")));
-  } catch { return NextResponse.json({ error: "Página de exportação inválida." }, { status: 400, headers }); }
+  } catch { return fail("Página de exportação inválida.", 400); }
   try {
     const page = { orderBy: { id: "asc" as const }, take: 101 };
     const own = { userId: access.userId, createdAt: { lte: until }, ...(cursor.after ? { id: { gt: cursor.after } } : {}) };
@@ -41,13 +40,13 @@ export async function GET(request: Request) {
       return { ...record, ...sourceSnapshots(scoreComponents, record as { artistName: string; trackName: string; appleMusicUrl?: string | null }) };
     });
     const next = rows.length > 100 ? { section: cursor.section, after: records.at(-1)!.id } : cursor.section < sections.length - 1 ? { section: cursor.section + 1, after: "" } : null;
-    return NextResponse.json({ section: sections[cursor.section], records, until: until.toISOString(), nextCursor: next ? Buffer.from(JSON.stringify(next)).toString("base64url") : null }, { headers });
-  } catch { return NextResponse.json({ error: "Não consegui exportar esta parte. Tente novamente." }, { status: 503, headers }); }
+    return json({ section: sections[cursor.section], records, until: until.toISOString(), nextCursor: next ? Buffer.from(JSON.stringify(next)).toString("base64url") : null });
+  } catch { return fail("Não consegui exportar esta parte. Tente novamente.", 503); }
 }
 export async function DELETE(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = z.object({ scope: z.enum(["COLLECTION", "RESPONSES", "DISCOVERY", "EDITORIAL"]), confirmation: z.literal("APAGAR") }).strict().safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Escolha o escopo e confirme a exclusão." }, { status: 400, headers });
+  if (!parsed.success) return fail("Escolha o escopo e confirme a exclusão.", 400);
   try {
     const result = await prisma.$transaction(async (tx) => {
       const sessions = await tx.$queryRaw<Array<{ status: string; updatedAt?: Date }>>`SELECT "status", "updatedAt" FROM "RecommendationSession" WHERE "userId" = ${access.userId} ORDER BY "id" FOR UPDATE`;
@@ -72,6 +71,6 @@ export async function DELETE(request: Request) {
       if (["EDITORIAL", "DISCOVERY"].includes(parsed.data.scope)) await tx.editorialMemory.deleteMany({ where });
       return true;
     });
-    return NextResponse.json(result ? { success: true } : { error: "Há uma busca em andamento. Aguarde antes de apagar a memória." }, { status: result ? 200 : 409, headers });
-  } catch { return NextResponse.json({ error: "Não consegui concluir a exclusão. Tente novamente." }, { status: 503, headers }); }
+    return json(result ? { success: true } : { error: "Há uma busca em andamento. Aguarde antes de apagar a memória." }, { status: result ? 200 : 409 });
+  } catch { return fail("Não consegui concluir a exclusão. Tente novamente.", 503); }
 }

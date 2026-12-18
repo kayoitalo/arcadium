@@ -10,9 +10,9 @@ import {
 } from "../domain/ai-analysis.types";
 
 /** O texto pronto pra tela: sem vocabulário de relatório e com palavrão censurado. */
-export function polish(text: string): string;
-export function polish(text: string | null): string | null;
-export function polish(text: string | null): string | null {
+function polish(text: string): string;
+function polish(text: string | null): string | null;
+function polish(text: string | null): string | null {
   return censorProfanity(replaceReportWords(text));
 }
 

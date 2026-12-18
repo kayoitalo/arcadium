@@ -9,7 +9,7 @@ import { visitorMayCall } from "./visitor-policy";
  * teste até alguém decidir, de propósito, se a visita chega nela.
  */
 const OPEN_TO_VISITORS = new Set([
-  "GET /api/ai/lines", "GET /api/classics", "GET /api/conversation", "GET /api/cover", "GET /api/genre-movers", "GET /api/genre-race",
+  "GET /api/ai/lines", "GET /api/classics", "GET /api/conversation", "GET /api/cover", "GET /api/genre-movers",
   "GET /api/history", "GET /api/month-covers", "GET /api/overview", "GET /api/portrait", "GET /api/portrait/trilha",
   "GET /api/preview/[trackId]", "GET /api/user/preferences", "GET /api/year", "POST /api/artist-portrait",
 ]);

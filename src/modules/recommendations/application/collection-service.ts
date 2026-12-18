@@ -7,11 +7,11 @@ import { MAX_SELECTED_TRACKS, type SelectedTrack } from "../domain/collection";
 export const collectionKey = (track: Pick<SelectedTrack, "artistName" | "trackName">) => createHash("sha256")
   .update(JSON.stringify([track.artistName.trim().toLowerCase(), track.trackName.trim().toLowerCase()])).digest("hex");
 type Tx = Prisma.TransactionClient;
-export async function lockCollection(tx: Tx, userId: string) {
+async function lockCollection(tx: Tx, userId: string) {
   const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
   if (!rows.length) throw new DiscoveryConflict("Conta não encontrada.", 404);
 }
-export async function putCollection(tx: Tx, userId: string, item: SelectedTrack) {
+async function putCollection(tx: Tx, userId: string, item: SelectedTrack) {
   const key = collectionKey(item);
   const existing = await tx.collectionEntry.findUnique({ where: { userId_key: { userId, key } } });
   if (!existing && await tx.collectionEntry.count({ where: { userId } }) >= MAX_SELECTED_TRACKS) {

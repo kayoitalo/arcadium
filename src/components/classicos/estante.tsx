@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useAnimationControls, useMotionTemplate, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import { inkOn, readTint, type Tint } from "@/lib/cover-tint";
-import type { AlbumState, ClassicEstante } from "@/modules/classics/application/classics-service";
+import type { AlbumState, ClassicEstante } from "@/modules/classics/application/classics-view";
 import { carrega } from "./foto";
 import { useParteDeDentro } from "./parte-de-dentro";
 import { leEstante } from "./previa-estante";

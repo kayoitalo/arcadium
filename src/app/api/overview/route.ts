@@ -1,29 +1,21 @@
+import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
-import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db/prisma";
-import { createEmptyOverview, OverviewService, PeriodKey } from "@/modules/statistics/application/overview-service";
+import { json, fail, serverError } from "@/lib/http/api";
+import { OverviewService } from "@/modules/statistics/application/overview-service";
 
 export const dynamic = "force-dynamic";
 
+const period = z.enum(["1d", "7d", "30d", "1y", "all"]).default("30d");
+
+/** As métricas de um período e a mudança de gosto, em pontos de participação. */
 export async function GET(request: Request) {
   const access = await authorizeApi(request);
   if (access.response) return access.response;
-  const userId = access.userId;
+  const parsed = period.safeParse(new URL(request.url).searchParams.get("period") ?? undefined);
+  if (!parsed.success) return fail("Período inválido.", 400);
   try {
-    const { searchParams } = new URL(request.url);
-    const period = (searchParams.get("period") || "30d") as PeriodKey;
-
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return NextResponse.json(createEmptyOverview(period));
-    }
-
-    const overviewService = new OverviewService();
-    const data = await overviewService.getOverviewData(user.id, period);
-
-    return NextResponse.json(data);
-  } catch (error: any) {
-    console.error("Overview API error:", error);
-    return NextResponse.json({ error: error?.message || "Failed to load overview data" }, { status: 500 });
+    return json(await new OverviewService().getOverviewData(access.userId, parsed.data));
+  } catch (error) {
+    return serverError("overview", error, "Não consegui montar o período.");
   }
 }

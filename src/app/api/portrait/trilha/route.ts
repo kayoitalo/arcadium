@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { json, fail } from "@/lib/http/api";
 import { loadArtistTrail } from "@/modules/conversation/application/artist-trail";
 
 export const dynamic = "force-dynamic";
@@ -9,10 +9,10 @@ export async function GET(request: Request) {
   const access = await authorizeApi(request);
   if (access.response) return access.response;
   const artist = new URL(request.url).searchParams.get("artista")?.trim().slice(0, 300);
-  if (!artist) return NextResponse.json({ error: "Faltou o nome." }, { status: 400 });
+  if (!artist) return fail("Faltou o nome.", 400);
   try {
-    return NextResponse.json(await loadArtistTrail(access.userId, artist), { headers: { "Cache-Control": "private, no-store" } });
+    return json(await loadArtistTrail(access.userId, artist));
   } catch {
-    return NextResponse.json({ error: "Não consegui seguir a trilha desse nome." }, { status: 503 });
+    return fail("Não consegui seguir a trilha desse nome.", 503);
   }
 }

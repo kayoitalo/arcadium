@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { json, serverError } from "@/lib/http/api";
 import { EnrichmentService } from "@/modules/enrichment/application/enrichment-service";
-import { NextResponse } from "next/server";
 
 const enrichmentService = new EnrichmentService();
 
@@ -10,15 +11,19 @@ const enrichmentService = new EnrichmentService();
  */
 export const maxDuration = 60;
 
+/** Corpo opcional: sem ele (ou com lixo), vale o lote padrão de artistas. */
+const batchRequest = z.object({
+  action: z.enum(["all", "covers", "catalog"]).catch("all"),
+  batchSize: z.number().catch(5).transform((size) => (size ? Math.min(20, Math.max(1, size)) : 5)),
+}).catch({ action: "all", batchSize: 5 });
+
 export async function GET(request: Request) {
   const access = await authorizeApi(request);
   if (access.response) return access.response;
   try {
-    const coverage = await enrichmentService.getCoverageStats(access.userId);
-    return NextResponse.json({ success: true, data: coverage });
-  } catch (error: any) {
-    console.error("GET /api/enrichment error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return json({ success: true, data: await enrichmentService.getCoverageStats(access.userId) });
+  } catch (error) {
+    return serverError("enrichment", error, "Não consegui medir a cobertura agora.");
   }
 }
 
@@ -26,44 +31,21 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const access = await authorizeApi(request, true);
   if (access.response) return access.response;
+  const userId = access.userId;
+  const { action, batchSize } = batchRequest.parse(await request.json().catch(() => null));
   try {
-    let batchSize = 5;
-    let action: "all" | "covers" | "catalog" = "all";
-    try {
-      const body = await request.json();
-      if (body.batchSize && typeof body.batchSize === "number") {
-        batchSize = Math.min(20, Math.max(1, body.batchSize));
-      }
-      if (body.action === "covers" || body.action === "catalog") action = body.action;
-    } catch {
-
-    }
-
     if (action === "covers") {
-      const covers = await enrichmentService.enrichMissingAlbumCovers(access.userId, batchSize);
-      const coverage = await enrichmentService.getCoverageStats(access.userId);
-      return NextResponse.json({ success: true, data: { covers, coverage } });
+      const covers = await enrichmentService.enrichMissingAlbumCovers(userId, batchSize);
+      return json({ success: true, data: { covers, coverage: await enrichmentService.getCoverageStats(userId) } });
     }
-
     if (action === "catalog") {
       // duas chamadas por disco: mais de 8 não cabe em um minuto
-      const catalog = await enrichmentService.enrichAlbumsFromCatalog(access.userId, Math.min(8, batchSize));
-      const coverage = await enrichmentService.getCoverageStats(access.userId);
-      return NextResponse.json({ success: true, data: { catalog, coverage } });
+      const catalog = await enrichmentService.enrichAlbumsFromCatalog(userId, Math.min(8, batchSize));
+      return json({ success: true, data: { catalog, coverage: await enrichmentService.getCoverageStats(userId) } });
     }
-
-    const summary = await enrichmentService.enrichUnresolvedArtists(access.userId, batchSize);
-    const updatedCoverage = await enrichmentService.getCoverageStats(access.userId);
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        summary,
-        coverage: updatedCoverage,
-      },
-    });
-  } catch (error: any) {
-    console.error("POST /api/enrichment error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const summary = await enrichmentService.enrichUnresolvedArtists(userId, batchSize);
+    return json({ success: true, data: { summary, coverage: await enrichmentService.getCoverageStats(userId) } });
+  } catch (error) {
+    return serverError("enrichment", error, "O enriquecimento falhou nesta rodada.");
   }
 }

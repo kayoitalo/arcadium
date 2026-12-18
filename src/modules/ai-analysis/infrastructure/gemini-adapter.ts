@@ -387,7 +387,7 @@ Responda APENAS com JSON válido, sem markdown:
   "readings": [
     {
       "slot": 1,
-      "eyebrow": "o nome do período, curto e sem ponto final, como \"últimos 30 dias\"; até 50 caracteres",
+      "eyebrow": "o nome do período, curto e sem ponto final, como "últimos 30 dias"; até 50 caracteres",
       "headline": "na forma do slot: a referência, uma reação, uma pergunta ou um apelido — um trecho de letra sozinho vale; até 90 caracteres",
       "narrative": "2 ou 3 frases de conversa, partindo do ângulo do slot",
       "insight": "outra observação curta, com outro dado, também com graça; até 160 caracteres",
@@ -453,8 +453,8 @@ Responda APENAS com JSON válido, sem markdown:
         });
         if (id) await audit!.after(id, { status: "COMPLETED", tokens: result.usageMetadata?.totalTokenCount });
         return result;
-      } catch (error) {
-        if (controller.signal.aborted) error = Object.assign(new Error("Gemini timeout"), { status: 504 });
+      } catch (caught) {
+        const error = controller.signal.aborted ? Object.assign(new Error("Gemini timeout"), { status: 504 }) : caught;
         if (id) await audit!.after(id, { status: "FAILED" }).catch(() => undefined);
         lastError = error;
         const status = (error as { status?: number }).status;

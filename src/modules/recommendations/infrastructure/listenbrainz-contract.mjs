@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Shared by the opt-in adapter and the manual evaluator; never calibrate this score.
 export const LISTENBRAINZ_ALGORITHM = "session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30_top_n_listeners_1000";
-export const LISTENBRAINZ_MAX_CANDIDATES = 20;
+const LISTENBRAINZ_MAX_CANDIDATES = 20;
 export const recordingMbidSchema = z.string().uuid().transform((id) => id.toLowerCase());
 const rowSchema = z.object({
   recording_mbid: recordingMbidSchema,

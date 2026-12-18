@@ -1,11 +1,11 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
-import { ClassicsService, isDayKey } from "@/modules/classics/application/classics-service";
+import { json, fail, serverError } from "@/lib/http/api";
+import { ClassicsService } from "@/modules/classics/application/classics-service";
+import { isDayKey } from "@/modules/classics/domain/calendar";
 import { spotifyPause, spotifyPlayAlbum, spotifySaveAlbum } from "@/modules/spotify/application/spotify-player";
 
 export const dynamic = "force-dynamic";
-const headers = { "Cache-Control": "private, no-store" };
 const dia = z.string().refine(isDayKey).optional();
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("PLAY"), slot: z.number().int().min(0).max(9).optional(), position: z.number().int().min(0).max(99).optional(), dia }).strict(),
@@ -23,12 +23,11 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const slot = z.coerce.number().int().min(0).max(9).optional().safeParse(params.get("slot") ?? undefined);
   const qual = dia.safeParse(params.get("dia") ?? undefined);
-  if (!slot.success || !qual.success) return NextResponse.json({ error: "Pedido inválido." }, { status: 400, headers });
+  if (!slot.success || !qual.success) return fail("Pedido inválido.", 400);
   try {
-    return NextResponse.json({ noAr: await new ClassicsService().noAr(access.userId, slot.data, new Date(), qual.data) }, { headers });
+    return json({ noAr: await new ClassicsService().noAr(access.userId, slot.data, new Date(), qual.data) });
   } catch (error) {
-    console.error("Classics Spotify API error:", error);
-    return NextResponse.json({ error: "O Spotify não respondeu agora." }, { status: 502, headers });
+    return serverError("classics.spotify", error, "O Spotify não respondeu agora.", 502);
   }
 }
 
@@ -41,15 +40,14 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Pedido inválido." }, { status: 400, headers });
+  if (!parsed.success) return fail("Pedido inválido.", 400);
   try {
-    if (parsed.data.action === "PAUSE") return NextResponse.json({ outcome: await spotifyPause(access.userId) }, { headers });
+    if (parsed.data.action === "PAUSE") return json({ outcome: await spotifyPause(access.userId) });
     const disco = await new ClassicsService().discoNoSpotify(access.userId, parsed.data.slot, new Date(), parsed.data.dia);
-    if (!disco) return NextResponse.json({ error: "Esse disco não está no Spotify." }, { status: 404, headers });
-    if (parsed.data.action === "PLAY") return NextResponse.json({ outcome: await spotifyPlayAlbum(access.userId, disco.uri, parsed.data.position ?? 0, disco.faixas[parsed.data.position ?? 0]), url: disco.url }, { headers });
-    return NextResponse.json({ saved: await spotifySaveAlbum(access.userId, disco.uri), url: disco.url }, { headers });
+    if (!disco) return fail("Esse disco não está no Spotify.", 404);
+    if (parsed.data.action === "PLAY") return json({ outcome: await spotifyPlayAlbum(access.userId, disco.uri, parsed.data.position ?? 0, disco.faixas[parsed.data.position ?? 0]), url: disco.url });
+    return json({ saved: await spotifySaveAlbum(access.userId, disco.uri), url: disco.url });
   } catch (error) {
-    console.error("Classics Spotify API error:", error);
-    return NextResponse.json({ error: "O Spotify não respondeu agora." }, { status: 502, headers });
+    return serverError("classics.spotify", error, "O Spotify não respondeu agora.", 502);
   }
 }

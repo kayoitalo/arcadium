@@ -1,44 +1,41 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion, useAnimationControls, useMotionValue } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
 import { privateFetch } from "@/lib/http/private-fetch";
-import type { AlbumState, ClassicMonth, ClassicsView } from "@/modules/classics/application/classics-service";
-import { CLASSIC_GENRES, COLLECTION_SHELVES, GENRE_LABEL, SHELF_LABEL, type ClassicGenre, type CollectionShelf } from "@/modules/classics/domain/catalog";
+import { type ClassicMonth, type ClassicsView } from "@/modules/classics/application/classics-view";
+import { CLASSIC_GENRES, GENRE_LABEL, type ClassicGenre } from "@/modules/classics/domain/catalog";
 import { seloDoLado } from "@/modules/classics/domain/edicoes-originais";
 import { PenLayer } from "@/components/amigo/fala";
 import { band, circle, seeded } from "@/components/amigo/gestures";
 import { textLines } from "@/components/amigo/measure";
 import type { TraceGesture } from "@/components/amigo/trace";
 import { usePen, type PenDrawing, type PenNote } from "@/components/amigo/use-pen";
-import { roda, uniao, type Rect } from "./tracos";
 import { Conta } from "./conta";
-import { FotoDoDia, capaTipografica, carrega, cenaParada, folhaDe, imprime, pinta, tintaDe, type Fonte } from "./foto";
+import { FotoDoDia, capaTipografica, carrega, folhaDe, type Fonte } from "./foto";
 import { previsaoDoDia } from "@/modules/classics/domain/previsao";
 import { Ceu } from "./ceu";
 import { useNoAr } from "./no-spotify";
 import { Boletim } from "./boletim";
 import { CapaEstudio } from "./capa-estudio";
-import { CartaoMes, MESES, chaveDoMes, estadoTexto, type Navega } from "./cartao-mes";
-import { Carimbo, Contracapa, Filtros, MOLA, Roda, VersoReal } from "./kit";
+import { CartaoMes, MESES, chaveDoMes, type Navega } from "./cartao-mes";
+import { Carimbo, Contracapa, Filtros, Roda, VersoReal, dois, familia, mmss, reduzido } from "./kit";
 import { PortaSala } from "./porta-sala";
 import { entregaNaPorta } from "./chegada";
 import { preparaEstante } from "./previa-estante";
 import { Visor } from "./visor";
+import { Critica, Edicoes, Masthead, Citado, Pilha, Risquinhos, Tabela, Vitrola } from "./jornal-partes";
+import { desenhaCartao } from "./cartao-do-dia";
 import styles from "./jornal.module.css";
 import { useVisita } from "@/components/layout/visita";
 
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const dois = (n: number) => String(n).padStart(2, "0");
 /** O título dos destaques: três na maioria dos discos, menos quando o disco tem uma ou duas faixas. */
 const naoPerde = (n: number) => (n === 1 ? "A que tu não pode perder" : n === 2 ? "As duas que tu não pode perder" : "As três que tu não pode perder");
 /** Depois que o disco fecha, as que não dava pra perder já foram ouvidas: o título conta isso. */
 const fizeram = (n: number) => (n === 1 ? "A que fez o disco" : n === 2 ? "As duas que fizeram o disco" : "As três que fizeram o disco");
-const reduzido = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const familia = () => (typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily : "sans-serif");
 
 /** A aba dos clássicos: busca o jornal do dia uma vez, a cada entrada na aba ou recarga da página; sem ficar perguntando de novo. */
 export function Jornal() {
@@ -250,7 +247,6 @@ function usePrevisao(view: ClassicsView) {
   return { frase: frases[i % frases.length], i };
 }
 
-const frac = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 
 /** A folha: a edição de hoje, ou uma que passou (`leitura`), com o mesmo papel e sem o que só vale pra hoje. */
 function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onRecarregar }: { view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onRecarregar: () => void }) {
@@ -495,7 +491,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
     <MotionConfig reducedMotion="user">
     <div className={styles.wrap}>
       <Filtros />
-      <motion.main ref={folhaRef} animate={folhaCtl} className={styles.folha} style={style} data-noite={noite || undefined} aria-label={`O Clássico, edição de ${today.date}${leitura ? ", do arquivo" : ""}`}>
+      <motion.article ref={folhaRef} animate={folhaCtl} className={styles.folha} style={style} data-noite={noite || undefined} aria-label={`O Clássico, edição de ${today.date}${leitura ? ", do arquivo" : ""}`}>
         <div className={styles.miolo}>
           <header className={styles.cabeca}>
             <div className={`${styles.orelha} ${styles.orelhaEsq} ${styles.imprime}`}><span className={styles.caps}>Ano I</span><span className={styles.caps}>edição nº</span><span className={styles.nEd} role="img" aria-label={String(today.editionNo)}><Conta value={today.editionNo} /></span></div>
@@ -612,7 +608,7 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
         </div>
         <PenLayer pen={pen} signal={sinal} reduced={reduzido()} />
         {bolha && tracks[bolha.i] && <div className={styles.bolha} style={{ left: bolha.left, top: bolha.top }} role="status"><b>faixa {dois(bolha.i + 1)} · {mmss(tracks[bolha.i].durationSec)} · {heardSet.has(bolha.i) ? "ouvida" : playingIndex === bolha.i ? "no ar" : "ainda não"}</b>{notas.get(bolha.i) ?? tracks[bolha.i].name}</div>}
-      </motion.main>
+      </motion.article>
       <AnimatePresence>{porta && <PortaSala key="porta" de={porta} capa={capa} titulo={today.album.title} artista={today.album.artist} href={salaHref} />}</AnimatePresence>
       <dialog ref={dlgRef} className={styles.dlg} aria-labelledby="classicos-dlg">
         <canvas ref={cartaoRef} width={1080} height={1350} role="img" aria-label="A primeira página de hoje como cartão" />
@@ -621,277 +617,4 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
     </div>
     </MotionConfig>
   );
-}
-
-/** O nome do jornal ocupa o espaço entre as orelhas. */
-function Masthead() {
-  const ref = useRef<HTMLHeadingElement>(null), t = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const mh = ref.current, span = t.current; if (!mh || !span) return;
-    const mede = () => { mh.style.fontSize = "100px"; const w = span.getBoundingClientRect().width, W = mh.clientWidth; mh.style.fontSize = `${Math.min(150, ((100 * W) / Math.max(w, 1)) * 0.97).toFixed(1)}px`; };
-    mede(); void document.fonts?.ready.then(mede);
-    const ro = new ResizeObserver(mede); ro.observe(mh);
-    return () => ro.disconnect();
-  }, []);
-  return <h1 ref={ref} className={`${styles.masthead} ${styles.imprime}`} style={{ animationDelay: "80ms" }}><span ref={t}>O Clássico</span></h1>;
-}
-
-/**
- * Texto da matéria com as faixas citadas viradas botão: a caneta liga a citação ao boletim.
- * Cada faixa vira botão uma vez só por trecho: o mesmo nome de novo costuma ser outra
- * coisa ("Stronger usa Harder, Better, Faster, Stronger", a do Daft Punk).
- */
-function Citado({ texto, tracks, onCita }: { texto: string; tracks: Array<{ name: string }>; onCita: (i: number, el: HTMLElement) => void }) {
-  let nomes = tracks.map((t, i) => ({ n: t.name, i })).filter((t) => t.n.length >= 4).sort((a, b) => b.n.length - a.n.length);
-  const out: ReactNode[] = []; let resto = texto, k = 0;
-  while (resto) {
-    let melhor: { at: number; n: string; i: number } | null = null;
-    for (const t of nomes) { const at = resto.indexOf(t.n); if (at >= 0 && (!melhor || at < melhor.at)) melhor = { at, n: t.n, i: t.i }; }
-    if (!melhor) { out.push(resto); break; }
-    const alvo = melhor;
-    out.push(resto.slice(0, alvo.at));
-    out.push(<button key={k++} type="button" className={styles.cita} aria-label={`${alvo.n}, faixa ${alvo.i + 1}`} onClick={(e) => onCita(alvo.i, e.currentTarget)}>{alvo.n}</button>);
-    resto = resto.slice(alvo.at + alvo.n.length);
-    nomes = nomes.filter((t) => t.i !== alvo.i);
-  }
-  return <>{out}</>;
-}
-
-/** Os risquinhos da sequência: quatro em pé e um atravessado; o de hoje é da caneta. */
-function Risquinhos({ dias, hoje }: { dias: number; hoje: boolean }) {
-  const antes = useRef(dias);
-  const novo = dias > antes.current; antes.current = dias;
-  const mostrados = Math.min(dias, 10);
-  return <svg className={styles.risq} viewBox="0 0 130 34" aria-hidden="true">{Array.from({ length: mostrados }, (_, k) => {
-    const g = Math.floor(k / 5), p = k % 5, x0 = 4 + g * 44, ehHoje = hoje && k === mostrados - 1;
-    const d = p < 4 ? `M${x0 + p * 9 + 1} 4 L${x0 + p * 9 - 1} 30` : `M${x0 - 5} 26 L${x0 + 33} 8`;
-    return <path key={k} d={d} fill="none" stroke={ehHoje ? "#f3d31b" : "currentColor"} strokeWidth={ehHoje ? 5 : 2.6} strokeLinecap="round" className={ehHoje && novo ? styles.novo : undefined} />;
-  })}</svg>;
-}
-
-type Prateleira = CollectionShelf | "andamento";
-
-/** A tabela das coleções, em prateleiras, com a estante de lombadas; quem sobe de posição desliza pro lugar novo. */
-function Tabela({ view, fechouHoje, onTroca }: { view: ClassicsView; fechouHoje: string | null; onTroca: () => void }) {
-  const tbody = useRef<HTMLTableSectionElement>(null);
-  const antes = useRef<Map<string, number> | null>(null), ordem = useRef<Map<string, number> | null>(null);
-  const comecadas = view.collections.filter((c) => c.pct > 0);
-  const [prateleira, setPrateleira] = useState<Prateleira>(comecadas.length ? "andamento" : "recortes");
-  const linhas = prateleira === "andamento" ? comecadas : view.collections.filter((c) => c.shelf === prateleira);
-  const posAntes = ordem.current;
-  // só desliza quando a ordem muda de verdade, e mede cada linha contra a própria tabela: medida contra a janela,
-  // qualquer redesenho no meio de uma rolagem (o mouse passando numa faixa) parecia troca de posição e a tabela inteira tremia
-  const sequencia = linhas.map((c) => c.key).join("|");
-  useLayoutEffect(() => {
-    const tb = tbody.current; if (!tb) return;
-    const base = tb.getBoundingClientRect().top;
-    const agora = new Map([...tb.children].map((tr) => [(tr as HTMLElement).dataset.n ?? "", tr.getBoundingClientRect().top - base]));
-    if (antes.current && !reduzido()) for (const tr of tb.children) { const n = (tr as HTMLElement).dataset.n ?? "", a = antes.current.get(n), b = agora.get(n); if (a != null && b != null && Math.abs(a - b) > 1) tr.animate([{ transform: `translateY(${a - b}px)` }, { transform: "none" }], { duration: 650, easing: "cubic-bezier(.22,1,.36,1)" }); }
-    antes.current = agora;
-  }, [sequencia]);
-  // a posição de antes, pro "▲" de quem subiu: vale até o próximo redesenho, como sempre foi
-  useLayoutEffect(() => { ordem.current = new Map(linhas.map((c, i) => [c.key, i])); });
-  const trocar = (p: Prateleira) => { antes.current = null; ordem.current = null; setPrateleira(p); onTroca(); };
-  const tique = <svg viewBox="0 0 18 11" aria-hidden="true"><path d="M2 6 L7 10 L16 2" fill="none" stroke="#f3d31b" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-  const fechadas = view.collections.filter((c) => c.complete === c.albums.length).length;
-  return <section className={styles.secao}>
-    <h2>Tabela das coleções</h2>
-    <p className={styles.placar2}>{view.collections.length} coleções · {fechadas} {fechadas === 1 ? "fechada" : "fechadas"}</p>
-    <div className={styles.prateleiras} role="group" aria-label="Prateleira">
-      {comecadas.length > 0 && <button type="button" className={styles.fb} aria-pressed={prateleira === "andamento"} onClick={() => trocar("andamento")}>em andamento</button>}
-      {COLLECTION_SHELVES.map((p) => <button key={p} type="button" className={styles.fb} aria-pressed={prateleira === p} onClick={() => trocar(p)}>{SHELF_LABEL[p]}</button>)}
-    </div>
-    <div className={styles.rolaTabela}><table className={styles.tabela}><thead><tr><th>pos</th><th>coleção</th><th className={styles.num}>ouvidos</th><th className={`${styles.num} ${styles.opc}`}>%</th><th>estante</th></tr></thead>
-      <tbody ref={tbody}>{linhas.map((c, i) => { const sobe = posAntes ? (posAntes.get(c.key) ?? i) - i : 0, fechada = c.complete === c.albums.length; return (
-        <tr key={c.key} data-n={c.key} className={sobe > 0 ? styles.mexeu : undefined}>
-          <td className={styles.pos}>{i + 1}º</td><td className={styles.nome}>{c.name}{fechada && <span className={styles.selo}>fechada</span>}{sobe > 0 && <span className={styles.sobe}>▲ {sobe}</span>}</td>
-          <td className={`${styles.num} ${styles.ouvidos}`}>{c.complete} de {c.albums.length}</td><td className={`${styles.num} ${styles.opc}`}>{c.pct}</td>
-          <td><span className={styles.estante}>{c.albums.map((a) => <Lombada key={a.key} albumKey={a.key} titulo={a.title} capa={a.artworkUrl} state={a.state} tique={a.state === "tacada" ? tique : null} fechouHoje={a.key === fechouHoje} />)}</span></td>
-        </tr>); })}</tbody></table></div>
-  </section>;
-}
-
-/** Uma lombada: enche na cor da capa conforme o disco foi ouvido. */
-function Lombada({ albumKey, titulo, capa, state, tique, fechouHoje }: { albumKey: string; titulo: string; capa: string | null; state: AlbumState; tique: ReactNode; fechouHoje: boolean }) {
-  const [cor, setCor] = useState<string | null>(null);
-  useEffect(() => { let alive = true; void carrega(coverProxyUrl(capa)).then((img) => { if (alive && img) setCor(tintaDe(readTint(img))); }); return () => { alive = false; }; }, [capa]);
-  const q = frac(state);
-  return <span className={styles.lomb} data-lomb={albumKey} data-nada={q ? undefined : true} style={{ "--c": cor ?? "#3a3732", "--q": `${Math.round(q * 100)}%` } as CSSProperties} title={`${titulo}${state ? `: ${estadoTexto(state)}` : ""}`}>{tique}<Roda semente={`lomb:${albumKey}`} ativo={fechouHoje} folga={7} espessura={2.2} atraso={1.6} cor="var(--preto)" /></span>;
-}
-
-/** As edições anteriores: cada dia na cor do disco, com a foto impressa até onde tu ouviu. */
-const NOTAS = ["fraco", "tem seus momentos", "bom", "ótimo", "obra-prima"];
-
-/** A crítica do leitor: aparece quando o disco fecha; depois de publicada, dá pra reescrever. */
-function Critica({ albumKey, title, review, onSalvar, soLer }: { albumKey: string; title: string; review: ClassicsView["today"]["review"]; onSalvar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; soLer?: boolean }) {
-  const [editando, setEditando] = useState(!review);
-  const [nota, setNota] = useState(review?.rating ?? 0);
-  const [mira, setMira] = useState(0);
-  const [texto, setTexto] = useState(review?.comment ?? "");
-  const [salvando, setSalvando] = useState(false);
-  const [falhou, setFalhou] = useState(false);
-  const salvar = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!nota || salvando) return;
-    setSalvando(true);
-    const ok = await onSalvar(albumKey, nota, texto);
-    setSalvando(false); setFalhou(!ok);
-    if (ok) setEditando(false);
-  };
-  if (review && !editando) return <section className={`${styles.linha} ${styles.critica}`} aria-label="A crítica do leitor">
-    <h3 className={styles.rotulo}>A crítica do leitor {!soLer && <button type="button" className={styles.edicao2} onClick={() => { setNota(review.rating); setTexto(review.comment ?? ""); setEditando(true); }}>reescrever</button>}</h3>
-    <p className={styles.estrelas} role="img" aria-label={`${review.rating} de 5 estrelas`}>{[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= review.rating || undefined}>★</span>)}<span className={styles.notaRotulo}>{NOTAS[review.rating - 1]}</span></p>
-    {review.comment && <blockquote className={styles.citacao}><span data-critica-texto>{review.comment}</span></blockquote>}
-  </section>;
-  const ver = mira || nota;
-  return <form className={`${styles.linha} ${styles.critica}`} aria-label={`A crítica do leitor sobre ${title}`} onSubmit={(event) => void salvar(event)}>
-    <h3 className={styles.rotulo}>A crítica do leitor <span>{title}</span></h3>
-    <div className={styles.estrelas} onMouseLeave={() => setMira(0)}>
-      {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-pressed={nota === n} aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`} data-on={n <= ver || undefined}
-        onMouseEnter={() => setMira(n)} onClick={() => setNota(n)}>★</button>)}
-      <span className={styles.notaRotulo}>{ver ? NOTAS[ver - 1] : "quantas estrelas?"}</span>
-    </div>
-    <textarea className={styles.comentario} value={texto} onChange={(event) => setTexto(event.target.value)} maxLength={1000} rows={3} placeholder="o que ficou do disco" aria-label="Teu comentário" />
-    <div className={styles.criticaPe}>
-      {falhou && <span>não salvou, tenta de novo</span>}
-      {review && <button type="button" className={styles.edicao2} onClick={() => setEditando(false)}>cancelar</button>}
-      <button type="submit" className={styles.fb} disabled={!nota || salvando}>{salvando ? "salvando…" : review ? "reescrever" : "publicar"}</button>
-    </div>
-  </form>;
-}
-
-/** O estado de uma edição de hoje, do jeito que a pilha e as abas contam. */
-const estadoHoje = (e: ClassicsView["today"]): AlbumState => {
-  const n = e.edition?.tracks.length ?? 0, heard = e.progress.heard.length;
-  return e.progress.tacada ? "tacada" : e.progress.complete ? "inteiro" : heard ? { heard, total: n } : null;
-};
-
-/** As duas edições de hoje, lado a lado: a aberta fica impressa em negativo; a outra, um clique. */
-function Edicoes({ view, onVer, rotulo }: { view: ClassicsView; onVer: (slot: number) => void; rotulo: string }) {
-  const edicoes = [view.today, ...(view.outra ? [view.outra] : [])].sort((x, y) => x.slot - y.slot);
-  return <nav id="classicos-edicoes" className={`${styles.edicoes} ${styles.imprime}`} style={{ animationDelay: "230ms" }} aria-label={rotulo}>
-    {edicoes.map((e) => { const aberta = e.slot === view.today.slot, estado = estadoTexto(estadoHoje(e), e.edition?.tracks.length ?? 1); return (
-      <button key={e.slot} type="button" aria-pressed={aberta} onClick={() => { if (!aberta) onVer(e.slot); }}>
-        <b>{e.slot > 0 ? "2ª edição" : "1ª edição"} · nº {e.editionNo}</b>
-        <span>{e.album.title}</span>
-        <small>{e.album.artist}{estado ? ` · ${estado}` : ""}</small>
-      </button>); })}
-  </nav>;
-}
-
-/** De volta à vitrola: os discos que já passaram e tocaram de novo hoje. Uma nota de rodapé, sem placar. */
-function Vitrola({ voltas }: { voltas: ClassicsView["voltas"] }) {
-  return <section className={styles.vitrola} aria-label="De volta à vitrola">
-    <h3>De volta à vitrola</h3>
-    <ul>{voltas.map((v, i) => (
-      <motion.li key={v.albumKey} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...MOLA, delay: i * 0.06 }}>
-        <i style={{ backgroundImage: v.artworkUrl ? `url("${coverProxyUrl(v.artworkUrl)}")` : undefined }} aria-hidden="true" />
-        <span><b>{v.title}</b> {v.inteiro ? "inteiro de novo" : v.faixas === 1 ? "uma faixa, hoje" : `${v.faixas} faixas, hoje`}</span>
-      </motion.li>
-    ))}</ul>
-  </section>;
-}
-
-/** As últimas edições, empilhadas: cada uma abre a folha daquele dia; as de hoje trocam a aba. */
-function Pilha({ view, hojeQ, noite, onVer, onAbrir }: { view: ClassicsView; hojeQ: number; noite: boolean; onVer: (slot: number) => void; onAbrir: (dayKey: string, slot?: number) => void }) {
-  const { today } = view;
-  // as edições de hoje entram na ordem em que saíram; a aberta na folha ganha o contorno
-  const deHoje = [today, ...(view.outra ? [view.outra] : [])].sort((x, y) => x.slot - y.slot).map((e) => {
-    const aberta = e.slot === today.slot, total = (e.edition?.tracks ?? []).reduce((s, t) => s + t.durationSec, 0);
-    return { dayKey: e.dayKey, slot: e.slot, day: Number(e.dayKey.slice(8)), editionNo: e.editionNo, albumKey: e.album.key, title: e.album.title, artworkUrl: e.edition?.artworkUrl ?? null,
-      headline: e.headline.h.replace(/\*/g, ""), state: aberta ? null : estadoHoje(e), progress: aberta ? hojeQ : e.progress.heardSec / Math.max(1, total), hoje: aberta, rating: e.review?.rating ?? null };
-  });
-  const itens = [...view.past.map((p) => ({ ...p, hoje: false })), ...deHoje];
-  return <section className={styles.secao}>
-    <h2>Edições anteriores</h2>
-    <p className={styles.placar2}>Toca numa edição pra ler de novo; as mais antigas estão no calendário.</p>
-    <div className={styles.pilha}>{itens.map((e, i) => {
-      const rotulo = `${e.dayKey === today.dayKey ? "hoje" : `${dois(e.day)}/${e.dayKey.slice(5, 7)}`}${e.slot > 0 ? " · 2ª ed." : ""}`;
-      return <Edicao key={`${e.dayKey}-${e.slot}`} item={e} rotulo={rotulo} noite={noite} r={((i * 5) % 7) - 3}
-        onAbrir={e.hoje ? undefined : () => (e.dayKey === today.dayKey ? onVer(e.slot) : onAbrir(e.dayKey, e.slot))} />;
-    })}</div>
-  </section>;
-}
-
-function Edicao({ item, rotulo, r, noite, onAbrir }: { noite: boolean; rotulo: string; onAbrir?: () => void; item: { dayKey: string; day: number; editionNo: number; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; hoje: boolean; rating: number | null }; r: number }) {
-  const cv = useRef<HTMLCanvasElement>(null);
-  const [papel, setPapel] = useState("#ebe6da");
-  useEffect(() => {
-    let alive = true;
-    void carrega(coverProxyUrl(item.artworkUrl)).then((img) => {
-      if (!alive || !cv.current) return;
-      const fam = familia(), tint = img ? readTint(img) : null, fundo = folhaDe(tint, noite);
-      setPapel(fundo);
-      const s = cenaParada((img as Fonte | null) ?? capaTipografica(item.title, "", 0, fam), tint, item.title, fam), q = item.progress;
-      imprime(cv.current, s, 0.5 + 0.5 * q, q >= 1 ? 1 : 0, fundo, s);
-    });
-    return () => { alive = false; };
-  }, [item.artworkUrl, item.title, item.progress, noite]);
-  return <article className={`${styles.edicao} ${item.hoje ? styles.edicaoHoje : ""}`} style={{ "--r": `${r}deg`, "--fm": papel } as CSSProperties}>
-    <div className={styles.mh}>O Clássico</div>
-    <div className={styles.dt}>{rotulo} · nº {item.editionNo}</div>
-    <div className={styles.hd}>{item.headline}</div>
-    <canvas ref={cv} role="img" aria-label={`Foto de ${item.title}`} />
-    <div className={styles.ln} /><div className={styles.ln} /><div className={styles.ln} />
-    {item.state === "tacada" && <span className={styles.ex}>extra</span>}
-    {item.rating && <div className={styles.nota} role="img" aria-label={`${item.rating} de 5 estrelas`}>{"★".repeat(item.rating)}<span>{"★".repeat(5 - item.rating)}</span></div>}
-    {onAbrir && <button type="button" className={styles.abreEd} onClick={onAbrir} aria-label={`Ler a edição de ${rotulo}, nº ${item.editionNo}: ${item.headline}`} />}
-  </article>;
-}
-
-/** O cartão 1080×1350: desenhado num canvas solto (no diálogo fechado o Chrome ignora peso e largura da fonte) e copiado. */
-function desenhaCartao(dst: HTMLCanvasElement, view: ClassicsView, papel: string, foto: FotoDoDia, feito: number, fam: string) {
-  const { today } = view, W = 1080, H = 1350, M = 64;
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d")!;
-  const fonte = (w: number, t: number, s = "normal") => { x.font = `${w} ${t}px ${fam}`; try { x.fontStretch = s as CanvasFontStretch; } catch { /* sem suporte */ } };
-  const esp = (v: string) => { try { x.letterSpacing = v as `${number}px`; } catch { /* sem suporte */ } };
-  x.fillStyle = papel; x.fillRect(0, 0, W, H);
-  x.fillStyle = "rgba(22,21,19,.05)"; for (let yy = 2; yy < H; yy += 7) for (let xx = 2; xx < W; xx += 7) x.fillRect(xx, yy, 1.3, 1.3);
-  x.fillStyle = "#161513"; fonte(700, 21); esp("3px"); x.textAlign = "left"; x.fillText(`EDIÇÃO Nº ${today.editionNo}`, M, 90); x.textAlign = "right"; x.fillText(today.date.replace(/^[^,]+, /, "").toUpperCase(), W - M, 90); esp("0px");
-  x.fillRect(M, 106, W - 2 * M, 3);
-  fonte(900, 100, "semi-expanded"); const mt = Math.min(190, (100 * (W - 2 * M)) / x.measureText("O CLÁSSICO").width); fonte(900, mt, "semi-expanded"); x.textAlign = "center"; x.fillText("O CLÁSSICO", W / 2, 128 + mt * 0.8);
-  const yR = 128 + mt * 0.8 + 24; x.fillRect(M, yR, W - 2 * M, 3); x.fillRect(M, yR + 7, W - 2 * M, 1.5);
-  fonte(760, 21); esp("4px"); const chT = today.headline.chapeu.toUpperCase(), chW = x.measureText(chT).width + 28; x.fillRect(M, yR + 30, chW, 40); x.fillStyle = papel; x.textAlign = "left"; x.fillText(chT, M + 14, yR + 57); x.fillStyle = "#161513"; esp("0px");
-  const p = today.headline, pals: Array<{ w: string; m: boolean; ww?: number }> = [];
-  p.h.split("*").forEach((parte, j) => parte.split(/\s+/).filter(Boolean).forEach((w) => pals.push({ w: w.toUpperCase(), m: j % 2 === 1 })));
-  const rec = p.extra ? 30 : 0; let tam = p.extra ? 220 : 124, linhas: Array<Array<{ w: string; m: boolean; ww: number }>> = [];
-  for (; tam >= 56; tam -= 4) {
-    fonte(900, tam, "extra-condensed"); const sp = x.measureText(" ").width; linhas = []; let cur: Array<{ w: string; m: boolean; ww: number }> = [], cw = 0;
-    for (const pw of pals) { const ww = x.measureText(pw.w).width; if (cur.length && cw + sp + ww > W - 2 * M - 2 * rec) { linhas.push(cur); cur = []; cw = 0; } cw += (cur.length ? sp : 0) + ww; cur.push({ ...pw, ww }); }
-    if (cur.length) linhas.push(cur);
-    if (linhas.length <= (p.extra ? 2 : 3)) break;
-  }
-  fonte(900, tam, "extra-condensed"); const sp = x.measureText(" ").width, lh = tam * 0.9, y0 = yR + 86, caixas: Rect[] = [];
-  linhas.forEach((ln, li) => {
-    const yy = y0 + lh * (li + 1) - lh * 0.12;
-    let xx = M + rec; const pos = ln.map((pw) => { const p0 = xx; xx += pw.ww + sp; return p0; });
-    // o marca-texto passa uma vez por palavras seguidas, e a ponta redonda não invade a palavra de fora
-    const lw = tam * 0.46, r = lw / 2;
-    for (let i = 0; i < ln.length; i++) {
-      if (!ln[i].m) continue;
-      let j = i; while (j + 1 < ln.length && ln[j + 1].m) j++;
-      const ini = pos[i] - 6 + r, fim = pos[j] + ln[j].ww + 6 - r;
-      x.save(); x.strokeStyle = "#f3d31b"; x.globalAlpha = 0.92; x.lineCap = "round"; x.lineWidth = lw; x.beginPath(); x.moveTo(ini, yy - tam * 0.3); x.lineTo(Math.max(ini, fim), yy - tam * 0.34); x.stroke(); x.restore();
-      i = j;
-    }
-    ln.forEach((pw, k) => { x.textAlign = "left"; x.fillText(pw.w, pos[k], yy); caixas.push({ x: pos[k], y: yy - tam * 0.74, w: pw.ww, h: tam * 0.76 }); });
-  });
-  if (p.extra && caixas.length) { const u = uniao(caixas); x.save(); x.strokeStyle = "#f3d31b"; x.lineWidth = 9; x.lineCap = "round"; x.stroke(new Path2D(roda(u.x + u.w / 2, u.y + u.h / 2, u.w / 2 + 26, u.h / 2 + 22, 1.3))); x.restore(); }
-  const yM = y0 + lh * linhas.length + (p.extra ? 30 : 8);
-  fonte(500, 32); x.textAlign = "left"; x.fillStyle = "#34312c"; const fl: string[] = []; let cur = "";
-  for (const w of p.fina.split(/\s+/)) { const t = cur ? `${cur} ${w}` : w; if (cur && x.measureText(t).width > W - 2 * M) { fl.push(cur); cur = w; } else cur = t; } if (cur) fl.push(cur);
-  const fls = fl.slice(0, 2); if (fl.length > 2) fls[1] = `${fls[1].replace(/\s+\S*$/, "")}…`;
-  fls.forEach((l, i) => x.fillText(l, M, yM + 34 + i * 40)); x.fillStyle = "#161513";
-  const yF = yM + 34 + (fls.length - 1) * 40 + 32, fh = Math.round(Math.max(280, Math.min(488, H - 140 - yF))), fw = Math.round((fh * 17) / 12), fy = yF;
-  const total = (today.edition?.tracks ?? []).reduce((s, t) => s + t.durationSec, 0), q = feito / Math.max(1, total);
-  x.save(); x.translate(M, fy);
-  if (today.progress.complete) foto.hojeAlta(345, 0); foto.hoje(345, 0.5);
-  pinta(x, fw, fh, foto.baixa, 0.5 + 0.5 * q, today.progress.complete ? 1 : 0, papel, foto.alta); x.restore();
-  const cx0 = M + fw + 36, nT = Math.round(Math.min(96, (fh / 3) * 0.62));
-  const linhaPl: Array<[string, string]> = [[`${today.progress.heard.length}/${today.edition?.tracks.length ?? 0}`, "faixas"], [`${Math.floor(feito / 60)}'`, "minutos"], [String(view.season.streak), view.season.streak === 1 ? "dia seguido" : "dias seguidos"]];
-  linhaPl.forEach(([n, r], i) => { const yy = fy + i * (fh / 3); fonte(900, nT, "extra-condensed"); x.textAlign = "left"; x.fillText(n, cx0, yy + nT * 0.82); fonte(700, 19); esp("3px"); x.fillText(r.toUpperCase(), cx0, yy + nT * 0.82 + 30); esp("0px"); if (i < 2) x.fillRect(cx0, yy + fh / 3 - 12, W - M - cx0, 1.5); });
-  x.fillRect(M, H - 110, W - 2 * M, 3);
-  fonte(880, 44, "condensed"); x.textAlign = "left"; x.fillText("arcadium", M, H - 52); fonte(500, 22); x.textAlign = "right"; x.fillText("o jornal da tua jornada", W - M, H - 58);
-  const d = dst.getContext("2d")!; d.clearRect(0, 0, W, H); d.drawImage(c, 0, 0);
 }

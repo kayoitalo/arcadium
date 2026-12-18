@@ -23,7 +23,6 @@ export const artistPhotoSchema = spotifyPhotoSchema;
 export const artistPhotoResultSchema = z.discriminatedUnion("status", [artistPhotoSchema,
   z.object({ status: z.literal("MISSING"), reason: z.enum(["NOT_CONFIGURED", "NO_REFERENCE", "NO_MATCH", "AMBIGUOUS", "NO_IMAGE"]) }),
 ]);
-export type ArtistPhoto = z.infer<typeof artistPhotoSchema>;
 export type ArtistPhotoResult = z.infer<typeof artistPhotoResultSchema>;
 export interface ArtistPortraitReference { artistName: string; trackName: string }
 export interface ArtistPortraitProvider { lookup(reference: ArtistPortraitReference): Promise<ArtistPhotoResult> }
