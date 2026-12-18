@@ -36,6 +36,12 @@ export interface DayProgress {
 export const GAP_SEC = 15 * 60;
 /** Na troca de lado cabe mais: virar o disco é parte do disco, e a tacada continua valendo. */
 export const VIRADA_SEC = 30 * 60;
+/**
+ * A mesma faixa de novo, até a duração dela mais isto depois da que já contou,
+ * é a mesma tocada vista outra vez (duas fontes, uma com a hora do começo e a
+ * outra com a do fim), não uma volta à faixa: não conta nem quebra a tacada.
+ */
+export const MESMA_TOCADA_SEC = 90;
 /** A primeira faixa do Lado B: a metade de cima, como no encarte. */
 export const ladoB = (faixas: number) => Math.ceil(faixas / 2);
 
@@ -103,8 +109,12 @@ export function dayProgress(tracks: ClassicTrack[], artists: string[], listens: 
     .sort((x, y) => x.at - y.at);
   let previous: { at: number; index: number } | null = null;
   let runFrom = -1;
+  // a hora de cada faixa já contada: a mesma tocada pode chegar de novo, de outra fonte, com a hora do fim no lugar da do começo
+  const contada = new Map<number, number>();
   for (const row of matched) {
-    if (previous && row.index === previous.index && row.at - previous.at < tracks[row.index].durationSec) continue;
+    const antes = contada.get(row.index);
+    if (antes !== undefined && row.at - antes <= tracks[row.index].durationSec + MESMA_TOCADA_SEC) continue;
+    contada.set(row.index, row.at);
     const respiro = row.index === virada ? VIRADA_SEC : GAP_SEC;
     const contiguous = previous !== null && row.index === previous.index + 1 && row.at - previous.at <= tracks[previous.index].durationSec + respiro;
     const fresh = !heard.has(row.index);
