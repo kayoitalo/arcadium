@@ -6,9 +6,16 @@ export const SESSION_COOKIE = "grooveyard_session";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 /** A visita dura um dia: o link continua valendo pra entrar de novo. */
 const VISITOR_SESSION_SECONDS = 24 * 60 * 60;
+/** O amigo volta todo dia pro disco do dia: a sessão dele dura como a do dono, sem passar da validade do convite. */
+const FRIEND_SESSION_SECONDS = SESSION_SECONDS;
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-type SessionRole = "owner" | "visitor";
+/**
+ * owner: o dono. visitor: entrou por um convite de visita e só lê a conta do
+ * dono. friend: entrou por um convite de amigo e usa a conta própria, criada
+ * pelo convite, só no Clássico.
+ */
+export type SessionRole = "owner" | "visitor" | "friend";
 
 export function authConfigured(): boolean {
   return Boolean(process.env.AUTH_USER_ID && /^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(process.env.AUTH_PASSWORD_HASH ?? ""));
@@ -28,18 +35,22 @@ export async function currentSession() {
   });
   const now = new Date();
   if (!session || session.expiresAt <= now ||
-    session.userId !== process.env.AUTH_USER_ID ||
     session.credentialVersion !== tokenHash(process.env.AUTH_PASSWORD_HASH!)) return null;
   // revogar ou vencer o convite derruba a visita na hora, sem esperar a sessão expirar
   if (session.inviteId && !inviteUsable(session.invite, now)) return null;
-  const role: SessionRole = session.inviteId ? "visitor" : "owner";
+  const guest = session.invite?.guestUserId ?? null;
+  const role: SessionRole = !session.inviteId ? "owner" : guest ? "friend" : "visitor";
+  // o dono e a visita andam na conta do dono; o amigo, só na conta que o convite dele criou, num convite do dono
+  const owner = process.env.AUTH_USER_ID;
+  const account = role === "friend" ? session.userId === guest && session.invite?.userId === owner : session.userId === owner;
+  if (!account) return null;
   return { ...session, role };
 }
 
-/** Sem convite, a sessão do dono; com convite, a visita, que nunca passa da validade dele. */
-export async function createSession(userId: string, invite?: { id: string; expiresAt: Date | null }) {
+/** Sem convite, a sessão do dono; com convite, a visita ou o amigo (na conta dele), que nunca passa da validade do convite. */
+export async function createSession(userId: string, invite?: { id: string; expiresAt: Date | null; guestUserId?: string | null }) {
   const token = randomBytes(32).toString("hex");
-  const seconds = invite ? VISITOR_SESSION_SECONDS : SESSION_SECONDS;
+  const seconds = !invite ? SESSION_SECONDS : invite.guestUserId ? FRIEND_SESSION_SECONDS : VISITOR_SESSION_SECONDS;
   const expiresAt = new Date(Math.min(Date.now() + seconds * 1000, invite?.expiresAt?.getTime() ?? Infinity));
   await prisma.appSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   await prisma.appSession.create({ data: {

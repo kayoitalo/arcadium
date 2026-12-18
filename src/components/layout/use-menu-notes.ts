@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { privateFetch } from "@/lib/http/private-fetch";
 import { cleanTitle } from "@/lib/music/track-title";
 import { genreLabel } from "@/lib/format/genre";
+import type { Papel } from "./sections";
 
 const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
@@ -23,15 +24,17 @@ async function json<T>(url: string, signal: AbortSignal): Promise<T | null> {
  * As notas do sumário do caderno, no celular: embaixo de cada tela, uma
  * linha com o que ela guarda agora. Só o que é barato e observado; cada nota
  * chega quando chega, e tela sem nota fica só com o nome. Na visita, só as
- * notas das telas que ela abre, e nada do que toca agora.
+ * notas das telas que ela abre, e nada do que toca agora; pro amigo, só a do
+ * Clássico, que é o que ele tem.
  */
-export function useMenuNotes(open: boolean, visita = false): Record<string, string> {
+export function useMenuNotes(open: boolean, papel: Papel = "dono"): Record<string, string> {
+  const visita = papel !== "dono", amigo = papel === "amigo";
   const [notes, setNotes] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     const put = (href: string, note: string | null) => { if (note && !controller.signal.aborted) setNotes((current) => ({ ...current, [href]: note })); };
-    void json<{ events: Array<{ rawTrackName: string; playedAt: string }> }>("/api/history?limit=10", controller.signal).then((page) => {
+    if (!amigo) void json<{ events: Array<{ rawTrackName: string; playedAt: string }> }>("/api/history?limit=10", controller.signal).then((page) => {
       const last = page?.events[0];
       put("/history", last ? `a última: ${cleanTitle(last.rawTrackName)}, ${time.format(new Date(last.playedAt))}` : null);
     });
@@ -44,6 +47,7 @@ export function useMenuNotes(open: boolean, visita = false): Record<string, stri
       put("/classicos", !today ? null : today.progress.tacada ? `${today.album.title}, de uma tacada`
         : today.progress.complete ? `${today.album.title}, inteiro` : total && today.progress.heard.length ? `${today.album.title}, ${today.progress.heard.length} de ${total}` : `hoje: ${today.album.title}`);
     });
+    if (amigo) return () => controller.abort();
     void json<{ artists: Array<{ name: string }> }>("/api/portrait", controller.signal).then((portrait) => {
       const top = portrait?.artists?.[0];
       put("/portrait", top ? `${top.name} em 1º, desde o começo` : null);
@@ -65,6 +69,6 @@ export function useMenuNotes(open: boolean, visita = false): Record<string, stri
       put("/settings", at ? `última busca no Last.fm ${when(new Date(at))}` : null);
     });
     return () => controller.abort();
-  }, [open, visita]);
+  }, [open, visita, amigo]);
   return notes;
 }

@@ -8,7 +8,7 @@ import { currentSession } from "@/lib/security/session";
  * ele que chega o resultado do callback do Spotify. Os ajustes são do dono.
  */
 export default async function SettingsPage() {
-  if ((await currentSession())?.role === "visitor") redirect("/classicos");
+  if ((await currentSession())?.role !== "owner") redirect("/classicos");
   return (
     <Suspense fallback={null}>
       <Ajustes />

@@ -1,0 +1,45 @@
+/* O guia de entrada do amigo: a mesma folha do jornal, com os cadernos numerados na ordem sugerida. */
+.folha { max-width: 980px; margin-inline: auto; }
+.topo { text-align: center; border-bottom: 3px double var(--preto); padding-bottom: 14px; }
+.titulo { margin: 4px 0 6px; font-weight: inherit; text-transform: uppercase; line-height: .86; font-size: clamp(54px, 11vw, 112px); font-variation-settings: "wdth" 112, "wght" 900; letter-spacing: -.01em; }
+.sub { margin: 0; font-size: 16px; color: var(--cinza); }
+
+.como { padding: 18px 0; border-bottom: 1px solid var(--preto); }
+.como h2, .cadernos h2 { margin: 0 0 10px; }
+.como ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; counter-reset: passo; }
+.como li { counter-increment: passo; font-size: 15px; line-height: 1.45; }
+.como li::before { content: counter(passo); display: block; font-size: 34px; line-height: 1; font-variation-settings: "wdth" 80, "wght" 900; margin-bottom: 4px; }
+.como b { font-weight: inherit; font-variation-settings: "wdth" 90, "wght" 760; }
+@media (max-width: 760px) { .como ol { grid-template-columns: 1fr; } }
+
+.cadernos { padding-top: 18px; }
+.cadernosTopo p { margin: 0 0 10px; max-width: 70ch; font-size: 15px; line-height: 1.45; }
+.atalhos { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 14px; }
+.lista { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--preto); }
+@media (max-width: 760px) { .lista { grid-template-columns: 1fr; } }
+.lista li { border-bottom: 1px solid var(--preto); }
+.lista li:nth-child(odd) { border-right: 1px solid var(--preto); }
+@media (max-width: 760px) { .lista li:nth-child(odd) { border-right: 0; } }
+.caderno {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 36px; gap: 12px; align-items: start; width: 100%; min-height: 44px;
+  padding: 14px 12px; font: inherit; text-align: left; color: var(--preto); background: transparent; border: 0; cursor: pointer;
+  transition: background 140ms;
+}
+.caderno:hover { background: color-mix(in srgb, var(--preto) 6%, transparent); }
+.caderno:focus-visible { outline: 3px solid var(--preto); outline-offset: -3px; }
+.caderno[aria-pressed="true"] { background: var(--preto); color: var(--folha); }
+.caderno[aria-pressed="true"] .linha, .caderno[aria-pressed="true"] .primeiros, .caderno[aria-pressed="true"] small { color: color-mix(in srgb, var(--folha) 78%, var(--preto)); }
+.n { font-size: 30px; line-height: 1; font-variation-settings: "wdth" 80, "wght" 900; }
+.corpo { display: grid; gap: 4px; }
+.nome { font-size: 19px; text-transform: uppercase; letter-spacing: .02em; font-variation-settings: "wdth" 90, "wght" 820; }
+.nome small { font-size: 11px; letter-spacing: .1em; color: var(--cinza); font-variation-settings: "wdth" 100, "wght" 600; margin-left: 6px; }
+.linha { font-size: 14.5px; line-height: 1.4; }
+.primeiros { font-size: 12.5px; line-height: 1.4; color: var(--cinza); }
+.marca { justify-self: end; display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid currentColor; font-size: 16px; font-variation-settings: "wght" 800; }
+
+.pe { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px 16px; border-top: 3px double var(--preto); margin-top: 18px; padding-top: 16px; }
+.conta { margin: 0 auto 0 0; font-size: 13px; color: var(--cinza); }
+.vai { background: var(--preto); color: var(--folha); }
+.vai:hover { background: color-mix(in srgb, var(--preto) 86%, var(--folha)); }
+.vai:disabled { opacity: .45; cursor: default; }
+.erro { width: 100%; margin: 0; font-size: 14px; color: #b3261e; }

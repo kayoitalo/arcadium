@@ -13,6 +13,8 @@ model User {
   timezone    String   @default("America/Sao_Paulo")
   /// Como os textos tratam a pessoa: "masculino" (mano), "feminino" (mina) ou "neutro"
   addressAs   String?
+  /// Os cadernos do Clássico que a pessoa topa: vazio é todos. O amigo convidado escolhe no guia de entrada.
+  classicCadernos String[] @default([])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -31,7 +33,28 @@ model User {
   classicReviews   ClassicReview[]
   classicVoltas    ClassicVolta[]
   classicFavoritas ClassicFavorita[]
-  visitorInvites   VisitorInvite[]
+  visitorInvites   VisitorInvite[] @relation("InviteOwner")
+  /// O convite que criou esta conta: só existe na conta de um amigo convidado
+  guestInvite      VisitorInvite?  @relation("InviteGuest")
+  classicMarcas    ClassicMarca[]
+}
+
+/// O "ouvi" de quem não tem histórico de escuta (o amigo convidado): uma faixa do Clássico marcada à mão, com a hora. Conta como uma audição.
+model ClassicMarca {
+  id        String   @id @default(uuid())
+  userId    String
+  albumKey  String
+  /// O índice da faixa na edição do dia
+  faixa     Int
+  /// Faixa e artista como a edição escreve: viram a audição que o progresso conta
+  nome      String
+  artista   String
+  at        DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
 }
 
 /// Jornada dos clássicos: um disco por dia, no fuso da conta. O progresso sai do histórico; aqui ficam a escolha do dia, a edição usada e o fechamento.
@@ -203,10 +226,12 @@ model AppSession {
   @@index([inviteId])
 }
 
-/// Convite pra ver o Arcadium do dono, só leitura. Guarda só o digest do link; revogar derruba as sessões abertas por ele.
+/// Convite pra entrar no Arcadium do dono. Sem `guestUserId` é a visita, só leitura; com ele é o amigo, com o Clássico próprio na conta dele. Guarda só o digest do link; revogar derruba as sessões abertas por ele.
 model VisitorInvite {
   id         String       @id @default(uuid())
   userId     String
+  /// A conta do amigo, criada junto com o convite: o progresso dele mora nela, nunca na do dono
+  guestUserId String?     @unique
   tokenHash  String       @unique
   label      String
   expiresAt  DateTime?
@@ -214,7 +239,8 @@ model VisitorInvite {
   lastUsedAt DateTime?
   visits     Int          @default(0)
   createdAt  DateTime     @default(now())
-  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User         @relation("InviteOwner", fields: [userId], references: [id], onDelete: Cascade)
+  guest      User?        @relation("InviteGuest", fields: [guestUserId], references: [id], onDelete: Cascade)
   sessions   AppSession[]
 
   @@index([userId, createdAt(sort: Desc)])

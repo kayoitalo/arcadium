@@ -294,3 +294,16 @@
 .spotifyAviso { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--cinza); }
 .spotifyAviso a { color: inherit; }
 .embed { display: block; width: 100%; margin-top: 10px; border: 0; border-radius: 12px; }
+
+/* o "ouvi" do amigo: a lista de faixas que ele marca à mão */
+.ouvi ol { list-style: none; margin: 0; padding: 0; }
+.ouvi li + li { border-top: 1px dotted color-mix(in srgb, var(--preto) 40%, transparent); }
+.ouvi li button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; min-height: 44px; padding: 6px 2px; font: inherit; font-size: 14px; text-align: left; color: var(--preto); background: transparent; border: 0; cursor: pointer; }
+.ouvi li button:hover { background: color-mix(in srgb, var(--preto) 6%, transparent); }
+.ouvi li button:focus-visible { outline: 3px solid var(--preto); outline-offset: -2px; }
+.ouvi li button:disabled { cursor: progress; }
+.ouviN { font-size: 12px; font-variation-settings: "wdth" 80, "wght" 800; color: var(--cinza); }
+.ouviNome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ouviMarca { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; padding: 3px 8px; border: 1.5px solid var(--preto); font-variation-settings: "wdth" 100, "wght" 760; }
+.ouvi li button[aria-pressed="true"] .ouviMarca { background: var(--preto); color: var(--folha); }
+.ouviDica { margin: 0 0 8px; font-size: 13px; line-height: 1.4; color: var(--cinza); }
