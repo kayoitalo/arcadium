@@ -1,4 +1,6 @@
+import { prisma } from "@/lib/db/prisma";
 import type { ListeningHistoryProvider } from "../domain/listening-provider.interface";
+import { ListeningSyncService } from "./sync-service";
 import { LastFmHistoryProvider } from "../infrastructure/lastfm-adapter";
 import { ListenBrainzHistoryProvider } from "../infrastructure/listenbrainz-adapter";
 
@@ -21,4 +23,36 @@ export function activeHistorySource(env: Record<string, string | undefined> = pr
 
 export function historyProvider(name: HistoryProviderName): ListeningHistoryProvider {
   return name === "listenbrainz" ? new ListenBrainzHistoryProvider() : new LastFmHistoryProvider();
+}
+
+/** O estado do histórico pra tela de ajustes: de onde vem, quem é e como foi a última busca. */
+export async function loadSyncStatus(userId: string) {
+  const source = activeHistorySource();
+  const connection = await prisma.providerConnection.findUnique({
+    where: { userId_provider: { userId, provider: source.provider } },
+    select: { username: true, status: true, lastSyncedAt: true, syncRuns: { orderBy: { startedAt: "desc" }, take: 1 } },
+  });
+  if (!connection) {
+    return { provider: source.provider, connection: source.username ? { username: source.username, status: "ACTIVE", lastSyncedAt: null } : null, latestRun: null };
+  }
+  const { syncRuns, ...details } = connection;
+  return { provider: source.provider, connection: details, latestRun: syncRuns[0] ?? null };
+}
+
+/**
+ * Busca o que é novo no histórico. O usuário do Last.fm vem de quem chama
+ * (o cron manda o dele); com o ListenBrainz ativo, vale o da configuração.
+ * Devolve null quando não há usuário nenhum pra buscar.
+ */
+export async function syncHistory(userId: string, requestedUsername?: string) {
+  const source = activeHistorySource();
+  const username = source.username ?? requestedUsername;
+  if (!username) return null;
+  await prisma.providerConnection.upsert({
+    where: { userId_provider: { userId, provider: source.provider } },
+    update: { username },
+    create: { userId, provider: source.provider, username, status: "ACTIVE" },
+  });
+  const sync = await new ListeningSyncService(historyProvider(source.provider)).runIncrementalSync(userId, source.provider);
+  return { success: true, provider: source.provider, user: { id: userId, username }, sync };
 }

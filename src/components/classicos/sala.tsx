@@ -6,7 +6,7 @@ import { AnimatePresence, MotionConfig, motion, useAnimationFrame, useMotionValu
 import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
 import { privateFetch } from "@/lib/http/private-fetch";
-import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/classics-service";
+import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/classics-view";
 import type { ClassicTrack } from "@/modules/classics/domain/progress";
 import { seloDoLado } from "@/modules/classics/domain/edicoes-originais";
 import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";

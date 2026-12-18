@@ -142,7 +142,7 @@ export function CollectionDesk() {
                   </li>
                 ))}
               </ol>
-              <a className={styles.textButton} href="/api/collection?download=1">baixar a lista em JSON</a>
+              <a className={styles.textButton} href="/api/collection?download=1" download>baixar a lista em JSON</a>
             </>
           )}
 

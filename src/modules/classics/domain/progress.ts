@@ -33,9 +33,9 @@ export interface DayProgress {
 }
 
 /** Entre o começo de uma faixa e o da seguinte cabe a duração dela e mais este respiro. */
-export const GAP_SEC = 15 * 60;
+const GAP_SEC = 15 * 60;
 /** Na troca de lado cabe mais: virar o disco é parte do disco, e a tacada continua valendo. */
-export const VIRADA_SEC = 30 * 60;
+const VIRADA_SEC = 30 * 60;
 /** A primeira faixa do Lado B: a metade de cima, como no encarte. */
 export const ladoB = (faixas: number) => Math.ceil(faixas / 2);
 

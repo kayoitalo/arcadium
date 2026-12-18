@@ -16,7 +16,7 @@ import styles from "./trace.module.css";
  */
 
 export type StrokeCap = "round" | "butt" | "square";
-export type StrokeJoin = "round" | "miter";
+type StrokeJoin = "round" | "miter";
 
 export interface TraceGesture {
   id: string;

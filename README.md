@@ -45,30 +45,23 @@ Six screens, one narrator. The home screen is **the conversation**: the readings
 
 ## 🛠 Stack
 
-Next.js 16 (Turbopack) · React 19 · TypeScript 7 · Tailwind CSS v4 · Prisma 7 with `@prisma/adapter-pg` on PostgreSQL (Neon) · Zod 4 · framer-motion · Vitest 4
+Next.js 16 (Turbopack) · React 19 · TypeScript 7 · Tailwind CSS v4 · Prisma 7 with `@prisma/adapter-pg` on PostgreSQL (Neon) · Zod 4 · framer-motion · Vitest 4 · oxlint · knip
 
 ---
 
 ## ⚡ API
 
-| Route | Methods | What it does |
-|---|---|---|
-| `/api/sync` | `GET` `POST` | Sync status; resumable incremental scrobble ingestion with deduplication |
-| `/api/conversation` | `GET` | The home conversation: stored readings with verified proof |
-| `/api/overview` | `GET` | Period metrics and taste shift (in share points) |
-| `/api/history` | `GET` | Paginated listening history, optionally cut to one local day |
-| `/api/month-covers` | `GET` | The current month day by day: plays and the record of each day |
-| `/api/genre-race` | `GET` | Each genre's position month by month over the last six months |
-| `/api/year` | `GET` | The current year in chapters, each with its measured proof |
-| `/api/enrichment` | `GET` `POST` | Enrichment coverage; rate-limited metadata and catalog enrichment |
-| `/api/recommendations` | `GET` `POST` | Discovery sessions |
-| `/api/recommendations/[sessionId]/feedback` | `POST` | Feedback on a suggestion |
-| `/api/ai/lines` | `GET` | Short lines for the secondary screens |
-| `/api/ai/refresh` | `POST` | Regenerates packs within the AI budget |
-| `/api/cover` | `GET` | Cover image proxy |
-| `/api/spotify/connect` · `/callback` · `/export` | various | Spotify OAuth and playlist export |
-| `/api/user/data` | `GET` `DELETE` | JSON export of all data; full purge |
-| `/api/user/preferences` | `GET` `PUT` | How the readings address you |
+Every handler goes through `authorizeApi` (session, or `CRON_SECRET` where noted below) and answers through the helpers in `src/lib/http/api.ts`: private, uncached JSON, and `{ error }` messages that never leak internals. Request bodies are validated with Zod.
+
+| Area | Routes |
+|---|---|
+| Listening | `/api/sync` · `/api/history` · `/api/overview` · `/api/month-covers` · `/api/year` · `/api/genre-movers` · `/api/listening-cues` · `/api/now-playing` |
+| Conversation and readings | `/api/conversation` · `/api/editorial` · `/api/ai/lines` · `/api/ai/refresh` · `/api/portrait` · `/api/portrait/trilha` · `/api/artist-portrait` |
+| O Clássico | `/api/classics` (the day, a month, a day, the shelf; choose, shuffle, 2nd edition, review, favourite track) · `/api/classics/spotify` |
+| Discovery | `/api/recommendations` · `/api/recommendations/[sessionId]` · `…/feedback` · `…/media` · `/api/recommendations/experiment` (off unless `ARCADIUM_LISTENBRAINZ_EXPERIMENT`) · `/api/album-journeys` · `/api/weekly-journey` · `/api/discovery-context` · `/api/discovery-data` · `/api/discovery-events` · `/api/discovery-health` · `/api/discovery-memory` · `/api/discovery-territories` · `/api/collection` · `/api/fresh-releases` · `/api/preview/[trackId]` |
+| Enrichment and media | `/api/enrichment` · `/api/cover` |
+| Spotify | `/api/spotify/connect` · `/api/spotify/callback` · `/api/spotify/export` |
+| Account | `/api/auth/login` · `/api/auth/logout` · `/api/user/data` (JSON export, full purge) · `/api/user/preferences` |
 
 ---
 
@@ -80,7 +73,7 @@ Requires Node.js 20+ and pnpm 11+.
 pnpm install
 cp .env.example .env   # fill in DATABASE_URL, LASTFM_API_KEY and GEMINI_API_KEY
 pnpm db:deploy         # apply the Prisma migrations
-pnpm test
+pnpm check            # typecheck, lint (oxlint), dead code (knip) and tests
 node scripts/setup-auth.mjs # generate the personal login
 pnpm dev               # http://127.0.0.1:3000
 ```

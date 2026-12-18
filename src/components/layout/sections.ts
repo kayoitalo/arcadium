@@ -11,7 +11,7 @@ export interface Section {
 }
 
 /** O nome da entrada que junta as telas de números. */
-export const ESCUTA = "tua escuta";
+const ESCUTA = "tua escuta";
 /** O nome da entrada que junta o jornal, a sala e a estante. */
 export const CLASSICO = "o clássico";
 

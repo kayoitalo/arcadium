@@ -5,23 +5,21 @@ import { ItunesCatalogAdapter } from "@/modules/enrichment/infrastructure/itunes
 import { activeHistorySource, historyProvider } from "@/modules/listening/application/history-source";
 import { loadNowPlaying } from "@/modules/listening/application/now-playing";
 import type { AlbumEditionProvider } from "@/modules/recommendations/domain/album-journey";
-import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre, type CollectionShelf } from "../domain/catalog";
-import { chaveDoDia, daysBetween, dayWindow, longDate, windowOf, type DayWindow } from "../domain/calendar";
+import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type ClassicAlbum, type ClassicGenre } from "../domain/catalog";
+import { chaveDoDia, dayWindow, isDayKey, longDate, windowOf, type DayWindow } from "../domain/calendar";
+import { originalTracks, partirAudicoes, pickAlbum, proximoDisco, sequencia, shiftDay, sortear, type PickHistory } from "../domain/selecao";
+import { albumFraction, type AlbumState, type ClassicEdition, type ClassicEstante, type ClassicMonth, type ClassicsView, type SpotifyConta } from "./classics-view";
 import { favoritasDoDisco, limpaNotaFavorita, type Favorita } from "../domain/favoritas";
-import { acharVoltas, juntarVoltas, lerVoltas, resumoVoltas, type DiscoPassado, type ResumoVoltas, type Volta } from "../domain/voltas";
-import { pastManchete, todayHeadline, type Manchete } from "../domain/manchete";
-import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayProgress, type DayResult, type Listen } from "../domain/progress";
-import type { ClassicStory } from "../domain/story";
+import { acharVoltas, juntarVoltas, lerVoltas, resumoVoltas, type DiscoPassado, type Volta } from "../domain/voltas";
+import { pastManchete, todayHeadline } from "../domain/manchete";
+import { dayProgress, emptyProgress, resultOf, trackIndex, type ClassicTrack, type DayResult, type Listen } from "../domain/progress";
 import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
-import { cleanReview, type ClassicReview } from "../domain/review";
-import { edicaoOriginal, type EdicaoOriginal } from "../domain/edicoes-originais";
+import { cleanReview } from "../domain/review";
+import { edicaoOriginal } from "../domain/edicoes-originais";
 import { comSpotify, juntarOuvidas, pickSpotifyAlbum, readDaySpotify, spotifyOuvidas, type DaySpotify, type SpotifyAlbumCandidate, type SpotifyPlay } from "../domain/spotify";
 import { getConnectionStatus } from "@/modules/spotify/application/spotify-connection";
 import { spotifyAlbumsSaved, spotifyNowPlaying, spotifyRecentlyPlayed, spotifySearchAlbums, type SpotifyNowPlaying } from "@/modules/spotify/application/spotify-player";
 import { isSpotifyCatalogConfigured } from "@/modules/spotify/infrastructure/spotify-catalog-token";
-
-/** O Spotify da pessoa no Clássico: conta o disco, ou está ligado sem as permissões dele (reconectar). */
-export type SpotifyConta = "conta" | "reconectar" | null;
 
 /** O que o Clássico usa do Spotify; trocável nos testes. */
 export interface ClassicSpotifyPort {
@@ -35,7 +33,7 @@ export interface ClassicSpotifyPort {
   guardado(userId: string, uris: string[]): Promise<Array<boolean | null> | null>;
 }
 
-export const spotifyDoClassico: ClassicSpotifyPort = {
+const spotifyDoClassico: ClassicSpotifyPort = {
   catalogo: isSpotifyCatalogConfigured,
   async conta(userId) {
     const status = await getConnectionStatus(userId).catch(() => null);
@@ -50,113 +48,6 @@ export const spotifyDoClassico: ClassicSpotifyPort = {
   guardado: spotifyAlbumsSaved,
 };
 
-/** A edição do catálogo usada pra contar o dia. */
-export interface ClassicEdition {
-  collectionId: string; albumName: string; artistName: string; artworkUrl: string | null; sourceUrl: string | null; tracks: ClassicTrack[];
-}
-
-export type AlbumState = "tacada" | "inteiro" | { heard: number; total: number } | null;
-
-export interface ClassicsView {
-  today: {
-    dayKey: string; date: string; editionNo: number;
-    /** 0 é o disco do dia; 1 é a 2ª edição, o disco de amanhã puxado pra hoje. */
-    slot: number;
-    /** O disco do dia fechou e a 2ª edição ainda não saiu: dá pra puxar o de amanhã pra hoje. */
-    podeSegunda: boolean;
-    album: { key: string; title: string; artist: string; year: number; genre: string; genreKey: AlbumGenre; why: string };
-    edition: ClassicEdition | null;
-    progress: DayProgress;
-    /** A faixa no ar; com o Spotify, a posição exata dela quando a folha leu. */
-    playing: { index: number; track: string; progressMs: number | null } | null;
-    /** O disco no Spotify: pra tocar, guardar e abrir lá. `saved` só com a conta ligada. */
-    spotify: { uri: string; url: string; saved: boolean | null } | null;
-    headline: Manchete;
-    /** A matéria do disco, escrita à mão; só falta enquanto a edição não chegou. */
-    story: ClassicStory | null;
-    nextGenre: ClassicGenre;
-    /** A nota do leitor pro disco de hoje, se já deu. */
-    review: ClassicReview | null;
-    /** As faixas que o leitor marcou como favoritas, com a anotação a lápis. */
-    favoritas: Favorita[];
-    /** As imagens da edição original no Cover Art Archive: verso, selo e a parte de dentro da capa dupla. */
-    originais: EdicaoOriginal | null;
-  };
-  /** A outra edição do dia: com a 2ª na folha, a 1ª, pra alternar entre os dois discos. */
-  outra: ClassicsView["today"] | null;
-  month: ClassicMonth;
-  season: { streak: number; complete: number; tacadas: number };
-  collections: Array<{ key: string; shelf: CollectionShelf; name: string; pct: number; complete: number; albums: Array<{ key: string; title: string; artworkUrl: string | null; state: AlbumState }> }>;
-  past: Array<{ dayKey: string; slot: number; day: number; editionNo: number; albumKey: string; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; rating: number | null }>;
-  tomorrow: { genre: ClassicGenre; label: string; title: string; artist: string };
-  updatedAt: string;
-  /** O provedor não respondeu nesta leitura: a folha mostra só o que o banco já tinha. */
-  liveDown: boolean;
-  /** Os discos que já passaram e voltaram a tocar hoje: quantas faixas e se foi inteiro. */
-  voltas: Array<{ albumKey: string; title: string; artworkUrl: string | null; faixas: number; inteiro: boolean }>;
-  /** O Spotify da pessoa: conta o disco, pede pra reconectar, ou não está ligado. */
-  spotify: SpotifyConta;
-}
-
-/**
- * Um mês do calendário: o disco de cada dia, e a 2ª edição como marca.
- * `hoje` é o dia de hoje do leitor; `primeiro`, o mês da primeira edição,
- * até onde dá pra voltar.
- */
-export interface ClassicMonth {
-  year: number; month: number; today: number; hoje: string; primeiro: string;
-  days: Array<{
-    day: number; dayKey: string; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState; today: boolean; segunda: boolean;
-    /** Pra tabela do mês, no verso do cartão: a nota que o leitor deu, os minutos do disco e o gênero. */
-    rating: number | null; minutes: number; genre: string;
-    /** A 2ª edição do dia, quando teve: o disco que o calendário mostra encostado no da 1ª. */
-    outra: { slot: number; albumKey: string; title: string; artworkUrl: string | null; state: AlbumState } | null;
-  }>;
-}
-
-/**
- * A estante do leitor: cada disco que já saiu no jornal, com o melhor estado
- * que ele chegou, a nota e a crítica; o de hoje; e a fila, os próximos discos
- * do calendário, ainda no celofane.
- */
-export interface ClassicEstante {
-  hoje: string;
-  discos: Array<{
-    key: string; title: string; artist: string; year: number; genre: string; collection: string | null;
-    /** A duração do disco: pela edição quando ela já chegou; na fila, uma conta pelas faixas do catálogo. */
-    minutes: number;
-    artworkUrl: string | null;
-    /** O verso da edição original, quando o Cover Art Archive tem. */
-    verso: string | null;
-    /** A parte de dentro da capa dupla, aberta: com ela, o disco abre na mão como o de verdade. */
-    dentro: string | null;
-    /** A metade da direita, quando a parte de dentro veio em duas fotos. */
-    dentroDir: string | null;
-    /** A edição original, como a ficha mostra; e a linha nossa do catálogo, que vai no encarte. */
-    edicao: string | null; why: string;
-    /** As faixas da edição que saiu no jornal, pro encarte do Arcadium; na fila, ainda nada. */
-    faixas: ClassicTrack[] | null;
-    state: AlbumState; rating: number | null; comment: string | null;
-    /** A última vez que saiu no jornal: é por ela que a sala reouve o disco. */
-    dia: { dayKey: string; slot: number; date: string } | null;
-    lugar: "estante" | "hoje" | "fila";
-    /** As voltas ao disco depois do dia dele: em quantos dias, quantas vezes inteiro. */
-    voltas: ResumoVoltas | null;
-    /** As faixas favoritas, com o nome de quando foram marcadas. */
-    favoritas: Array<Favorita & { nome: string }>;
-  }>;
-}
-
-/** Um mês no formato AAAA-MM. */
-export const isMonthKey = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
-/** Um dia no formato AAAA-MM-DD. */
-export const isDayKey = (value: string) => {
-  if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)) return false;
-  // a data tem que existir: 31 de fevereiro não vira 3 de março
-  const date = new Date(`${value}T12:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-};
-
 type Row = Awaited<ReturnType<typeof prisma.classicDay.findMany>>[number];
 
 const editionOf = (row: Row): ClassicEdition | null => (row.edition && typeof row.edition === "object" ? (row.edition as unknown as ClassicEdition) : null);
@@ -164,8 +55,7 @@ const resultFrom = (row: Row): DayResult | null => (row.result && typeof row.res
 const stateOf = (result: DayResult | null): AlbumState =>
   !result || result.heard === 0 ? null : result.tacada ? "tacada" : result.complete ? "inteiro" : { heard: result.heard, total: result.total };
 const rank = (state: AlbumState) => (state === "tacada" ? 3 : state === "inteiro" ? 2 : state ? 1 + state.heard / Math.max(1, state.total) / 2 : 0);
-const fraction = (state: AlbumState) => (state === "tacada" || state === "inteiro" ? 1 : state ? state.heard / Math.max(1, state.total) : 0);
-export const isGenre = (value: unknown): value is ClassicGenre => typeof value === "string" && (CLASSIC_GENRES as readonly string[]).includes(value);
+const isGenre = (value: unknown): value is ClassicGenre => typeof value === "string" && (CLASSIC_GENRES as readonly string[]).includes(value);
 
 /** Título de outro disco com o mesmo nome: remixado, ao vivo, tributo, karaokê. */
 const anoDe = (date: string | null) => (date ? Number(date.slice(0, 4)) : null);
@@ -173,74 +63,8 @@ const OUTRO_DISCO = /\b(remix(es|ed)?|reworks?|live|ao vivo|en vivo|tribute|trib
 /** Num disco ao vivo, "(Ao Vivo)" é o próprio disco; remix e tributo continuam sendo outro. */
 const OUTRO_SEM_VIVO = /\b(remix(es|ed)?|reworks?|tribute|tributo|karaoke|instrumentals?|covers?)\b/i;
 
-/** Quantos dias um disco que ficou na banca espera pra ganhar a segunda chance. */
-export const REPESCAGEM_DIAS = 7;
-
 /** Quantas edições a mais um dia pode ter: uma, a 2ª edição. */
-export const MAX_SLOT = 1;
-
-/** Um dia da história do leitor: o disco e, se o dia já fechou, quantas faixas foram ouvidas. */
-export interface PickHistory { albumKey: string; dayKey: string; heard?: number | null }
-
-/**
- * Os discos que ficaram na banca e merecem voltar: saíram uma vez só, ninguém
- * ouviu uma faixa sequer, e já faz uma semana. Uma chance só: se ficar na
- * banca de novo, vai pro fim da estante como qualquer outro.
- */
-export function repescagens(history: PickHistory[], todayKey: string): string[] {
-  const byAlbum = new Map<string, PickHistory[]>();
-  for (const row of history) byAlbum.set(row.albumKey, [...(byAlbum.get(row.albumKey) ?? []), row]);
-  return [...byAlbum].filter(([, rows]) => rows.length === 1 && rows[0].heard === 0 && daysBetween(rows[0].dayKey, todayKey) >= REPESCAGEM_DIAS)
-    .sort(([, x], [, y]) => x[0].dayKey.localeCompare(y[0].dayKey)).map(([key]) => key);
-}
-
-/**
- * O próximo disco do caderno. Primeiro a repescagem, o disco que ficou na
- * banca há uma semana; depois o primeiro que ainda não saiu. Na mistura, sem
- * repetir o caderno da véspera. Acabou a estante, volta o mais antigo.
- */
-export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousGenre: string | null, todayKey?: string): ClassicAlbum {
-  const pool = CLASSICS.filter((album) => genre === "mistura" || album.genre === genre);
-  const lastUsed = new Map<string, string>();
-  for (const row of history) if ((lastUsed.get(row.albumKey) ?? "") < row.dayKey) lastUsed.set(row.albumKey, row.dayKey);
-  const fresh = pool.filter((album) => !lastUsed.has(album.key));
-  const segunda = todayKey ? repescagens(history, todayKey).map(classicByKey).filter((album): album is ClassicAlbum => !!album && pool.includes(album)) : [];
-  const rest = fresh.length ? fresh : [...pool].sort((x, y) => (lastUsed.get(x.key) ?? "").localeCompare(lastUsed.get(y.key) ?? ""));
-  const candidates = [...segunda, ...rest];
-  return (genre === "mistura" && candidates.find((album) => album.genre !== previousGenre)) || candidates[0];
-}
-
-/**
- * O disco de amanhã: o mesmo que a folha anuncia em "amanhã nas bancas" e que
- * a 2ª edição puxa pra hoje, então o leitor leva exatamente o que viu.
- */
-export function proximoDisco(history: PickHistory[], nextGenre: ClassicGenre, currentGenre: string | null, todayKey: string): ClassicAlbum {
-  return pickAlbum(nextGenre, history, currentGenre, shiftDay(todayKey, 1));
-}
-
-/** A sequência: dias seguidos com algum disco começado, contando a 2ª edição; hoje ainda sem nada não quebra. */
-export function sequencia(days: Array<{ dayKey: string; heard: number }>, todayKey: string): number {
-  const heardOn = new Set(days.filter((day) => day.heard > 0).map((day) => day.dayKey));
-  let streak = 0, cursor = heardOn.has(todayKey) ? todayKey : shiftDay(todayKey, -1);
-  while (heardOn.has(cursor)) { streak++; cursor = shiftDay(cursor, -1); }
-  return streak;
-}
-
-/**
- * As audições de um dia com duas edições: a 1ª conta até a 2ª sair, e é assim
- * que o placar dela fica congelado; a 2ª conta depois da faixa que fechou a 1ª,
- * pra valer quem já começou o disco de amanhã antes de apertar o botão.
- */
-export function partirAudicoes(listens: Listen[], segundaSaiu: number, primeiraFechou: number | null): { primeira: Listen[]; segunda: Listen[] } {
-  const inicio = primeiraFechou ?? segundaSaiu;
-  return { primeira: listens.filter((listen) => listen.at < segundaSaiu), segunda: listens.filter((listen) => listen.at > inicio) };
-}
-
-/** Um disco que ainda não saiu, ao acaso; no caderno pedido, ou em qualquer um na mistura. */
-export function sortear(genre: ClassicGenre, used: Set<string>, random: () => number = Math.random): ClassicAlbum | null {
-  const pool = CLASSICS.filter((album) => !used.has(album.key) && (genre === "mistura" || album.genre === genre));
-  return pool.length ? pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] : null;
-}
+const MAX_SLOT = 1;
 
 /** Um dia que acabou há menos que isso fecha com a leitura do provedor junto; mais velho, o banco já tem tudo. */
 const CLOSE_WITH_LIVE_MS = 3 * 86_400_000;
@@ -363,7 +187,7 @@ export class ClassicsService {
     const collections = COLLECTIONS.map((collection) => {
       const albums = collection.albums.map((key) => ({ key, title: classicByKey(key)?.title ?? key, artworkUrl: best.get(key)?.artworkUrl ?? null, state: best.get(key)?.state ?? null }));
       return { key: collection.key, shelf: collection.shelf, name: collection.name, albums,
-        pct: Math.round((albums.reduce((sum, item) => sum + fraction(item.state), 0) / albums.length) * 100),
+        pct: Math.round((albums.reduce((sum, item) => sum + albumFraction(item.state), 0) / albums.length) * 100),
         complete: albums.filter((item) => item.state === "tacada" || item.state === "inteiro").length };
     }).sort((x, y) => y.pct - x.pct || y.complete - x.complete);
 
@@ -931,22 +755,6 @@ function mergeListens(stored: Listen[], live: Listen[], end: Date): Listen[] {
   return [...stored, ...live.filter((listen) => listen.at < end.getTime() / 1000 && !seen.has(key(listen)))];
 }
 
-const BONUS = /\b(bonus|demo|live|ao vivo|remix|mix|version|versão|edit|instrumental|acoustic|ac[uú]stic[oa]|outtake|take \d|rehearsal|session|mono|alternate)\b/i;
-
-/**
- * O disco como saiu: só o disco 1 das edições de luxo e sem as faixas-bônus
- * penduradas no fim. Faixa do meio nunca sai (uma edição que divide uma
- * faixa em duas ainda tem o disco inteiro).
- */
-export function originalTracks(tracks: Array<{ trackName: string; disc: number; durationMs: number | null }>, expected: number, reissue = false, discs = 1): ClassicTrack[] {
-  let kept = tracks.filter((track) => track.disc <= discs);
-  if (!kept.length) kept = tracks;
-  while (kept.length > expected && BONUS.test(kept[kept.length - 1].trackName.replace(/^[^([-]*/, ""))) kept = kept.slice(0, -1);
-  // numa reedição ("Deluxe", "Expanded") o que passa do original é extra; no título original, só um exagero é
-  if (kept.length > (reissue ? expected : expected + 2)) kept = kept.slice(0, expected);
-  return kept.map((track) => ({ name: track.trackName, durationSec: Math.round((track.durationMs ?? 240_000) / 1000) }));
-}
-
 /** Onde as duas edições de um dia se separam: a 2ª saiu quando a linha foi criada; a 1ª fechou na faixa que completou o disco. */
 function partir(primeira: Row, segunda: Row, listens: Listen[]) {
   const saiu = Math.floor(segunda.createdAt.getTime() / 1000);
@@ -957,10 +765,6 @@ function partir(primeira: Row, segunda: Row, listens: Listen[]) {
 
 function historyOf(rows: Row[]): PickHistory[] {
   return rows.map((row) => ({ albumKey: row.albumKey, dayKey: row.dayKey, heard: resultFrom(row)?.heard ?? null }));
-}
-
-function shiftDay(dayKey: string, delta: number) {
-  return new Date(Date.parse(`${dayKey}T12:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
 }
 
 /** O calendário de um mês: o disco do dia em cada quadradinho; a 2ª edição vem junto, pra ir encostada nele. */

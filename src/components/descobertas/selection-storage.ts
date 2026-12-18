@@ -1,6 +1,6 @@
 import { addSelected, collectionSnapshotSchema, readSelection, selectionKey, type SelectedTrack } from "./selection";
 
-export const selectionPrefix = (key: string) => `${key}:track:`;
+const selectionPrefix = (key: string) => `${key}:track:`;
 const trackKey = (key: string, item: SelectedTrack) => `${selectionPrefix(key)}${encodeURIComponent(selectionKey(item))}`;
 
 /** Separate keys prevent one tab's stale list from overwriting another's edits. */

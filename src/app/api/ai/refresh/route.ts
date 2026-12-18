@@ -1,7 +1,5 @@
 import { authorizeApi } from "@/lib/security/api-auth";
-import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db/prisma";
-
+import { json, fail } from "@/lib/http/api";
 import { AIAnalysisService } from "@/modules/ai-analysis/application/ai-analysis-service";
 import { logAi } from "@/modules/ai-analysis/application/ai-log";
 import { manualAiAllowed } from "@/lib/runtime/deployment-policy.mjs";
@@ -18,21 +16,14 @@ export const maxDuration = 180;
 export async function POST(request: Request) {
   const access = await authorizeApi(request, true);
   if (access.response) return access.response;
-  if (!manualAiAllowed()) {
-    return NextResponse.json({ error: "Geração manual de IA não habilitada nesta preview." }, { status: 403 });
-  }
-  const userId = access.userId;
-
+  if (!manualAiAllowed()) return fail("Geração manual de IA não habilitada nesta preview.", 403);
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
-    if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
-
     // o cron não tem pressa: o pacote vai pelo modo em lote, pela metade do preço (AI_BATCH=off volta pra chamada direta)
-    const report = await new AIAnalysisService().refreshStalest(user.id, { batch: process.env.AI_BATCH !== "off" });
+    const report = await new AIAnalysisService().refreshStalest(access.userId, { batch: process.env.AI_BATCH !== "off" });
     logAi("ai.refresh_run", { report });
-    return NextResponse.json({ report });
+    return json({ report });
   } catch (error) {
     logAi("ai.route_failed", { route: "refresh", message: String(error).slice(0, 200) }, "error");
-    return NextResponse.json({ error: "A renovação dos textos falhou." }, { status: 500 });
+    return fail("A renovação dos textos falhou.", 500);
   }
 }

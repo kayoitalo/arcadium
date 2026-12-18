@@ -15,7 +15,7 @@ import type { AlbumCoverFallbackProvider, CoverArtResult } from "../domain/cover
  */
 
 /** ~19 chamadas por minuto: abaixo do limite, com folga. */
-export const CATALOG_INTERVAL_MS = 3_100;
+const CATALOG_INTERVAL_MS = 3_100;
 
 const albumSchema = z.object({
   wrapperType: z.literal("collection"),

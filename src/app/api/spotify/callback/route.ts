@@ -1,7 +1,6 @@
 import { authorizeApi } from "@/lib/security/api-auth";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/db/prisma";
 import { completeConnection } from "@/modules/spotify/application/spotify-connection";
 import { spotifyStateCookie } from "@/lib/security/spotify-state";
 
@@ -38,10 +37,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) return back(request, { spotify: "erro" });
-
-    const displayName = await completeConnection(user.id, code);
+    const displayName = await completeConnection(userId, code);
     return back(request, { spotify: "conectado", conta: displayName });
   } catch (error) {
     console.error("[Spotify] Callback falhou:", error);

@@ -114,7 +114,7 @@ export function findComebacks(
     .slice(0, limit);
 }
 
-export interface TransitionSide {
+interface TransitionSide {
   artist: string;
   track: string;
   genre: string;
