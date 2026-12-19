@@ -85,6 +85,17 @@ describe("progresso do dia", () => {
     expect(p.heard).toEqual([0]);
     expect(p.breaks).toEqual([]);
   });
+  it("a mesma tocada vista duas vezes, uma na hora do começo e outra na do fim, não derruba a tacada", () => {
+    // cada faixa chega de novo quando acaba: a cópia cai depois da faixa seguinte já ter começado
+    const fim = emenda([0, 1, 2]).map((listen, i) => ({ ...listen, at: listen.at + tracks[i].durationSec + 5 }));
+    const p = dayProgress(tracks, artists, [...emenda([0, 1, 2]), ...fim]);
+    expect(p).toMatchObject({ heard: [0, 1, 2], complete: true, tacada: true, breaks: [], intervalos: [] });
+  });
+  it("voltar a uma faixa depois que ela acabou de vez ainda é voltar", () => {
+    const volta = { artist: "Michael Jackson", track: tracks[0].name, at: t0 + 363 + 260 + 30 };
+    const p = dayProgress(tracks, artists, [...emenda([0, 1]), volta, ...emenda([2], t0 + 363 + 260 + 30 + 363)]);
+    expect(p.tacada).toBe(false);
+  });
 });
 
 describe("manchete", () => {

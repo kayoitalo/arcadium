@@ -8,7 +8,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Entrar · Arcadium" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ expired?: string }> }) {
-  if (await currentSession()) redirect("/overview");
+  const session = await currentSession();
+  // o amigo convidado só tem o Clássico
+  if (session) redirect(session.role === "friend" ? "/classicos" : "/overview");
   const expired = (await searchParams).expired === "1";
   return (
     <main className={styles.page}>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CLASSICO, GRUPOS, sectionFor, telasDe, type Section } from "@/components/layout/sections";
 import styles from "./app-shell.module.css";
@@ -9,7 +9,7 @@ import { LogoutButton } from "./logout-button";
 import { useReducedMotion } from "framer-motion";
 import { NavPen } from "./nav-pen";
 import { useMenuNotes } from "./use-menu-notes";
-import { useVisita } from "./visita";
+import { useAmigo, useVisita } from "./visita";
 
 /**
  * O cabeçalho do app: o nome e as telas, em texto. A tela atual é a que
@@ -22,8 +22,10 @@ import { useVisita } from "./visita";
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const visita = useVisita();
-  // na visita, o descobrir e os ajustes somem da barra e do caderno
-  const telas = telasDe(visita !== null);
+  const amigo = useAmigo();
+  // na visita, o descobrir e os ajustes somem da barra e do caderno; pro amigo, fica só o Clássico
+  const telas = telasDe(amigo ? "amigo" : visita ? "visita" : "dono");
+  const router = useRouter();
   const reduced = Boolean(useReducedMotion());
   const current = sectionFor(pathname);
   const [open, setOpen] = useState(false);
@@ -35,7 +37,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   // a folha pendurada aberta: a do clássico ou a de "tua escuta"
   const [folha, setFolha] = useState<"classico" | "escuta" | null>(null);
   const folhaRef = useRef<HTMLDivElement>(null);
-  const notes = useMenuNotes(open || folha !== null, visita !== null);
+  const notes = useMenuNotes(open || folha !== null, amigo ? "amigo" : visita ? "visita" : "dono");
+  // o amigo fora do Clássico volta pra ele: as outras telas são a escuta do dono, e a API nem responde
+  // antes do guia de entrada, nem a sala nem a estante têm o que mostrar: o primeiro disco sai no jornal
+  const foraDoClassico = amigo !== null && (current.group !== "classico" || (!amigo.cadernos.length && pathname !== "/classicos"));
+  useEffect(() => { if (foraDoClassico) router.replace("/classicos"); }, [foraDoClassico, router]);
   const daConta = telas.filter((section) => section.group === "conta");
   // a barra na ordem das telas, com cada grupo virando uma entrada só no lugar da primeira tela dele
   const barra: Array<Section | "classico" | "escuta"> = [];
@@ -166,7 +172,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className={styles.visitaMarca}>visita</span> Tu tá vendo a escuta {visita.dono ? `de ${visita.dono}` : "de outra pessoa"}. Só olhar: o que toca agora e as últimas horas ficam de fora.
         </p>
       )}
-      <main className={styles.page}>{children}</main>
+      {amigo && (
+        <p className={styles.visita} role="note">
+          <span className={styles.visitaMarca}>amigo</span> O Clássico aqui é teu{amigo.dono ? `, a convite de ${amigo.dono}` : ""}: o mesmo jornal, a mesma ordem de discos, e o placar só teu. Ouviu uma faixa? Marca "ouvi" no boletim.
+        </p>
+      )}
+      <main className={styles.page}>{foraDoClassico ? null : children}</main>
     </div>
   );
 }

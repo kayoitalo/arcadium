@@ -34,9 +34,28 @@ const LOOKUPS = new Set(["/api/artist-portrait"]);
 /** Na visita, o histórico só mostra o que tocou antes disso: nada de saber o que o dono ouve agora. */
 export const VISITOR_HISTORY_DELAY_MS = 12 * 60 * 60 * 1000;
 
+const clean = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
+
 export function visitorMayCall(method: string, pathname: string): boolean {
-  const path = pathname.replace(/\/+$/, "") || "/";
+  const path = clean(pathname);
   if (method === "GET" || method === "HEAD") return READS.has(path) || READ_PATTERNS.some((pattern) => pattern.test(path));
   if (method === "POST") return LOOKUPS.has(path);
+  return false;
+}
+
+/**
+ * O que um amigo convidado pode chamar: só o Clássico, na conta dele. Também
+ * fechado por padrão. Lê a folha (e as capas pelo espelho) e escreve nela:
+ * o caderno, a nota, as favoritas e o "ouvi". Fica de fora o resto do app,
+ * que é a escuta do dono, e o Spotify do Clássico, que pede a conta da pessoa
+ * (o login com Spotify dos amigos é um passo depois).
+ */
+const FRIEND_READS = new Set(["/api/classics", "/api/cover"]);
+const FRIEND_WRITES = new Set(["/api/classics"]);
+
+export function friendMayCall(method: string, pathname: string): boolean {
+  const path = clean(pathname);
+  if (method === "GET" || method === "HEAD") return FRIEND_READS.has(path);
+  if (method === "POST") return FRIEND_WRITES.has(path);
   return false;
 }

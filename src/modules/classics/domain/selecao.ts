@@ -2,12 +2,23 @@
  * Qual disco sai em cada dia: a fila de cada caderno, a repescagem, o sorteio,
  * a sequência de dias e o corte das faixas-bônus. Tudo puro, sem banco.
  */
-import { CLASSICS, classicByKey, type ClassicAlbum, type ClassicGenre } from "./catalog";
+import { CLASSICS, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre } from "./catalog";
 import { daysBetween } from "./calendar";
 import type { ClassicTrack, Listen } from "./progress";
 
 /** Quantos dias um disco que ficou na banca espera pra ganhar a segunda chance. */
 export const REPESCAGEM_DIAS = 7;
+
+/** O caderno pedido, se o leitor topa ele; senão a mistura, que sorteia entre os que ele topa. */
+export function noCaderno(genre: ClassicGenre, cadernos: readonly AlbumGenre[]): ClassicGenre {
+  return genre === "mistura" || !cadernos.length || cadernos.includes(genre) ? genre : "mistura";
+}
+
+/** Os discos de um caderno; na mistura, de todos os cadernos que o leitor topa (sem escolha, todos). */
+function poolDe(genre: ClassicGenre, cadernos: readonly AlbumGenre[] = []): ClassicAlbum[] {
+  const caderno = noCaderno(genre, cadernos);
+  return CLASSICS.filter((album) => (caderno === "mistura" ? !cadernos.length || cadernos.includes(album.genre) : album.genre === caderno));
+}
 
 /** Um dia da história do leitor: o disco e, se o dia já fechou, quantas faixas foram ouvidas. */
 export interface PickHistory { albumKey: string; dayKey: string; heard?: number | null }
@@ -29,8 +40,9 @@ export function repescagens(history: PickHistory[], todayKey: string): string[] 
  * banca há uma semana; depois o primeiro que ainda não saiu. Na mistura, sem
  * repetir o caderno da véspera. Acabou a estante, volta o mais antigo.
  */
-export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousGenre: string | null, todayKey?: string): ClassicAlbum {
-  const pool = CLASSICS.filter((album) => genre === "mistura" || album.genre === genre);
+export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousGenre: string | null, todayKey?: string, cadernos: readonly AlbumGenre[] = []): ClassicAlbum {
+  const pool = poolDe(genre, cadernos);
+  genre = noCaderno(genre, cadernos);
   const lastUsed = new Map<string, string>();
   for (const row of history) if ((lastUsed.get(row.albumKey) ?? "") < row.dayKey) lastUsed.set(row.albumKey, row.dayKey);
   const fresh = pool.filter((album) => !lastUsed.has(album.key));
@@ -44,8 +56,8 @@ export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousG
  * O disco de amanhã: o mesmo que a folha anuncia em "amanhã nas bancas" e que
  * a 2ª edição puxa pra hoje, então o leitor leva exatamente o que viu.
  */
-export function proximoDisco(history: PickHistory[], nextGenre: ClassicGenre, currentGenre: string | null, todayKey: string): ClassicAlbum {
-  return pickAlbum(nextGenre, history, currentGenre, shiftDay(todayKey, 1));
+export function proximoDisco(history: PickHistory[], nextGenre: ClassicGenre, currentGenre: string | null, todayKey: string, cadernos: readonly AlbumGenre[] = []): ClassicAlbum {
+  return pickAlbum(nextGenre, history, currentGenre, shiftDay(todayKey, 1), cadernos);
 }
 
 /** A sequência: dias seguidos com algum disco começado, contando a 2ª edição; hoje ainda sem nada não quebra. */
@@ -67,8 +79,8 @@ export function partirAudicoes(listens: Listen[], segundaSaiu: number, primeiraF
 }
 
 /** Um disco que ainda não saiu, ao acaso; no caderno pedido, ou em qualquer um na mistura. */
-export function sortear(genre: ClassicGenre, used: Set<string>, random: () => number = Math.random): ClassicAlbum | null {
-  const pool = CLASSICS.filter((album) => !used.has(album.key) && (genre === "mistura" || album.genre === genre));
+export function sortear(genre: ClassicGenre, used: Set<string>, random: () => number = Math.random, cadernos: readonly AlbumGenre[] = []): ClassicAlbum | null {
+  const pool = poolDe(genre, cadernos).filter((album) => !used.has(album.key));
   return pool.length ? pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] : null;
 }
 

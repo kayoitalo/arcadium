@@ -44,6 +44,12 @@ describe("entrada da visita", () => {
     expect(mocks.limit).toHaveBeenLastCalledWith("visit-entry:invite", expect.any(Number), expect.any(Number));
     expect(mocks.create).not.toHaveBeenCalled();
   });
+  it("o convite de amigo abre a sessão na conta dele, nunca na do dono", async () => {
+    mocks.invite.mockResolvedValue({ id: "invite", userId: "owner", guestUserId: "guest", expiresAt: null });
+    const response = await POST(request());
+    expect(await response.json()).toEqual({ success: true, amigo: true });
+    expect(mocks.create).toHaveBeenCalledWith("guest", { id: "invite", expiresAt: null, guestUserId: "guest" });
+  });
   it("o dono abrindo o próprio link continua dono", async () => {
     mocks.current.mockResolvedValue({ role: "owner" });
     expect(await (await POST(request())).json()).toEqual({ owner: true });

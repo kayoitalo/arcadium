@@ -53,6 +53,32 @@ describe("database sessions", () => {
     mocks.sessions.findUnique.mockResolvedValue({ ...visit({ revokedAt: null, expiresAt: null }), credentialVersion: "old-password" });
     expect(await currentSession()).toBeNull();
   });
+  it("opens a friend only on the account the invite created, on an invite of the owner", async () => {
+    const friend = (over: Record<string, unknown> = {}, invite: Record<string, unknown> = {}) => ({ ...valid(), userId: "guest", inviteId: "invite",
+      invite: { revokedAt: null, expiresAt: null, userId: "owner", guestUserId: "guest", ...invite }, ...over });
+    mocks.sessions.findUnique.mockResolvedValue(friend());
+    expect(await currentSession()).toMatchObject({ role: "friend", userId: "guest" });
+    // a sessão de amigo nunca anda na conta do dono, nem em outra conta, nem num convite de outro dono
+    mocks.sessions.findUnique.mockResolvedValue(friend({ userId: "owner" }));
+    expect(await currentSession()).toBeNull();
+    mocks.sessions.findUnique.mockResolvedValue(friend({ userId: "other" }));
+    expect(await currentSession()).toBeNull();
+    mocks.sessions.findUnique.mockResolvedValue(friend({}, { userId: "someone-else" }));
+    expect(await currentSession()).toBeNull();
+    mocks.sessions.findUnique.mockResolvedValue(friend({}, { revokedAt: new Date() }));
+    expect(await currentSession()).toBeNull();
+    mocks.sessions.findUnique.mockResolvedValue({ ...friend(), credentialVersion: "old-password" });
+    expect(await currentSession()).toBeNull();
+    // e uma sessão de visita na conta de um convidado não vira nada
+    mocks.sessions.findUnique.mockResolvedValue({ ...valid(), userId: "guest", inviteId: "invite", invite: { revokedAt: null, expiresAt: null, userId: "owner", guestUserId: null } });
+    expect(await currentSession()).toBeNull();
+  });
+  it("gives a friend a week, never past the invite", async () => {
+    await createSession("guest", { id: "invite", expiresAt: null, guestUserId: "guest" });
+    const data = mocks.sessions.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ userId: "guest", inviteId: "invite" });
+    expect(data.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
+  });
   it("binds a visit to its invite and never lets it outlive the invite", async () => {
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
     await createSession("owner", { id: "invite", expiresAt });

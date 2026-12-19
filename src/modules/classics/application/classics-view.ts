@@ -60,6 +60,8 @@ export interface ClassicsView {
   voltas: Array<{ albumKey: string; title: string; artworkUrl: string | null; faixas: number; inteiro: boolean }>;
   /** O Spotify da pessoa: conta o disco, pede pra reconectar, ou não está ligado. */
   spotify: SpotifyConta;
+  /** Os cadernos que o leitor topa (o amigo escolhe no guia); vazio é todos. A mistura sorteia só entre eles. */
+  cadernos: AlbumGenre[];
 }
 
 /**
