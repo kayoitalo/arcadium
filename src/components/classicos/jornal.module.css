@@ -1,6 +1,17 @@
 /* O Clássico: o jornal da jornada, impresso numa folha em cima do papel escuro.
    A folha leva um tom da capa do dia; o amarelo é só da caneta (grifo, círculo, quebra, extra). */
-.wrap { position: relative; padding-block: 18px 40px; }
+/* a mesa: a folha de cima e as de baixo dividem o mesmo lugar; a lâmpada derrama um pouco de luz em volta */
+.mesa { position: relative; display: grid; }
+.mesa > * { grid-area: 1 / 1; min-width: 0; }
+.mesa::before { content: ""; position: absolute; inset: -40px -6% 0; pointer-events: none; background: radial-gradient(ellipse 60% 520px at 30% 0, rgba(255, 228, 184, .075), transparent 72%); }
+.wrap { --folha: #ebe6da; position: relative; padding-block: 18px 40px; }
+
+/* o resto da edição, embaixo: duas folhas um pouco tortas, só as bordas aparecem */
+.monte { position: absolute; inset: 18px 0 40px; pointer-events: none; }
+.monte i { position: absolute; inset: 0; background: color-mix(in srgb, var(--folha) 84%, #000); box-shadow: 0 1px 0 rgba(0, 0, 0, .35), 0 24px 50px rgba(0, 0, 0, .5); transform: rotate(-.32deg) translate(-5px, 7px); }
+.monte i + i { background: color-mix(in srgb, var(--folha) 91%, #000); transform: rotate(.22deg) translate(6px, 3px); }
+@media (max-width: 600px) { .monte { display: none; } }
+
 .folha {
   --folha: #ebe6da; --preto: #161513; --cinza: #625c54; --glide: cubic-bezier(.22, 1, .36, 1);
   position: relative; isolation: isolate; background: var(--folha); color: var(--preto);
@@ -13,12 +24,50 @@
   --preto: #e9e3d6; --cinza: #a39a8c;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 40px 90px rgba(0, 0, 0, .6);
 }
-.folha::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(color-mix(in srgb, var(--preto) 5%, transparent) 1px, transparent 1.2px); background-size: 4px 4px; pointer-events: none; z-index: -1; }
+/* papel-jornal: o grão fino da fibra, as manchas largas da polpa e a borda que amarela primeiro */
+.folha::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='250'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .24  0 0 0 0 .19  0 0 0 0 .12  0 0 0 .17 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.005' numOctaves='3' seed='12' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .12  0 0 0 .42 -.14'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  background-size: 250px 250px, 1000px 1000px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 0 90px rgba(120, 88, 30, .1), inset 0 0 26px rgba(120, 88, 30, .08);
+}
+/* à noite o papel é escuro: a fibra aparece clara */
+.folha[data-noite]::before { filter: invert(1) hue-rotate(180deg); opacity: .16; box-shadow: none; }
 @media (max-width: 600px) { .folha { margin-inline: -10px; } }
 /* a caneta do app: o grifo fica atrás do miolo, o resto por cima */
 .folha > :global(svg[data-layer="under"]) { z-index: 0; }
 .folha > :global(svg[data-layer="over"]) { z-index: 5; }
 .miolo { position: relative; z-index: 1; }
+
+/* a luz da mesa por cima do papel: clareia onde bate, como lâmpada, sem lavar a tinta */
+.luz { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; mix-blend-mode: soft-light; }
+.luz i { position: absolute; left: 0; top: 0; width: 1500px; height: 1500px; margin: -750px 0 0 -750px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 246, 224, .8), rgba(255, 246, 224, .3) 42%, rgba(255, 246, 224, 0)); will-change: transform; }
+.folha[data-noite] .luz i { background: radial-gradient(closest-side, rgba(255, 236, 200, .5), rgba(255, 236, 200, .14) 45%, rgba(255, 236, 200, 0)); }
+:global(html[data-leve]) .luz { display: none; }
+
+/* a dobra: o vinco de quando o jornal veio dobrado. A metade de cima fica um pouco mais clara, a de baixo começa na sombra */
+.dobra { position: absolute; left: 0; right: 0; top: var(--dobra); height: 140px; margin-top: -70px; pointer-events: none; z-index: 4;
+  background: linear-gradient(180deg, transparent 0, rgba(255, 252, 240, .07) 38%, rgba(60, 44, 20, .05) 47%, rgba(40, 28, 12, .13) 49.6%, rgba(255, 252, 242, .42) 50.4%, rgba(255, 252, 242, .1) 54%, rgba(60, 44, 20, .045) 60%, transparent 100%); }
+.dobra::before, .dobra::after { content: ""; position: absolute; top: 50%; width: 7px; height: 5px; margin-top: -2.5px; background: rgba(0, 0, 0, .55); }
+/* a borda da folha amassa na dobra: um entalhe mínimo nos dois lados */
+.dobra::before { left: -1px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.dobra::after { right: -1px; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.folha[data-noite] .dobra { background: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, .12) 47%, rgba(0, 0, 0, .34) 49.6%, rgba(255, 255, 255, .07) 50.4%, rgba(0, 0, 0, .08) 60%, transparent 100%); }
+
+/* chegando dobrada: a metade de baixo ainda está atrás da de cima */
+.wrap[data-dobrada] .folha { clip-path: inset(-200px -200px calc(100% - var(--dobra)) -200px); }
+/* a aba: a metade de baixo abrindo na dobra, com as colunas ainda em borrão de tinta */
+.aba { position: absolute; left: 0; right: 0; top: calc(18px + var(--dobra)); height: clamp(260px, 62vh, 640px); z-index: 2; pointer-events: none; transform-origin: 50% 0;
+  background-color: var(--folha); box-shadow: 0 30px 60px rgba(0, 0, 0, .35);
+  background-image:
+    repeating-linear-gradient(180deg, color-mix(in srgb, #161513 13%, transparent) 0 5px, transparent 5px 14px),
+    repeating-linear-gradient(180deg, color-mix(in srgb, #161513 13%, transparent) 0 5px, transparent 5px 14px),
+    repeating-linear-gradient(180deg, color-mix(in srgb, #161513 11%, transparent) 0 5px, transparent 5px 13px);
+  background-size: 37% 100%, 24% 100%, 25% 100%; background-position: 5% 34px, 47% 34px, 93% 34px; background-repeat: no-repeat; }
+.aba i { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, .2)); }
+@media (max-width: 600px) { .aba { left: -10px; right: -10px; } }
 .ponto { position: absolute; border-radius: 50%; z-index: 6; pointer-events: none; }
 .caps { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; font-variation-settings: "wdth" 100, "wght" 700; }
 .fb { font: inherit; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; font-variation-settings: "wdth" 86, "wght" 760; color: var(--preto); background: transparent; border: 2px solid var(--preto); min-height: 44px; padding: 6px 12px; cursor: pointer; transition: background 120ms, color 120ms; }
@@ -103,7 +152,9 @@
 /* à noite a tinta é clara: onde a caneta passa o amarelo, a letra escurece pra continuar legível */
 .manchete mark { transition: color 260ms; }
 .folha[data-noite] .manchete[data-grifado] mark { color: #161513; }
-.fina { font-size: clamp(18px, 1.8vw, 24px); line-height: 1.28; margin: 14px 0 0; max-width: 46ch; font-variation-settings: "wdth" 92, "wght" 520; color: color-mix(in srgb, var(--preto) 88%, var(--folha)); min-height: 2.56em; }
+/* a letra de texto: a serifa de jornal, só no que se lê corrido; manchete, chapéu e placar seguem na Archivo */
+.wrap { --texto: var(--font-texto), Georgia, "Times New Roman", serif; --titulo: var(--font-archivo), system-ui, sans-serif; }
+.fina { font-family: var(--texto); font-style: italic; font-size: clamp(19px, 1.9vw, 25px); line-height: 1.24; margin: 14px 0 0; max-width: 42ch; font-variation-settings: normal; font-weight: 400; color: color-mix(in srgb, var(--preto) 88%, var(--folha)); min-height: 2.48em; }
 .corpo { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 24px; margin-top: 20px; border-top: 1px solid var(--preto); padding-top: 16px; }
 @media (max-width: 720px) { .corpo { grid-template-columns: minmax(0, 1fr); } }
 .foto { margin: 0; position: relative; }
@@ -115,24 +166,31 @@
 .fio:focus-visible { outline: 2px solid var(--preto); outline-offset: 3px; }
 .fio[aria-pressed="true"] { border-bottom-style: double; border-bottom-width: 3px; }
 .forte::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #d63b2b; margin-right: 7px; vertical-align: 1px; }
-.foto figcaption { font-size: 12.5px; line-height: 1.4; color: var(--cinza); margin-top: 8px; border-bottom: 1px solid color-mix(in srgb, var(--preto) 25%, transparent); padding-bottom: 8px; }
+.foto figcaption { font-family: var(--texto); font-style: italic; font-size: 13.5px; line-height: 1.4; color: var(--cinza); margin-top: 8px; border-bottom: 1px solid color-mix(in srgb, var(--preto) 25%, transparent); padding-bottom: 8px; }
 .foto figcaption a { color: inherit; }
 .naoperde { margin-top: 18px; border-top: 3px solid var(--preto); padding-top: 8px; }
-.naoperde h3, .materia h3 { font-weight: inherit; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 3px; font-variation-settings: "wdth" 86, "wght" 800; color: var(--preto); }
+.naoperde h3, .materia h3 { font-family: var(--titulo); font-weight: inherit; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 3px; font-variation-settings: "wdth" 86, "wght" 800; color: var(--preto); }
 .naoperde h3 { margin: 0 0 6px; }
 .naoperde ol { list-style: none; margin: 0; padding: 0; }
 .naoperde li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--preto) 20%, transparent); }
 .nn { font-size: 38px; line-height: .9; font-variation-settings: "wdth" 62, "wght" 900; font-variant-numeric: tabular-nums; }
-.naoperde p { margin: 0; font-size: 16px; line-height: 1.35; }
-.materia { font-size: 15.5px; line-height: 1.52; }
-.materia p { margin: 0 0 10px; hyphens: auto; color: var(--preto); }
+.naoperde p { margin: 0; font-family: var(--texto); font-size: 16.5px; line-height: 1.36; }
+/* a matéria em coluna de jornal: serifa, justificada, com hífen, e o fio separando da coluna da foto */
+.materia { font-family: var(--texto); font-size: 17px; line-height: 1.5; font-weight: 400; border-left: 1px solid color-mix(in srgb, var(--preto) 32%, transparent); padding-left: 22px; margin-left: -2px; }
+.materia { container-type: inline-size; }
+.materia p { margin: 0 0 10px; hyphens: auto; text-wrap: pretty; color: var(--preto); }
+/* justificada só quando a coluna é larga o bastante: estreita, abre buraco entre as palavras */
+@container (min-width: 360px) { .materia p, .curiosidades li { text-align: justify; } }
+.materia p + p { text-indent: 1.2em; }
+@media (max-width: 720px) { .materia { border-left: 0; padding-left: 0; margin-left: 0; } }
 .curiosidades { list-style: none; margin: 0 0 10px; padding: 0; }
 .curiosidades li { position: relative; padding: 6px 0 6px 18px; border-bottom: 1px solid color-mix(in srgb, var(--preto) 20%, transparent); hyphens: auto; color: var(--preto); }
 .curiosidades li::before { content: "▪"; position: absolute; left: 2px; top: 6px; }
 .curiosidades li:last-child { border-bottom: 0; }
-.abre::first-letter { float: left; font-size: 4.1em; line-height: .8; margin: .04em .08em 0 0; font-variation-settings: "wdth" 62, "wght" 900; }
-.assina { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--cinza) !important; margin: 0 0 8px; }
-.cita { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-decoration-thickness: 1.5px; text-underline-offset: 3px; font-variation-settings: "wdth" 100, "wght" 680; }
+.abre::first-letter { float: left; font-family: var(--titulo); font-size: 4.3em; line-height: .78; margin: .05em .06em 0 -.02em; font-variation-settings: "wdth" 62, "wght" 900; }
+.assina { font-family: var(--titulo); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--cinza) !important; margin: 0 0 8px; }
+.cita { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-decoration-thickness: 1.5px; text-underline-offset: 3px; font-variation-settings: "wdth" 100, "wght" 680; text-align: inherit; }
+.materia .cita, .naoperde .cita { font-style: italic; font-variation-settings: normal; font-weight: 600; }
 .bolha { position: absolute; z-index: 6; max-width: 260px; background: var(--preto); color: var(--folha); font-size: 13px; line-height: 1.35; padding: 8px 10px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--preto) 25%, transparent); }
 .bolha b { font-weight: inherit; font-variation-settings: "wdth" 90, "wght" 760; display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
 .linha { margin-top: 22px; border-top: 1px solid var(--preto); padding-top: 10px; }
@@ -197,7 +255,9 @@
 .lomb > svg:first-child { position: absolute; left: -2px; top: -13px; width: 20px; height: 12px; overflow: visible; }
 
 /* edições anteriores */
-.pilha { display: grid; grid-template-columns: repeat(6, minmax(156px, 1fr)); gap: 16px; overflow-x: auto; padding: 22px 14px 24px; margin: 6px -14px 0; }
+/* a pilha: uma fileira só. Num dia de 2ª edição são sete: a fileira rola, encaixando edição por edição */
+.pilha { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(156px, 1fr); gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 14px; padding: 22px 14px 24px; margin: 6px -14px 0; }
+.pilha > * { scroll-snap-align: start; }
 .edicao { position: relative; background: var(--fm); color: var(--preto); box-shadow: 0 1px 0 color-mix(in srgb, var(--preto) 20%, transparent), 0 10px 24px color-mix(in srgb, var(--preto) 20%, transparent); padding: 10px 10px 12px; transform: rotate(var(--r)); transition: transform 300ms var(--glide), box-shadow 300ms; }
 .edicao:hover { transform: rotate(0) translateY(-8px); box-shadow: 0 1px 0 color-mix(in srgb, var(--preto) 20%, transparent), 0 18px 30px color-mix(in srgb, var(--preto) 28%, transparent); }
 .mh { font-size: 18px; text-transform: uppercase; text-align: center; font-variation-settings: "wdth" 112, "wght" 900; border-bottom: 2px double var(--preto); line-height: 1; padding-bottom: 4px; }
@@ -261,8 +321,11 @@
 .pe { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 12px; margin-top: 12px; font-size: 13px; color: var(--tinta-2); }
 .pe button { font: inherit; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--papel); background: var(--tinta); border: 0; min-height: 44px; padding: 6px 16px; cursor: pointer; }
 
-.imprime { animation: imprime 700ms var(--glide) both; }
-@keyframes imprime { from { opacity: 0; transform: translateY(14px); } }
+/* a tinta assenta no papel: aparece com a borda espalhada e firma, sem a página andar */
+.imprime { animation: imprime 760ms var(--glide) both; }
+@keyframes imprime { from { opacity: 0; filter: blur(1.6px); } 60% { filter: blur(0); } }
+:global(html[data-leve]) .imprime { animation-name: imprimeLeve; }
+@keyframes imprimeLeve { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .folha *, .folha *::before, .folha *::after { transition-duration: 1ms !important; animation: none !important; }
 }
@@ -276,12 +339,12 @@
 .estrelas button:focus-visible { outline: 3px solid var(--preto); outline-offset: 1px; }
 .estrelas [data-on] { color: var(--preto); text-shadow: 0 0 0 var(--preto), 3px 3px 0 #f3d31b; }
 .notaRotulo { margin-left: 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; font-variation-settings: "wdth" 86, "wght" 760; color: var(--cinza); }
-.comentario { font: inherit; font-size: 17px; line-height: 1.45; color: var(--preto); background: repeating-linear-gradient(transparent 0 calc(1.45em - 1px), color-mix(in srgb, var(--preto) 18%, transparent) calc(1.45em - 1px) 1.45em); border: 0; border-left: 3px solid var(--preto); padding: 0 0 0 12px; resize: vertical; min-height: calc(1.45em * 3); }
+.comentario { font: inherit; font-family: var(--texto); font-size: 18px; line-height: 1.45; color: var(--preto); background: repeating-linear-gradient(transparent 0 calc(1.45em - 1px), color-mix(in srgb, var(--preto) 18%, transparent) calc(1.45em - 1px) 1.45em); border: 0; border-left: 3px solid var(--preto); padding: 0 0 0 12px; resize: vertical; min-height: calc(1.45em * 3); }
 .comentario::placeholder { color: var(--cinza); font-style: italic; }
 .comentario:focus-visible { outline: none; border-left-color: #f3d31b; }
 .criticaPe { display: flex; justify-content: flex-end; align-items: center; gap: 16px; font-size: 13px; color: var(--cinza); }
 .criticaPe .fb:disabled { opacity: .4; cursor: default; }
-.citacao { margin: 0; padding-left: 12px; border-left: 3px solid var(--preto); font-size: 19px; line-height: 1.4; font-style: italic; color: var(--preto); white-space: pre-line; }
+.citacao { margin: 0; padding-left: 12px; border-left: 3px solid var(--preto); font-family: var(--texto); font-size: 20px; line-height: 1.4; font-style: italic; color: var(--preto); white-space: pre-line; }
 .citacao::before { content: "“"; } .citacao::after { content: "”"; }
 .nota { font-size: 13px; letter-spacing: .08em; margin-top: 7px; color: var(--preto); }
 .nota span { color: color-mix(in srgb, var(--preto) 22%, transparent); }

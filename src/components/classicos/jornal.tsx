@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { AnimatePresence, MotionConfig, motion, useAnimationControls, useMotionValue } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion, useMotionValue } from "framer-motion";
+import { usePapel } from "./papel";
 import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
 import { privateFetch } from "@/lib/http/private-fetch";
@@ -33,6 +34,7 @@ import styles from "./jornal.module.css";
 import { useAmigo, useVisita } from "@/components/layout/visita";
 import { useRouter } from "next/navigation";
 import { Guia } from "./guia";
+import { newsreader } from "./letra";
 
 /** O título dos destaques: três na maioria dos discos, menos quando o disco tem uma ou duas faixas. */
 const naoPerde = (n: number) => (n === 1 ? "A que tu não pode perder" : n === 2 ? "As duas que tu não pode perder" : "As três que tu não pode perder");
@@ -194,14 +196,24 @@ export function Jornal() {
   // uma faixa terminou no Spotify: a folha lê de novo pra contar ela
   const recarregar = useCallback(() => { void carregar(); }, [carregar]);
 
+  // a primeira folha que sai da rotativa cai na mesa e desdobra; as outras já estavam no monte, por baixo.
+  // Guarda a chave dela; trocada a folha uma vez, nenhuma outra chega
+  const chave = mostrada ? `${antiga !== null ? "arq" : "hoje"}-${mostrada.today.dayKey}-${mostrada.today.slot}` : null;
+  const [primeira, setPrimeira] = useState<string | null>(null);
+  if (chave && primeira === null) setPrimeira(chave);
+  else if (chave && primeira && chave !== primeira) setPrimeira("");
+
   if (amigo && guia) return <Guia dono={amigo.dono} primeiraVez={guia === "entrada"} onFechar={guia === "trocar" ? () => setGuia(null) : undefined}
     onPronto={() => { setGuia(null); setView(null); void carregar(); router.refresh(); topo(); }} />;
-  if (!mostrada) return <Rotativa erro={erro} noite={noite} />;
   const leitura = antiga !== null;
-  // uma folha por edição: trocar de disco reimprime a página, sem herdar a festa da tacada da outra
-  return <Folha key={`${leitura ? "arq" : "hoje"}-${mostrada.today.dayKey}-${mostrada.today.slot}`} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} onRecarregar={recarregar}
+  // a mesa: a rotativa enquanto o jornal não sai; depois, a folha de cima do monte.
+  // Uma folha por edição: trocar de disco tira a de cima e mostra a de baixo, sem herdar a festa da tacada da outra
+  return <div className={`${styles.mesa} ${newsreader.variable}`}>
+    {!mostrada && <Rotativa erro={erro} noite={noite} />}
+    <AnimatePresence>{mostrada && <Folha key={chave} chega={chave === primeira || primeira === null} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} onRecarregar={recarregar}
     onOuvi={amigo ? ouvir : undefined} onCadernos={amigo ? () => { setGuia("trocar"); topo(); } : undefined}
-    cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu, naoVirou }} />;
+    cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu, naoVirou }} />}</AnimatePresence>
+  </div>;
 }
 
 
@@ -267,7 +279,7 @@ function usePrevisao(view: ClassicsView) {
 
 
 /** A folha: a edição de hoje, ou uma que passou (`leitura`), com o mesmo papel e sem o que só vale pra hoje. */
-function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onRecarregar, onOuvi, onCadernos }: { view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onRecarregar: () => void; onOuvi?: (faixas: number[], marcada: boolean) => Promise<boolean>; onCadernos?: () => void }) {
+function Folha({ chega: chegaPedida, view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onRecarregar, onOuvi, onCadernos }: { chega: boolean; view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onRecarregar: () => void; onOuvi?: (faixas: number[], marcada: boolean) => Promise<boolean>; onCadernos?: () => void }) {
   const { today } = view;
   // na visita a folha é só de ler: sem sortear, puxar a 2ª edição, escolher o caderno ou dar nota
   const visita = useVisita() !== null;
@@ -284,6 +296,10 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
   const folhaRef = useRef<HTMLElement>(null);
   const [tint, setTint] = useState<string | null>(null);
   const papel = folhaDe(tint, noite);
+
+  // ── a folha na mesa: chega dobrada, cai e abre na dobra; a luz da mesa anda com o mouse ──
+  const papelFisico = usePapel(folhaRef, chegaPedida, noite);
+  const { chega, folhaCtl } = papelFisico;
 
   // ── a capa: pelo proxy, com a cor dela no papel e no selo do vinil; a foto do cartão de mandar sai dela ──
   const capa = coverProxyUrl(today.edition?.artworkUrl);
@@ -324,7 +340,6 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
 
   // ── o fechamento: o carimbo bate e a folha sente o golpe, só quando fecha com a página aberta ──
   const fechou = today.progress.complete;
-  const folhaCtl = useAnimationControls();
   const fechouAgora = useRef(false), tinhaFechado = useRef(fechou);
   if (fechou && !tinhaFechado.current) fechouAgora.current = true;
   tinhaFechado.current = fechou;
@@ -413,10 +428,13 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
   }, [extra, citando, today.dayKey, today.album.key]);
   // a manchete nova entra palavra por palavra: a caneta espera ela assentar.
   // A pose muda quando a crítica sai ou a citação troca: só o que mudou é desenhado
-  const pen = usePen(folhaRef, draw, `${h}|${extra}|${citando ? citando.i : ""}|${today.review?.comment ?? ""}|${estante}|${noite}`, { first: 700, settle: 520 });
+  // a folha que chega espera cair e abrir na mesa antes da caneta
+  const pen = usePen(folhaRef, draw, `${h}|${extra}|${citando ? citando.i : ""}|${today.review?.comment ?? ""}|${estante}|${noite}`, { first: chega ? 1100 : 700, settle: 520 });
   const sinal = useRef<ArrayLike<number> | null>(null);
   // regra 2: o bloco da manchete (ou da crítica) mudou de tamanho sem a folha mudar: mede de novo
   const remede = pen.measure;
+  // a folha que chegou assentou na mesa: o que a caneta mediu no ar vale de novo, já no lugar
+  useEffect(() => { if (papelFisico.assentou && chega) remede(true); }, [papelFisico.assentou, chega, remede]);
   useEffect(() => {
     const blocos = [mancheteRef.current, folhaRef.current?.querySelector<HTMLElement>("[data-critica-texto]")].filter((b): b is HTMLElement => Boolean(b));
     if (!blocos.length) return;
@@ -500,16 +518,22 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
     `Amanhã nas bancas: ${view.tomorrow.title}`,
   ];
   const partes = h.split("*");
-  const style = { "--folha": papel } as CSSProperties;
+  const style = { "--folha": papel, "--dobra": `${papelFisico.dobra}px` } as CSSProperties;
   const dataCurta = `${Number(today.dayKey.slice(8))} · ${MESES[Number(today.dayKey.slice(5, 7)) - 1].slice(0, 3).toLowerCase()} · ${today.dayKey.slice(0, 4)}`;
   const giroCarimbo = useMemo(() => { const r = seeded(`carimbo:${today.album.key}`); return (r() - 0.5) * 16; }, [today.album.key]);
   const ticker = leitura ? "do arquivo" : atualizando ? "atualizando…" : semSinal ? `sem sinal desde ${new Date(view.updatedAt).toTimeString().slice(0, 5)}` : vivo ? "ao vivo" : fechou ? "fechado" : `atualizado às ${new Date(view.updatedAt).toTimeString().slice(0, 5)}`;
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className={styles.wrap}>
+    {/* a folha de cima: ao trocar de edição, sai da mesa por cima da de baixo */}
+    <motion.div className={styles.wrap} style={style} data-dobrada={papelFisico.dobrada || undefined} exit={{ zIndex: 3, transition: { duration: 0 } }}>
       <Filtros />
-      <motion.article ref={folhaRef} animate={folhaCtl} className={styles.folha} style={style} data-noite={noite || undefined} aria-label={`O Clássico, edição de ${today.date}${leitura ? ", do arquivo" : ""}`}>
+      {/* o resto da edição, embaixo da folha: só as bordas aparecem */}
+      <motion.div className={styles.monte} aria-hidden="true" exit={{ opacity: 0, transition: { duration: 0 } }}><i /><i /></motion.div>
+      <motion.article ref={folhaRef} animate={folhaCtl} initial={chega ? papelFisico.antes : false} exit={papelFisico.sai}
+        className={styles.folha} style={{ ...style, transformOrigin: `50% ${Math.round(papelFisico.dobra * 0.55)}px` }} data-noite={noite || undefined} aria-label={`O Clássico, edição de ${today.date}${leitura ? ", do arquivo" : ""}`}>
+        <div className={styles.luz} aria-hidden="true"><motion.i style={{ x: papelFisico.luzX, y: papelFisico.luzY }} /></div>
+        <div className={styles.dobra} aria-hidden="true" />
         <div className={styles.miolo}>
           <header className={styles.cabeca}>
             <div className={`${styles.orelha} ${styles.orelhaEsq} ${styles.imprime}`}><span className={styles.caps}>Ano I</span><span className={styles.caps}>edição nº</span><span className={styles.nEd} role="img" aria-label={String(today.editionNo)}><Conta value={today.editionNo} /></span></div>
@@ -631,12 +655,16 @@ function Folha({ view, leitura, cal, onVer, semSinal, atualizando, onGenre, noit
         <PenLayer pen={pen} signal={sinal} reduced={reduzido()} />
         {bolha && tracks[bolha.i] && <div className={styles.bolha} style={{ left: bolha.left, top: bolha.top }} role="status"><b>faixa {dois(bolha.i + 1)} · {mmss(tracks[bolha.i].durationSec)} · {heardSet.has(bolha.i) ? "ouvida" : playingIndex === bolha.i ? "no ar" : "ainda não"}</b>{notas.get(bolha.i) ?? tracks[bolha.i].name}</div>}
       </motion.article>
+      {/* a metade de baixo, que chega dobrada por trás: abre na dobra e assenta */}
+      {papelFisico.aba && <motion.div className={styles.aba} aria-hidden="true" style={{ rotateX: papelFisico.abaGiro, opacity: papelFisico.abaVisivel, transformPerspective: 1100 }}>
+        <motion.i style={{ opacity: papelFisico.abaSombra }} />
+      </motion.div>}
       <AnimatePresence>{porta && <PortaSala key="porta" de={porta} capa={capa} titulo={today.album.title} artista={today.album.artist} href={salaHref} />}</AnimatePresence>
       <dialog ref={dlgRef} className={styles.dlg} aria-labelledby="classicos-dlg">
         <canvas ref={cartaoRef} width={1080} height={1350} role="img" aria-label="A primeira página de hoje como cartão" />
         <div className={styles.pe}><span id="classicos-dlg">A primeira página de hoje</span><span style={{ display: "flex", gap: 8 }}><button type="button" onClick={() => void compartilhar()}>mandar</button><button type="button" onClick={() => dlgRef.current?.close()}>fechar</button></span></div>
       </dialog>
-    </div>
+    </motion.div>
     </MotionConfig>
   );
 }

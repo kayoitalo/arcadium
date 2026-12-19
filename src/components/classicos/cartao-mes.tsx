@@ -24,6 +24,15 @@ export const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? 
  */
 export function CartaoMes({ month, papel, aberto, q, cal }: { month: ClassicMonth; papel: string; aberto: string; q: number; cal: Navega }) {
   const [virado, setVirado] = useState(false);
+  // o cartão tem a altura da face que está pra cima: o verso (a tabela) é mais alto que o mês em capas, e a frente não pode herdar o vão dele
+  const frenteRef = useRef<HTMLDivElement>(null), versoRef = useRef<HTMLDivElement>(null);
+  const [alturas, setAlturas] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    const frente = frenteRef.current, verso = versoRef.current; if (!frente || !verso) return;
+    const ro = new ResizeObserver(() => setAlturas([frente.offsetHeight, verso.offsetHeight]));
+    ro.observe(frente); ro.observe(verso);
+    return () => ro.disconnect();
+  }, []);
   const chave = chaveDoMes(month), deHoje = month.hoje.slice(0, 7);
   const nome = `${MESES[month.month - 1]}${month.year !== Number(month.hoje.slice(0, 4)) ? ` de ${month.year}` : ""}`;
   return (
@@ -33,11 +42,11 @@ export function CartaoMes({ month, papel, aberto, q, cal }: { month: ClassicMont
         <span aria-live="polite">{virado ? `A tabela de ${nome.toLowerCase()}` : `${nome} em capas`}</span>
         <button type="button" className={styles.seta} disabled={chave >= deHoje || cal.virando} onClick={() => cal.onMes(outroMes(chave, 1))} aria-label="Próximo mês">›</button>
       </h2>
-      <motion.div className={styles.cartao} initial={false} animate={{ rotateY: virado ? 180 : 0 }} transition={{ ...MOLA, stiffness: MOLA.stiffness * 0.7 }}>
-        <div className={styles.face} inert={virado}>
+      <motion.div className={styles.cartao} initial={false} animate={{ rotateY: virado ? 180 : 0, height: alturas ? alturas[virado ? 1 : 0] : "auto" }} transition={{ ...MOLA, stiffness: MOLA.stiffness * 0.7 }}>
+        <div ref={frenteRef} className={styles.face} inert={virado}>
           <Calendario month={month} papel={papel} aberto={aberto} q={q} cal={cal} />
         </div>
-        <div className={`${styles.face} ${styles.tras}`} inert={!virado} style={{ backgroundImage: grao(0.9, 0.2) }}>
+        <div ref={versoRef} className={`${styles.face} ${styles.tras}`} inert={!virado} style={{ backgroundImage: grao(0.9, 0.2) }}>
           <TabelaDoMes month={month} nome={nome} />
         </div>
       </motion.div>
