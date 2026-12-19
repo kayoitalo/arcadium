@@ -31,13 +31,38 @@ describe("database sessions", () => {
   it("accepts an unexpired session only for the configured account and credentials", async () => {
     const session = valid();
     mocks.sessions.findUnique.mockResolvedValue(session);
-    expect(await currentSession()).toEqual(session);
+    expect(await currentSession()).toEqual({ ...session, role: "owner" });
     mocks.sessions.findUnique.mockResolvedValue({ ...valid(), expiresAt: new Date(0) });
     expect(await currentSession()).toBeNull();
     mocks.sessions.findUnique.mockResolvedValue({ ...valid(), userId: "other" });
     expect(await currentSession()).toBeNull();
     mocks.sessions.findUnique.mockResolvedValue({ ...valid(), credentialVersion: "old-password" });
     expect(await currentSession()).toBeNull();
+  });
+  it("opens a visit only while its invite is neither revoked nor expired", async () => {
+    const visit = (invite: { revokedAt: Date | null; expiresAt: Date | null } | null) => ({ ...valid(), inviteId: "invite", invite });
+    mocks.sessions.findUnique.mockResolvedValue(visit({ revokedAt: null, expiresAt: null }));
+    expect(await currentSession()).toMatchObject({ role: "visitor", userId: "owner" });
+    mocks.sessions.findUnique.mockResolvedValue(visit({ revokedAt: new Date(), expiresAt: null }));
+    expect(await currentSession()).toBeNull();
+    mocks.sessions.findUnique.mockResolvedValue(visit({ revokedAt: null, expiresAt: new Date(Date.now() - 1) }));
+    expect(await currentSession()).toBeNull();
+    mocks.sessions.findUnique.mockResolvedValue(visit(null));
+    expect(await currentSession()).toBeNull();
+    // a visita também cai quando a senha do dono muda
+    mocks.sessions.findUnique.mockResolvedValue({ ...visit({ revokedAt: null, expiresAt: null }), credentialVersion: "old-password" });
+    expect(await currentSession()).toBeNull();
+  });
+  it("binds a visit to its invite and never lets it outlive the invite", async () => {
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await createSession("owner", { id: "invite", expiresAt });
+    const data = mocks.sessions.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ userId: "owner", inviteId: "invite" });
+    expect(data.expiresAt.getTime()).toBe(expiresAt.getTime());
+    expect(mocks.jar.set.mock.calls[0][2].maxAge).toBeLessThanOrEqual(3600);
+    await createSession("owner", { id: "invite", expiresAt: null });
+    const open = mocks.sessions.create.mock.calls[1][0].data;
+    expect(open.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000);
   });
   it("stores only a digest and uses protected cookies", async () => {
     vi.stubEnv("NODE_ENV", "production");

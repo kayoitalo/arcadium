@@ -22,9 +22,10 @@ async function json<T>(url: string, signal: AbortSignal): Promise<T | null> {
 /**
  * As notas do sumário do caderno, no celular: embaixo de cada tela, uma
  * linha com o que ela guarda agora. Só o que é barato e observado; cada nota
- * chega quando chega, e tela sem nota fica só com o nome.
+ * chega quando chega, e tela sem nota fica só com o nome. Na visita, só as
+ * notas das telas que ela abre, e nada do que toca agora.
  */
-export function useMenuNotes(open: boolean): Record<string, string> {
+export function useMenuNotes(open: boolean, visita = false): Record<string, string> {
   const [notes, setNotes] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!open) return;
@@ -34,7 +35,7 @@ export function useMenuNotes(open: boolean): Record<string, string> {
       const last = page?.events[0];
       put("/history", last ? `a última: ${cleanTitle(last.rawTrackName)}, ${time.format(new Date(last.playedAt))}` : null);
     });
-    void json<{ latest: { currentRank: number | null; total: number } | null }>("/api/discovery-memory?summary=1", controller.signal).then((summary) => {
+    if (!visita) void json<{ latest: { currentRank: number | null; total: number } | null }>("/api/discovery-memory?summary=1", controller.signal).then((summary) => {
       const latest = summary?.latest;
       put("/discovery", latest && latest.currentRank && latest.total ? `tua busca parou na indicação ${latest.currentRank} de ${latest.total}` : null);
     });
@@ -51,7 +52,7 @@ export function useMenuNotes(open: boolean): Record<string, string> {
       put("/year", year && year.chapters.length > 0 ? `${year.year} em ${year.chapters.length} capítulos` : null);
     });
     // a conversa só ganha nota quando tem música tocando agora
-    void json<{ playing: { track: string; artist: string } | null }>("/api/now-playing", controller.signal).then((now) => {
+    if (!visita) void json<{ playing: { track: string; artist: string } | null }>("/api/now-playing", controller.signal).then((now) => {
       put("/overview", now?.playing ? `tocando agora: ${cleanTitle(now.playing.track)}, ${now.playing.artist}` : null);
     });
     void json<{ tasteShift?: { rising: Array<{ genre: string }> } }>("/api/overview?period=30d", controller.signal).then((overview) => {
@@ -59,11 +60,11 @@ export function useMenuNotes(open: boolean): Record<string, string> {
       put("/taste-evolution", rising ? `${genreLabel(rising)} subindo nos últimos 30 dias` : null);
     });
     // a hora em que a última busca terminou — não a da última música, que é outra coisa
-    void json<{ latestRun: { finishedAt: string | null; startedAt: string } | null }>("/api/sync", controller.signal).then((sync) => {
+    if (!visita) void json<{ latestRun: { finishedAt: string | null; startedAt: string } | null }>("/api/sync", controller.signal).then((sync) => {
       const at = sync?.latestRun?.finishedAt ?? sync?.latestRun?.startedAt;
       put("/settings", at ? `última busca no Last.fm ${when(new Date(at))}` : null);
     });
     return () => controller.abort();
-  }, [open]);
+  }, [open, visita]);
   return notes;
 }

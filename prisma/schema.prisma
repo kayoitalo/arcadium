@@ -31,6 +31,7 @@ model User {
   classicReviews   ClassicReview[]
   classicVoltas    ClassicVolta[]
   classicFavoritas ClassicFavorita[]
+  visitorInvites   VisitorInvite[]
 }
 
 /// Jornada dos clássicos: um disco por dia, no fuso da conta. O progresso sai do histórico; aqui ficam a escolha do dia, a edição usada e o fechamento.
@@ -187,15 +188,36 @@ model CollectionEntry {
 }
 
 model AppSession {
-  tokenHash         String   @id
+  tokenHash         String         @id
   userId            String
   credentialVersion String
   expiresAt         DateTime
-  createdAt         DateTime @default(now())
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime       @default(now())
+  /// Sessão de visitante: entrou por este convite e só lê. Nula é a sessão do dono.
+  inviteId          String?
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invite            VisitorInvite? @relation(fields: [inviteId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
+  @@index([inviteId])
+}
+
+/// Convite pra ver o Arcadium do dono, só leitura. Guarda só o digest do link; revogar derruba as sessões abertas por ele.
+model VisitorInvite {
+  id         String       @id @default(uuid())
+  userId     String
+  tokenHash  String       @unique
+  label      String
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  visits     Int          @default(0)
+  createdAt  DateTime     @default(now())
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions   AppSession[]
+
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 /// Shared across application instances: serverless restarts do not reset login limits.

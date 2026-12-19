@@ -27,7 +27,8 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams, mes = params.get("mes"), dia = params.get("dia");
   if ((mes !== null && !isMonthKey(mes)) || (dia !== null && !isDayKey(dia))) return fail("Data fora do calendário.", 400);
   try {
-    const service = new ClassicsService();
+    // na visita a folha sai sem o Spotify do dono e sem o que toca agora
+    const service = access.visitor ? new ClassicsService(undefined, undefined, false) : new ClassicsService();
     if (mes) return json({ month: await service.month(access.userId, mes) });
     if (params.has("estante")) return json({ estante: await service.estante(access.userId) });
     if (dia) {

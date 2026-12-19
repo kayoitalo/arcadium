@@ -334,3 +334,51 @@
 .ficha dd { margin: 0; font-size: 15px; color: var(--tinta); }
 .ficha dd[data-failed] { text-decoration: line-through; text-decoration-color: var(--marca); text-decoration-thickness: 2px; }
 @media (max-width: 560px) { .ficha > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* os links de visita: o novo aparece uma vez, inteiro; a lista guarda só nome, validade e uso */
+.convitesNovo {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--fio-2);
+  border-radius: 6px;
+}
+.convitesNovo code {
+  overflow-wrap: anywhere;
+  color: var(--tinta);
+  font-size: 13px;
+}
+.convites {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.convites li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--fio);
+  color: var(--tinta-3);
+}
+.convites li[data-ativo] { color: var(--tinta); }
+.convites li > div { display: grid; gap: 2px; min-width: 0; }
+.convites b { font-variation-settings: "wdth" 90, "wght" 640; }
+.convitesRevogar {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--tinta-2);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.convitesRevogar:hover:not(:disabled) { color: var(--erro); }
+.convitesRevogar:disabled { opacity: 0.6; cursor: wait; }

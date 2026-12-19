@@ -16,18 +16,19 @@ export interface HistoryQuery {
  * mesmo filtro da listagem, e no fuso do usuário — em UTC a madrugada
  * de quem ouve à noite apareceria no lugar errado.
  */
-async function hourHistogram(userId: string, timezone: string, search: string, day: { start: Date; end: Date } | null): Promise<number[]> {
+async function hourHistogram(userId: string, timezone: string, search: string, day: { start: Date; end: Date } | null, before: Date | null): Promise<number[]> {
   const term = `%${search}%`;
   const filter = search
     ? Prisma.sql`AND ("rawArtistName" ILIKE ${term} OR "rawTrackName" ILIKE ${term} OR "rawAlbumName" ILIKE ${term})`
     : Prisma.empty;
   const within = day ? Prisma.sql`AND "playedAt" >= ${day.start} AND "playedAt" < ${day.end}` : Prisma.empty;
+  const delayed = before ? Prisma.sql`AND "playedAt" < ${before}` : Prisma.empty;
 
   const rows = await prisma.$queryRaw<Array<{ hour: number; plays: number }>>`
     SELECT EXTRACT(HOUR FROM "playedAt" AT TIME ZONE ${timezone})::int AS hour,
            COUNT(*)::int AS plays
     FROM "ListeningEvent"
-    WHERE "userId" = ${userId} ${filter} ${within}
+    WHERE "userId" = ${userId} ${filter} ${within} ${delayed}
     GROUP BY 1
   `;
 
@@ -36,8 +37,11 @@ async function hourHistogram(userId: string, timezone: string, search: string, d
   return buckets;
 }
 
-/** Tudo que tocou, página a página, com o gráfico das horas sobre o mesmo recorte. */
-export async function loadListeningHistory(userId: string, { page, limit, search, day: dayKey }: HistoryQuery) {
+/**
+ * Tudo que tocou, página a página, com o gráfico das horas sobre o mesmo recorte.
+ * Com `before` (a visita), nada a partir dessa hora entra, nem no gráfico.
+ */
+export async function loadListeningHistory(userId: string, { page, limit, search, day: dayKey }: HistoryQuery, before: Date | null = null) {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
   const timezone = user?.timezone ?? "America/Sao_Paulo";
   const term = search.trim();
@@ -45,7 +49,8 @@ export async function loadListeningHistory(userId: string, { page, limit, search
   // um dia do calendário de capas: o registro e as horas ficam só com ele, no fuso de quem ouve
   const day = localDayBounds(dayKey, timezone);
   const where: Prisma.ListeningEventWhereInput = { userId };
-  if (day) where.playedAt = { gte: day.start, lt: day.end };
+  const end = day && before ? (day.end < before ? day.end : before) : day?.end ?? before;
+  if (day || end) where.playedAt = { ...(day ? { gte: day.start } : {}), ...(end ? { lt: end } : {}) };
   if (term) {
     where.OR = [
       { rawArtistName: { contains: term, mode: "insensitive" } },
@@ -72,7 +77,7 @@ export async function loadListeningHistory(userId: string, { page, limit, search
         track: { select: { id: true, previewUrl: true, appleMusicUrl: true } },
       },
     }),
-    hourHistogram(userId, timezone, term, day),
+    hourHistogram(userId, timezone, term, day, before),
     // desde quando ele te conhece: a primeira audição que o histórico tem
     prisma.listeningEvent.findFirst({ where: { userId }, orderBy: { playedAt: "asc" }, select: { playedAt: true } }),
   ]);

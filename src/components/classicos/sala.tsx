@@ -19,6 +19,7 @@ import { useParteDeDentro } from "./parte-de-dentro";
 import { useCapaBorrada } from "./borrada";
 import { preparaEstante } from "./previa-estante";
 import styles from "./sala.module.css";
+import { useVisita } from "@/components/layout/visita";
 
 type Edicao = ClassicsView["today"];
 interface Dados { ed: Edicao; conta: SpotifyConta; passado: boolean }
@@ -144,7 +145,9 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
     return false;
   }, [ed.album.key]);
   // a estrela: a primeira vez marca e abre o bilhete; depois, só abre o bilhete (desmarcar fica lá, sem perder a anotação sem querer)
-  const estrela = (i: number) => { if (!favs.has(i)) void marcar(i, true, null); setBilhete(i); };
+  // na visita as estrelas só mostram as favoritas do dono: nada marca, nada abre o bilhete
+  const visita = useVisita() !== null;
+  const estrela = (i: number) => { if (visita) return; if (!favs.has(i)) void marcar(i, true, null); setBilhete(i); };
 
   // ── as imagens: a edição original no Cover Art Archive; sem ela, a capa do Clássico ──
   const originais = ed.originais;
@@ -359,7 +362,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
         )}
         {caderno && (
           <motion.div key="caderno" className={styles.cadernoLugar} initial={{ y: 60, opacity: 0, rotate: 2 }} animate={{ y: 0, opacity: 1, rotate: -1 }} exit={{ y: 60, opacity: 0 }} transition={MOLA}>
-            <Caderno ed={ed} fechou={fechou} onAvaliar={onAvaliar} />
+            <Caderno ed={ed} fechou={fechou} onAvaliar={onAvaliar} soVer={visita} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -481,7 +484,8 @@ function Bilhete({ n, nome, marcada, nota, onGuardar, onTirar, onFechar }: {
 }
 
 /** O caderno: a nota em estrelas e a crítica, que vão pro jornal; com o disco fechado, o carimbo. */
-function Caderno({ ed, fechou, onAvaliar }: { ed: Edicao; fechou: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean> }) {
+/** `soVer`: na visita, a crítica do dono aparece, mas estrelas e texto não mudam. */
+function Caderno({ ed, fechou, onAvaliar, soVer = false }: { ed: Edicao; fechou: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; soVer?: boolean }) {
   const [nota, setNota] = useState(ed.review?.rating ?? 0), [mira, setMira] = useState(0);
   const [texto, setTexto] = useState(ed.review?.comment ?? "");
   const [estado, setEstado] = useState<"" | "salvando" | "salvo" | "falhou">("");
@@ -498,19 +502,19 @@ function Caderno({ ed, fechou, onAvaliar }: { ed: Edicao; fechou: boolean; onAva
         <b>Crítica do leitor</b>
         <div className={styles.estrelas} onPointerLeave={() => setMira(0)}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <motion.button key={n} type="button" data-on={n <= ver || undefined} aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`} aria-pressed={nota === n}
+            <motion.button key={n} type="button" disabled={soVer} data-on={n <= ver || undefined} aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`} aria-pressed={nota === n}
               onPointerEnter={() => setMira(n)} onClick={() => { setNota(n); setEstado(""); }} whileHover={{ y: -3, rotate: -10 }} whileTap={{ scale: 0.8 }} transition={MOLA}>★</motion.button>
           ))}
           <span>{ver ? NOTAS[ver - 1] : "quantas estrelas?"}</span>
         </div>
       </div>
-      <textarea className={styles.pautado} rows={3} value={texto} maxLength={REVIEW_MAX_CHARS} onChange={(e) => { setTexto(e.target.value); setEstado(""); }} placeholder="o que ficou do disco" aria-label="Tua crítica" />
-      <div className={styles.cadernoPe}>
+      <textarea className={styles.pautado} rows={3} value={texto} maxLength={REVIEW_MAX_CHARS} onChange={(e) => { setTexto(e.target.value); setEstado(""); }} placeholder="o que ficou do disco" aria-label={soVer ? "A crítica" : "Tua crítica"} readOnly={soVer} />
+      {!soVer && <div className={styles.cadernoPe}>
         <button type="button" className={styles.fioTinta} disabled={!nota || !mudou || estado === "salvando"} onClick={() => void salvar()}>
           {estado === "salvando" ? "guardando…" : ed.review ? "reescrever a crítica" : "guardar no jornal"}
         </button>
         <span role="status">{estado === "salvo" ? "guardada na tua estante" : estado === "falhou" ? "não deu pra guardar agora" : !nota ? "a crítica pede pelo menos uma estrela" : ""}</span>
-      </div>
+      </div>}
       {fechou && (
         <div className={styles.cadernoFechou}>
           <Carimbo texto="fechado" sub={`edição de ${curta(ed.dayKey)}`} giro={-6} tam={0.62} gotas={false} />

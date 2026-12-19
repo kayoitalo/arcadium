@@ -19,6 +19,7 @@ import { cardFromMoment, deliverCard, renderCard } from "./cartao";
 import { claimsOf, coverOf, marksOf, previewLabel, stepsOf } from "./evidencia";
 import { gapLabel } from "@/lib/format/gap";
 import { coverProxyUrl } from "@/lib/cover";
+import { useVisita } from "@/components/layout/visita";
 
 /*
  * A conversa: a tela inicial. Um fio que se rola e se revisita — o
@@ -98,6 +99,8 @@ export function Conversa({
   const moments = all;
   const [editorialError, setEditorialError] = useState<string | null>(null);
   const editorialBusy = useRef(false);
+  // na visita, nada grava na conta do dono: nem o recibo de leitura, nem "nada a ver"
+  const visita = useVisita() !== null;
   // o fim também é um bloco do fio
   const total = moments.length + 1;
 
@@ -118,7 +121,7 @@ export function Conversa({
   useEffect(() => {
     const key = moments[active]?.editorialKey;
     const element = parts.current.get(`${active}:headline`);
-    if (!key || !element || !("IntersectionObserver" in window)) return;
+    if (visita || !key || !element || !("IntersectionObserver" in window)) return;
     let visible = false; let sent = false; let pending = false; let alive = true;
     const expose = async () => {
       if (!alive || sent || pending || !visible || document.visibilityState !== "visible") return;
@@ -129,7 +132,7 @@ export function Conversa({
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting && entry.intersectionRatio >= .5; void expose(); }, { threshold: .5 });
     observer.observe(element); document.addEventListener("visibilitychange", expose);
     return () => { alive = false; observer.disconnect(); document.removeEventListener("visibilitychange", expose); };
-  }, [active, moments]);
+  }, [active, moments, visita]);
 
   const register = useCallback(
     (index: number) => (part: string) => (node: HTMLElement | null) => {
@@ -677,9 +680,9 @@ export function Conversa({
             {canExpand && <Resposta onClick={toggleMore} hint="M" expanded={expanded.includes(active)} controls={`assunto-${active}`} className={styles.moreFoot}>
               {expanded.includes(active) ? "menos" : "me mostra mais"}
             </Resposta>}
-            <Resposta onClick={dismiss}>
+            {!visita && <Resposta onClick={dismiss}>
               {activeDismissed ? "volta atrás" : "nada a ver"}
-            </Resposta>
+            </Resposta>}
           </>
         )}
       </Respostas>

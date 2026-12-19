@@ -6,12 +6,15 @@ import { coverProxyUrl } from "@/lib/cover";
 import { privateFetch } from "@/lib/http/private-fetch";
 import { cleanTitle } from "@/lib/music/track-title";
 import type { NowPlaying } from "@/modules/listening/application/now-playing";
+import { useVisita } from "@/components/layout/visita";
 import styles from "./conversa.module.css";
 
-/** De minuto em minuto, só com a aba à vista: o Last.fm diz se tem algo tocando agora. */
+/** De minuto em minuto, só com a aba à vista: o Last.fm diz se tem algo tocando agora. Na visita, nunca. */
 function useNowPlaying(): NowPlaying | null {
   const [playing, setPlaying] = useState<NowPlaying | null>(null);
+  const visita = useVisita() !== null;
   useEffect(() => {
+    if (visita) return;
     let alive = true;
     let timer = 0;
     const ask = async () => {
@@ -28,7 +31,7 @@ function useNowPlaying(): NowPlaying | null {
     const back = () => { if (document.visibilityState === "visible") { window.clearTimeout(timer); void ask(); } };
     document.addEventListener("visibilitychange", back);
     return () => { alive = false; window.clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
-  }, []);
+  }, [visita]);
   return playing;
 }
 
