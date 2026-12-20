@@ -7,5 +7,8 @@
 .trilho::before { content: ""; position: absolute; inset: 4% -2% -6% 4%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .45), transparent); filter: blur(10px); z-index: -1; }
 .trilho > div { width: 100%; height: 100%; }
 .manga { position: absolute; inset: 0; z-index: 2; }
+/* a capa recortada pra Sala: o papel fica com o buraco do tamanho dela, a mesa escura por baixo */
+.manga[data-recortada] { visibility: hidden; }
+.buraco { position: absolute; inset: 0; z-index: 4; background: #0b0a09; box-shadow: inset 4px 4px 10px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .35); }
 /* a retícula de jornal: pontos da cor do fundo por cima da cena, somem conforme tu ouve */
 .reticula { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(circle, transparent 36%, #a49d90 44%) 0 0 / 5px 5px; }
