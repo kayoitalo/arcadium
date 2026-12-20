@@ -18,7 +18,7 @@
 .s { margin-right: 6px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza); }
 .fx[data-ok] .s, .fx[data-ao] .s { color: var(--preto); font-variation-settings: "wdth" 90, "wght" 760; }
 .nota { overflow: hidden; }
-.nota p { margin: 0 0 10px 32px; font-size: 14px; line-height: 1.42; color: color-mix(in srgb, var(--preto) 84%, var(--folha)); }
+.nota p { margin: 0 0 10px 32px; font-family: var(--texto, serif); font-style: italic; font-size: 15px; line-height: 1.4; color: color-mix(in srgb, var(--preto) 84%, var(--folha)); }
 /* a linha da faixa: cheia quando ouvida, enchendo quando no ar; a quebra risca por cima */
 .linha { position: absolute; left: 32px; right: 0; bottom: -1px; height: 2px; }
 .cheia { position: absolute; inset: 0; background: var(--preto); transform-origin: 0 50%; }

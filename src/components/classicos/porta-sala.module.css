@@ -1,5 +1,0 @@
-/* A tinta que cobre a página: o mesmo escuro quente da Sala. */
-.porta { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 5vw; text-align: center; color: #efe8db; background: radial-gradient(70% 60% at 50% 42%, #3a2a1c, #140e09 70%, #090605); }
-.capa { position: relative; width: min(50vh, 72vw); aspect-ratio: 1; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 40px 80px -20px rgba(0, 0, 0, .9), 0 0 120px rgba(217, 164, 65, .15); }
-.porta p { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .2em; color: #b4a68f; }
-.porta h2 { margin: 6px 0 0; font-weight: inherit; font-size: clamp(32px, 5vw, 64px); line-height: .92; text-transform: uppercase; font-variation-settings: "wdth" 64, "wght" 900; max-width: 18ch; }

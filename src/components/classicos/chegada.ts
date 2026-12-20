@@ -21,3 +21,25 @@ export function recebeNaPorta(): ClassicsView | null {
 export function esqueceNaPorta() {
   chegada = null;
 }
+
+/*
+ * A última folha do dia, guardada neste aparelho: volta pra aba e ela já está
+ * ali. A Sala também lê, pra saber se a capa que volta pro jornal vai cair
+ * no lugar dela (a folha que abre é a desta capa).
+ */
+const FOLHA_KEY = "arcadium:classicos:folha";
+/** O dia de hoje neste aparelho, AAAA-MM-DD. */
+const hojeAqui = () => new Date().toLocaleDateString("en-CA");
+/** A folha do amigo guarda noutra gaveta: no mesmo aparelho, um não vê, nem por um instante, o jornal do outro. */
+const gaveta = (amigo: boolean) => (amigo ? `${FOLHA_KEY}:amigo` : FOLHA_KEY);
+
+/** A folha guardada, se ainda é a de hoje: de outro dia, mostrar seria mentir a manchete. */
+export function lerFolha(amigo: boolean): ClassicsView | null {
+  try {
+    const guardada = JSON.parse(window.localStorage.getItem(gaveta(amigo)) ?? "null") as ClassicsView | null;
+    return guardada?.month?.hoje === hojeAqui() && guardada.today?.dayKey ? guardada : null;
+  } catch { return null; }
+}
+export function guardarFolha(view: ClassicsView, amigo: boolean) {
+  try { window.localStorage.setItem(gaveta(amigo), JSON.stringify(view)); } catch { /* aparelho sem espaço: só não guarda */ }
+}

@@ -7,7 +7,7 @@
 .seta:disabled { opacity: .25; cursor: default; }
 .seta:focus-visible { outline: 3px solid var(--preto); outline-offset: -2px; }
 .cartao { display: grid; transform-style: preserve-3d; }
-.face { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-color: var(--folha); }
+.face { grid-area: 1 / 1; align-self: start; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-color: var(--folha); }
 .tras { transform: rotateY(180deg); background-color: color-mix(in srgb, var(--folha) 70%, #fff 30%); padding: 10px 12px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--preto) 20%, transparent), 0 16px 26px -18px rgba(0, 0, 0, .55); }
 :global([data-noite]) .tras { background-color: color-mix(in srgb, var(--folha) 88%, #fff 12%); }
 .vira { display: block; width: 100%; margin-top: 16px; font: inherit; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; font-variation-settings: "wdth" 86, "wght" 760; color: var(--preto); background: transparent; border: 2px solid var(--preto); min-height: 44px; padding: 6px 12px; cursor: pointer; transition: background-color 120ms, color 120ms; }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useAnimationFrame, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
@@ -12,14 +13,15 @@ import { seloDoLado } from "@/modules/classics/domain/edicoes-originais";
 import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
 import { FAVORITA_NOTA_MAX, type Favorita } from "@/modules/classics/domain/favoritas";
 import { carrega, tintaDe } from "./foto";
-import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, mmss, molaPesada } from "./kit";
+import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, mmss, molaPesada, reduzido as menosMovimento } from "./kit";
 import { PLAY_TEXTO, pedeAoSpotify, useNoAr } from "./no-spotify";
-import { esqueceNaPorta, recebeNaPorta } from "./chegada";
+import { esqueceNaPorta, lerFolha, recebeNaPorta } from "./chegada";
+import { capaPronta, cobre, criaVoo, largaVoo, pegaVoo, soltaCapa, temVoo, voa } from "./voo";
 import { useParteDeDentro } from "./parte-de-dentro";
 import { useCapaBorrada } from "./borrada";
 import { preparaEstante } from "./previa-estante";
 import styles from "./sala.module.css";
-import { useVisita } from "@/components/layout/visita";
+import { useAmigo, useVisita } from "@/components/layout/visita";
 
 type Edicao = ClassicsView["today"];
 interface Dados { ed: Edicao; conta: SpotifyConta; passado: boolean }
@@ -107,14 +109,14 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
   return (
     <MotionConfig reducedMotion="user">
       <Filtros />
-      <Camara key={`${dados.ed.dayKey}-${dados.ed.slot}`} {...dados} chegou={Boolean(chegou)} tracks={dados.ed.edition.tracks} onRecarregar={recarregar} onAvaliar={avaliar} />
+      <Camara key={`${dados.ed.dayKey}-${dados.ed.slot}`} {...dados} tracks={dados.ed.edition.tracks} onRecarregar={recarregar} onAvaliar={avaliar} />
     </MotionConfig>
   );
 }
 
 /** A câmara: a capa no centro, a nuvem de luz por trás, a legenda, a linha fina e o caderno. */
-function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }: Dados & {
-  chegou: boolean; tracks: ClassicTrack[]; onRecarregar: () => void; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>;
+function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados & {
+  tracks: ClassicTrack[]; onRecarregar: () => void; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>;
 }) {
   const reduzido = useReducedMotion();
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
@@ -274,15 +276,70 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
   }, []);
   const fonte = !originais ? "a capa é a que o Clássico já usa" : `imagens do Cover Art Archive · ${originais.edicao}`;
 
+  // ── a passagem: a capa recortada do jornal pousa aqui; voltando, ela sai daqui pro buraco do papel ──
+  const frenteRef = useRef<HTMLDivElement>(null);
+  // o que entra e sai em volta da capa: a barra de cima, a legenda, o pé e o vinil
+  const partes = () => { const s = salaRef.current; return s ? [styles.topo, styles.vinil, styles.legenda, styles.base].map((c) => s.querySelector(`.${c}`)).filter((el): el is Element => Boolean(el)) : []; };
+  useLayoutEffect(() => {
+    const sala = salaRef.current, frente = frenteRef.current;
+    if (!temVoo("sala")) return;
+    if (!sala || !frente || menosMovimento() || !pegaVoo("sala")) { largaVoo(); return; }
+    // até a capa pousar, a sala fica sem nada em volta dela: é o escuro do voo que está na tela
+    sala.dataset.chegando = "";
+    let vivo = true;
+    const raf = requestAnimationFrame(() => {
+      const r = frente.getBoundingClientRect();
+      // o jornal mandou a capa pra uma estimativa; aqui ela corrige pro lugar exato e pousa
+      void voa({ left: r.left, top: r.top, width: r.width, height: r.height }, 420, { arco: 0 }).then(async () => {
+        const img = frente.querySelector("img");
+        if (img && !img.complete) await Promise.race([img.decode().catch(() => {}), new Promise((ok) => window.setTimeout(ok, 700))]);
+        if (!vivo) return;
+        delete sala.dataset.chegando;
+        largaVoo({ some: 320 });
+        // a sala acende em volta da capa: cada parte abre de cima pra baixo (só a máscara: quem move essas partes é a mola delas)
+        partes().forEach((el, k) => el.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(-60px -60px -60px -60px)" }],
+          { duration: 380, delay: 120 + k * 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }));
+      });
+    });
+    return () => { vivo = false; cancelAnimationFrame(raf); if (sala) delete sala.dataset.chegando; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a volta: a capa só voa se a folha que o jornal vai abrir é a deste disco
+  const router = useRouter();
+  const amigo = useAmigo();
+  useEffect(() => { router.prefetch("/classicos"); }, [router]);
+  const saindo = useRef(false);
+  const voltar = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    const sala = salaRef.current, frente = frenteRef.current;
+    const casa = !passado && lerFolha(amigo !== null)?.today.album.key === ed.album.key;
+    if (!sala || !frente || !casa || aberto || virada || menosMovimento()) return;
+    e.preventDefault();
+    if (saindo.current) return;
+    saindo.current = true;
+    void (async () => {
+      // a sala se recolhe em volta da capa
+      await Promise.all(partes().map((el, k) => el.animate([{ clipPath: "inset(-60px -60px -60px -60px)" }, { clipPath: "inset(0 0 100% 0)" }],
+        { duration: 220, delay: k * 30, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }).finished.catch(() => {})));
+      const r = frente.getBoundingClientRect();
+      criaVoo({ sentido: "jornal", de: { left: r.left, top: r.top, width: r.width, height: r.height }, src: frente.querySelector("img")?.currentSrc || coverProxyUrl(ed.edition?.artworkUrl),
+        para: coverProxyUrl(ed.edition?.artworkUrl), cor: rotulo, topo: Math.max(0, sala.getBoundingClientRect().top), prazo: 1800 });
+      await capaPronta();
+      soltaCapa();
+      frente.style.visibility = "hidden";
+      // o escuro da passagem cobre a sala num instante: é por cima dele que o jornal sobe
+      await cobre(200);
+      router.push("/classicos");
+    })();
+  };
+
   return (
     <div ref={salaRef} className={styles.sala} data-aberto={aberto || undefined} data-dupla={dupla || undefined} data-girando={girando || undefined}
       onPointerMove={(e) => { mx.set(e.clientX / window.innerWidth - 0.5); my.set(e.clientY / window.innerHeight - 0.5); }}>
       <motion.div className={styles.ambiente} data-pronta={nuvem ? true : undefined} style={{ backgroundImage: nuvem ? `url(${nuvem})` : frente ? `url(${frente})` : `radial-gradient(circle at 40% 40%, ${rotulo}, #050403 70%)`, scale: escala, opacity: opac }} />
       <div className={styles.veu} />
-      {/* vindo pela porta, a sala nasce do mesmo escuro da tinta que cobriu o jornal */}
-      {chegou && !reduzido && <motion.div className={styles.chegada} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1.1, delay: 0.15, ease: [0.3, 0, 0.2, 1] }} aria-hidden="true" />}
       <nav className={styles.topo} aria-label="Sala de Escuta">
-        <Link href="/classicos" className={styles.fio}>← o jornal</Link>
+        <Link href="/classicos" className={styles.fio} onClick={voltar}>← o jornal</Link>
         <span>{passado ? `Reouvindo · edição de ${curta(ed.dayKey)}` : ed.slot > 0 ? "A Sala · 2ª edição de hoje" : "A Sala · o disco de hoje"}</span>
         <Link href="/classicos/estante" className={styles.fio} onPointerEnter={preparaEstante} onFocus={preparaEstante} onTouchStart={preparaEstante}>tua estante →</Link>
       </nav>
@@ -304,7 +361,7 @@ function Camara({ ed, conta, passado, chegou, tracks, onRecarregar, onAvaliar }:
               </motion.div>
             )}
             <motion.div className={styles.gfCapa} style={{ rotateY: giro }}>
-              <motion.div className={styles.gfFrente} style={{ opacity: frenteVis }} onClick={() => (aberto ? setAberto(false) : abrir())} role="button" tabIndex={0} aria-label={aberto ? `Capa de ${ed.album.title}: fecha o encarte` : `Capa de ${ed.album.title}: abre o encarte`}
+              <motion.div ref={frenteRef} className={styles.gfFrente} style={{ opacity: frenteVis }} onClick={() => (aberto ? setAberto(false) : abrir())} role="button" tabIndex={0} aria-label={aberto ? `Capa de ${ed.album.title}: fecha o encarte` : `Capa de ${ed.album.title}: abre o encarte`}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (aberto) setAberto(false); else abrir(); } }}>
                 <Manga frente={<Capa src={frente} titulo={ed.album.title} artista={ed.album.artist} />} alt={`Capa de ${ed.album.title}`} virada={virada} verso={versoEl} vivo={tocando} inclina={!aberto} />
                 {!dupla && <motion.i className={styles.dobra} style={{ opacity: abre }} />}

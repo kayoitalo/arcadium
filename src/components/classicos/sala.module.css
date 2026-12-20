@@ -33,8 +33,8 @@
 .ambiente { position: absolute; inset: -12%; z-index: -2; background-size: cover; background-position: center; filter: blur(46px) saturate(1.3); will-change: transform, opacity; }
 /* com a capa já borrada de antemão (borrada.ts), o blur sai: era o maior custo da Sala a cada quadro */
 .ambiente[data-pronta] { filter: none; }
-/* a tinta da porta, que se abre em sala */
-.chegada { position: fixed; inset: 0; z-index: 70; pointer-events: none; background: radial-gradient(70% 60% at 50% 42%, #3a2a1c, #140e09 70%, #090605); }
+/* a capa vindo do jornal ainda no ar: até ela pousar, nada em volta dela */
+.sala[data-chegando] :is(.topo, .vinil, .legenda, .base, .gfFrente) { visibility: hidden; }
 .veu {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(60% 55% at 50% 42%, transparent, rgba(5, 4, 3, .55) 60%, rgba(5, 4, 3, .94)), linear-gradient(180deg, transparent 60%, rgba(5, 4, 3, .9));
