@@ -56,18 +56,6 @@
 .dobra::after { right: -1px; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
 .folha[data-noite] .dobra { background: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, .12) 47%, rgba(0, 0, 0, .34) 49.6%, rgba(255, 255, 255, .07) 50.4%, rgba(0, 0, 0, .08) 60%, transparent 100%); }
 
-/* chegando dobrada: a metade de baixo ainda está atrás da de cima */
-.wrap[data-dobrada] .folha { clip-path: inset(-200px -200px calc(100% - var(--dobra)) -200px); }
-/* a aba: a metade de baixo abrindo na dobra, com as colunas ainda em borrão de tinta */
-.aba { position: absolute; left: 0; right: 0; top: calc(18px + var(--dobra)); height: clamp(260px, 62vh, 640px); z-index: 2; pointer-events: none; transform-origin: 50% 0;
-  background-color: var(--folha); box-shadow: 0 30px 60px rgba(0, 0, 0, .35);
-  background-image:
-    repeating-linear-gradient(180deg, color-mix(in srgb, #161513 13%, transparent) 0 5px, transparent 5px 14px),
-    repeating-linear-gradient(180deg, color-mix(in srgb, #161513 13%, transparent) 0 5px, transparent 5px 14px),
-    repeating-linear-gradient(180deg, color-mix(in srgb, #161513 11%, transparent) 0 5px, transparent 5px 13px);
-  background-size: 37% 100%, 24% 100%, 25% 100%; background-position: 5% 34px, 47% 34px, 93% 34px; background-repeat: no-repeat; }
-.aba i { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, .2)); }
-@media (max-width: 600px) { .aba { left: -10px; right: -10px; } }
 .ponto { position: absolute; border-radius: 50%; z-index: 6; pointer-events: none; }
 .caps { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; font-variation-settings: "wdth" 100, "wght" 700; }
 .fb { font: inherit; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; font-variation-settings: "wdth" 86, "wght" 760; color: var(--preto); background: transparent; border: 2px solid var(--preto); min-height: 44px; padding: 6px 12px; cursor: pointer; transition: background 120ms, color 120ms; }
@@ -291,29 +279,6 @@
 .abreEd { position: absolute; inset: 0; background: none; border: 0; padding: 0; cursor: pointer; }
 .abreEd:focus-visible { outline: 3px solid var(--preto); outline-offset: 4px; }
 
-/* a rotativa: o carregamento. A folha passa pelo rolo, sai impressa, cai, vem a próxima */
-.rotativa { --folha: #ebe6da; --preto: #161513; display: grid; justify-items: center; gap: 22px; padding: clamp(40px, 10vh, 120px) 0; color: var(--tinta-2); }
-.rotativa[data-noite] { --folha: #1a1917; --preto: #e9e3d6; }
-.maquina { width: min(440px, 84vw); display: grid; justify-items: center; }
-.rolo { width: calc(100% + 28px); height: 22px; border-radius: 11px; position: relative; z-index: 1; box-shadow: 0 8px 18px rgba(0, 0, 0, .5);
-  background: linear-gradient(180deg, rgba(255, 255, 255, .16), transparent 40%, rgba(0, 0, 0, .5)), repeating-linear-gradient(180deg, #2c2a26 0 3px, #12110f 3px 7px);
-  background-size: 100% 100%, 100% 14px; animation: rolo 380ms linear infinite; }
-@keyframes rolo { to { background-position: 0 0, 0 14px; } }
-.saida { width: 100%; height: 300px; overflow: hidden; margin-top: -11px; }
-.prova { height: 100%; background: var(--folha); color: var(--preto); padding: 22px 20px 0; display: flex; flex-direction: column; gap: 9px; animation: sai 2600ms cubic-bezier(.45, 0, .2, 1) infinite; }
-@keyframes sai { 0% { transform: translateY(-100%); } 58% { transform: translateY(0); opacity: 1; } 84% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(30%) rotate(1.5deg); opacity: 0; } }
-.prova b { font-size: clamp(34px, 9vw, 46px); line-height: .84; text-align: center; text-transform: uppercase; font-variation-settings: "wdth" 112, "wght" 900; font-weight: inherit; white-space: nowrap; }
-.prova i { display: block; background: var(--preto); }
-.prova .pDupla { height: 5px; background: none; border-block: 1.5px solid var(--preto); }
-.pChapeu { width: 22%; height: 11px; margin-top: 6px; }
-.pManchete { height: 24px; }
-.pCorpo { display: grid; grid-template-columns: 42% 1fr; gap: 14px; margin-top: 6px; }
-.prova .pFoto { aspect-ratio: 1; background: radial-gradient(circle, var(--preto) 38%, transparent 42%) 0 0 / 6px 6px; opacity: .7; }
-.pCorpo div { display: grid; gap: 8px; align-content: start; }
-.pCorpo div i { height: 6px; opacity: .5; }
-.rotativa[data-parou] .rolo, .rotativa[data-parou] .prova { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .rolo, .prova { animation: none; } }
-
 /* cartão */
 .dlg { border: 0; padding: 12px; margin: auto; background: transparent; color: var(--tinta); max-width: min(96vw, 500px); overflow: visible; }
 .dlg::backdrop { background: rgba(0, 0, 0, .78); }
@@ -321,11 +286,6 @@
 .pe { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 12px; margin-top: 12px; font-size: 13px; color: var(--tinta-2); }
 .pe button { font: inherit; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--papel); background: var(--tinta); border: 0; min-height: 44px; padding: 6px 16px; cursor: pointer; }
 
-/* a tinta assenta no papel: aparece com a borda espalhada e firma, sem a página andar */
-.imprime { animation: imprime 760ms var(--glide) both; }
-@keyframes imprime { from { opacity: 0; filter: blur(1.6px); } 60% { filter: blur(0); } }
-:global(html[data-leve]) .imprime { animation-name: imprimeLeve; }
-@keyframes imprimeLeve { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .folha *, .folha *::before, .folha *::after { transition-duration: 1ms !important; animation: none !important; }
 }

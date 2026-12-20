@@ -10,9 +10,10 @@ import styles from "./capa-estudio.module.css";
  * A retícula some conforme tu ouve (`q`, de 0 a 1); a luz do estúdio segue
  * o mouse devagar, como refletor que alguém ajeita; o vinil sai sozinho
  * quando toca e volta quando para, e a mão pode puxar ou empurrar.
+ * Recortada (`recortada`), a capa saiu do papel pra Sala: fica o buraco no lugar dela.
  */
-export function CapaEstudio({ capa, titulo, artista, rotulo, vivo, q, virada, verso, selo, tacada, semente }: {
-  capa: string | null; titulo: string; artista: string; rotulo: string; vivo: boolean; q: number; virada: boolean; verso: ReactNode; selo: string | null; tacada: boolean; semente: string;
+export function CapaEstudio({ capa, titulo, artista, rotulo, vivo, q, virada, verso, selo, tacada, semente, recortada = false }: {
+  capa: string | null; titulo: string; artista: string; rotulo: string; vivo: boolean; q: number; virada: boolean; verso: ReactNode; selo: string | null; tacada: boolean; semente: string; recortada?: boolean;
 }) {
   const cena = useRef<HTMLDivElement>(null);
   const [larg, setLarg] = useState(0);
@@ -53,11 +54,12 @@ export function CapaEstudio({ capa, titulo, artista, rotulo, vivo, q, virada, ve
           onDragEnd={() => setFora(x.get() > larg * 0.26)} whileTap={{ cursor: "grabbing" }}>
           <Vinil tocando={vivo && fora} rotulo={rotulo} titulo={titulo} selo={selo} luzX={brilhoVinil} />
         </motion.div>
-        <div className={styles.manga}>
+        <div className={styles.manga} data-arte data-recortada={recortada || undefined}>
           <Manga frente={<Capa src={capa} titulo={titulo} artista={artista} />} virada={virada} verso={verso} vivo={vivo} forca={0.45} alt={`Capa de ${titulo}, de ${artista}`} />
           <Roda semente={`capa:${semente}`} ativo={tacada} folga={10} espessura={3} atraso={1.4} cor="#f3d31b" />
         </div>
-        <motion.div className={styles.reticula} style={{ opacity: tinta }} aria-hidden="true" />
+        {recortada && <i className={styles.buraco} />}
+        <motion.div className={styles.reticula} data-reticula style={{ opacity: tinta }} aria-hidden="true" />
       </div>
     </div>
   );

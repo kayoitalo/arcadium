@@ -23,7 +23,7 @@ export function Masthead() {
     const ro = new ResizeObserver(mede); ro.observe(mh);
     return () => ro.disconnect();
   }, []);
-  return <h1 ref={ref} className={`${styles.masthead} ${styles.imprime}`} style={{ animationDelay: "80ms" }}><span ref={t}>O Clássico</span></h1>;
+  return <h1 ref={ref} className={styles.masthead}><span ref={t}>O Clássico</span></h1>;
 }
 
 /**
@@ -159,7 +159,7 @@ const estadoHoje = (e: ClassicsView["today"]): AlbumState => {
 /** As duas edições de hoje, lado a lado: a aberta fica impressa em negativo; a outra, um clique. */
 export function Edicoes({ view, onVer, rotulo }: { view: ClassicsView; onVer: (slot: number) => void; rotulo: string }) {
   const edicoes = [view.today, ...(view.outra ? [view.outra] : [])].sort((x, y) => x.slot - y.slot);
-  return <nav id="classicos-edicoes" className={`${styles.edicoes} ${styles.imprime}`} style={{ animationDelay: "230ms" }} aria-label={rotulo}>
+  return <nav id="classicos-edicoes" className={styles.edicoes} data-prensa="fio" aria-label={rotulo}>
     {edicoes.map((e) => { const aberta = e.slot === view.today.slot, estado = estadoTexto(estadoHoje(e), e.edition?.tracks.length ?? 1); return (
       <button key={e.slot} type="button" aria-pressed={aberta} onClick={() => { if (!aberta) onVer(e.slot); }}>
         <b>{e.slot > 0 ? "2ª edição" : "1ª edição"} · nº {e.editionNo}</b>
