@@ -4,7 +4,7 @@ vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
 const { ClassicsService } = await import("./classics-service");
 const { isDayKey } = await import("../domain/calendar");
 const { originalTracks, partirAudicoes, pickAlbum, proximoDisco, sequencia, sortear, repescagens, REPESCAGEM_DIAS } = await import("../domain/selecao");
-const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
+const { CANONE_ATE, CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
 const { manchetesDoDisco } = await import("../domain/materias");
 
 const t = (trackName: string, disc = 1) => ({ trackName, disc, durationMs: 200_000 });
@@ -53,6 +53,18 @@ describe("a estante", () => {
   it("na mistura, dá uma volta pelos cadernos antes de repetir um", () => {
     const primeiros = CLASSICS.slice(0, 10).map((album) => album.genre);
     expect(new Set(primeiros).size).toBe(10);
+  });
+  it("cada caderno: o cânone na ordem da estante, depois o resto por ano", () => {
+    for (const [genre, ate] of Object.entries(CANONE_ATE)) {
+      const caderno = CLASSICS.filter((album) => album.genre === genre);
+      const corte = ate ? caderno.findIndex((album) => album.key === ate) + 1 : 0;
+      if (ate) expect(corte, `${genre}: ${ate}`).toBeGreaterThan(0);
+      const anos = caderno.slice(corte).map((album) => album.year);
+      expect(anos, genre).toEqual([...anos].sort((x, y) => x - y));
+    }
+    const metal = CLASSICS.filter((album) => album.genre === "metal").map((album) => album.key);
+    expect(metal[0]).toBe("black-sabbath");
+    expect(metal.indexOf("kill-em-all")).toBeLessThan(metal.indexOf("once"));
   });
   it("cada disco entra em no máximo duas coleções, e toda coleção aponta pra disco que existe", () => {
     const uso = new Map<string, string[]>();

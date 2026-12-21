@@ -47,7 +47,7 @@ const AO_VIVO = new Set([
 const a = (key: string, artist: string, title: string, year: number, genre: AlbumGenre, tracks: number, why: string, discs?: number): ClassicAlbum =>
   ({ key, artist, title, year, genre, tracks, why, ...(discs ? { discs } : {}), ...(AO_VIVO.has(key) ? { live: true } : {}) });
 
-/** Cada caderno em ordem de saída: o primeiro que ainda não saiu é o próximo. */
+/** Cada caderno com o cânone na frente, na ordem de saída; o resto é reordenado por ano em `emOrdem`. */
 const ESTANTE: ClassicAlbum[] = [
   // rock
   a("dark-side", "Pink Floyd", "The Dark Side of the Moon", 1973, "rock", 10, "Um disco pensado como peça única, de batimento a batimento. Ficou anos e anos na parada da Billboard."),
@@ -600,9 +600,28 @@ const ESTANTE: ClassicAlbum[] = [
 
 ];
 
-/** Na mistura, uma volta por todos os cadernos antes de repetir um: rock, pop, rap, eletrônica, brasil, jazz, soul, mundo, folk. */
+/**
+ * Onde acaba o cânone de cada caderno. Até esse disco, a ordem é a da
+ * estante, escrita à mão por importância. Daí em diante, os discos saem por
+ * ano de lançamento, do mais antigo ao mais novo, e é assim que um disco
+ * acrescentado no fim da estante cai na década dele, e não no fim da fila.
+ * Sem cânone (o metal), o caderno inteiro sai por ano.
+ */
+export const CANONE_ATE: Record<AlbumGenre, string | null> = {
+  rock: "am", metal: null, pop: "pure-heroine", rap: "flower-boy", eletronica: "moon-safari",
+  brasil: "mulher-do-fim-do-mundo", jazz: "in-a-silent-way", soul: "seat-at-the-table", mundo: "long-season", folk: "blonde-on-blonde",
+};
+
+/** Um caderno em ordem de saída: o cânone como está, o resto por ano (no mesmo ano, na ordem da estante). */
+function emOrdem(caderno: ClassicAlbum[], ate: string | null): ClassicAlbum[] {
+  const corte = ate ? caderno.findIndex((album) => album.key === ate) + 1 : 0;
+  return [...caderno.slice(0, corte), ...caderno.slice(corte).sort((x, y) => x.year - y.year)];
+}
+
+/** Na mistura, uma volta por todos os cadernos antes de repetir um: rock, metal, pop, rap, eletrônica, brasil, jazz, soul, mundo, folk. */
 function porRodadas(estante: ClassicAlbum[]): ClassicAlbum[] {
-  const cadernos = CLASSIC_GENRES.filter((genre): genre is AlbumGenre => genre !== "mistura").map((genre) => estante.filter((album) => album.genre === genre));
+  const cadernos = CLASSIC_GENRES.filter((genre): genre is AlbumGenre => genre !== "mistura")
+    .map((genre) => emOrdem(estante.filter((album) => album.genre === genre), CANONE_ATE[genre]));
   const ordem: ClassicAlbum[] = [];
   for (let volta = 0; ordem.length < estante.length; volta += 1) for (const caderno of cadernos) if (caderno[volta]) ordem.push(caderno[volta]);
   return ordem;
