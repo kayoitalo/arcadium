@@ -5,6 +5,7 @@
 import { CLASSICS, CLASSIC_GENRES, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre } from "./catalog";
 import { daysBetween } from "./calendar";
 import { ORDEM_DO_GUIA } from "./guia";
+import { temPonte } from "./pontes";
 import type { ClassicTrack, Listen } from "./progress";
 
 /** Quantos dias um disco que ficou na banca espera pra ganhar a segunda chance. */
@@ -15,6 +16,10 @@ export const DESCANSO_DIAS = 30;
 export const RESPIRO_ARTISTA = 18;
 /** O respiro que a fila procura dar a quem tem discografia grande, quando sobra espaço. */
 const RESPIRO_DISCOGRAFIA = 35;
+/** O empurrão de um disco que as matérias ligam a um dos últimos: vale umas duas posições na fila do caderno. */
+const BONUS_PONTE = 3;
+/** Quantas edições pra trás ainda puxam o fio. */
+const PONTE_EDICOES = 12;
 /** Quantas edições separam dois discos longos. */
 const RESPIRO_LONGO = 3;
 
@@ -73,8 +78,8 @@ function vizinhanca(album: ClassicAlbum, antes: readonly ClassicAlbum[], generoA
  * semana. Depois a fila proporcional: a primeira volta segue a ordem do guia,
  * e daí em diante sai o caderno mais atrasado em relação ao tamanho dele, pra
  * todos chegarem juntos ao fim. Dentro do caderno vale a ordem da estante,
- * com uma folga que cresce depois dos primeiros discos. Acabou a estante,
- * volta o mais antigo.
+ * com uma folga que cresce depois dos primeiros discos e um empurrão leve pra
+ * quem conversa com um dos últimos. Acabou a estante, volta o mais antigo.
  *
  * Só olha a história, sem sorte: a mesma história dá sempre o mesmo disco.
  */
@@ -105,6 +110,8 @@ export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousG
     return i >= 0 && antes.length - i < Math.min(RESPIRO_DISCOGRAFIA, Math.floor((pool.length / naEstante.get(album.artist)!) * 0.6));
   };
 
+  const recentes = [...new Set(antes.slice(-PONTE_EDICOES).map((album) => album.key))];
+
   let melhor: { album: ClassicAlbum; fere: number; pontos: number } | null = null;
   for (const caderno of ORDEM_DO_GUIA) {
     const todos = pool.filter((album) => album.genre === caderno);
@@ -122,7 +129,8 @@ export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousG
       // os três que abrem o caderno não cedem a vez pra discografia de ninguém
       const prazo = aperto(album), urgente = saiu >= 3 && prazo >= 0.8;
       const fere = vizinhanca(album, antes, vespera) + (cedo(album) && !urgente ? 1 : 0);
-      const pontos = atraso * 10 - i * (i < folga ? 0.35 : 1.6) + (caderno === abertura ? 100 : 0) + (urgente ? 40 * prazo : 0);
+      const pontos = atraso * 10 - i * (i < folga ? 0.35 : 1.6) + (caderno === abertura ? 100 : 0) + (urgente ? 40 * prazo : 0)
+        + (saiu >= 3 && recentes.some((key) => temPonte(key, album.key)) ? BONUS_PONTE : 0);
       if (!melhor || fere < melhor.fere || (fere === melhor.fere && (pontos > melhor.pontos || (pontos === melhor.pontos && album.key < melhor.album.key)))) melhor = { album, fere, pontos };
     });
   }

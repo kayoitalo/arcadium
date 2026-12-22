@@ -29,7 +29,7 @@ export function esqueceNaPorta() {
  * no lugar dela (a folha que abre é a desta capa).
  */
 // o número muda quando a folha muda de forma: a guardada por uma versão antiga não abre na nova
-const FOLHA_KEY = "arcadium:classicos:folha:2";
+const FOLHA_KEY = "arcadium:classicos:folha:3";
 /** O dia do Clássico neste aparelho, AAAA-MM-DD, com a mesma virada do servidor. */
 const hojeAqui = () => chaveDoDia(Intl.DateTimeFormat().resolvedOptions().timeZone)(Date.now() / 1000);
 /** A folha do amigo guarda noutra gaveta: no mesmo aparelho, um não vê, nem por um instante, o jornal do outro. */

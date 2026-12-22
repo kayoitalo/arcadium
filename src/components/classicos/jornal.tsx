@@ -32,7 +32,8 @@ import { CURTA, prensa } from "./prensa";
 import { acompanha, capaPronta, corta, criaVoo, fundoAte, largaVoo, pegaVoo, preCarrega, soltaCapa, temVoo, voa, type Caixa } from "./voo";
 import { preparaEstante } from "./previa-estante";
 import { Visor } from "./visor";
-import { Critica, Devolver, Edicoes, Masthead, Citado, Pilha, Risquinhos, Tabela, Vitrola } from "./jornal-partes";
+import type { SalvaCritica } from "./critica";
+import { Critica, Devolver, Edicoes, Ganchos, Masthead, Citado, Pilha, Risquinhos, Tabela, Vitrola } from "./jornal-partes";
 import { desenhaCartao } from "./cartao-do-dia";
 import styles from "./jornal.module.css";
 import { useAmigo, useVisita } from "@/components/layout/visita";
@@ -123,8 +124,8 @@ export function Jornal() {
   }, [carregar]);
 
   // a crítica do leitor: nota e comentário pro disco de hoje
-  const avaliar = useCallback((albumKey: string, rating: number, comment: string) =>
-    carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "REVIEW", albumKey, rating, comment: comment.trim() || null }) }), [carregar]);
+  const avaliar = useCallback<SalvaCritica>((albumKey, critica, volta) =>
+    carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "REVIEW", albumKey, ...critica, volta }) }), [carregar]);
 
   // a edição da noite: escolha de quem lê, lembrada neste aparelho
   const [noite, setNoite] = useState(false);
@@ -274,7 +275,7 @@ function usePrevisao(view: ClassicsView) {
 
 
 /** A folha: a edição de hoje, ou uma que passou (`leitura`), com o mesmo papel e sem o que só vale pra hoje. */
-function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onDevolver, onRecarregar, onOuvi, onCadernos }: { abertura: Abertura; view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onDevolver: (albumKey: string, devolvido: boolean) => Promise<boolean>; onRecarregar: () => void; onOuvi?: (faixas: number[], marcada: boolean) => Promise<boolean>; onCadernos?: () => void }) {
+function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onDevolver, onRecarregar, onOuvi, onCadernos }: { abertura: Abertura; view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: SalvaCritica; onDevolver: (albumKey: string, devolvido: boolean) => Promise<boolean>; onRecarregar: () => void; onOuvi?: (faixas: number[], marcada: boolean) => Promise<boolean>; onCadernos?: () => void }) {
   const { today } = view;
   // na visita a folha é só de ler: sem sortear, puxar a 2ª edição, escolher o caderno ou dar nota
   const visita = useVisita() !== null;
@@ -681,9 +682,10 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
                   </>}
                 </div>
               </div>
+              <Ganchos ganchos={today.ganchos ?? []} abrindo={cal.abrindo} onEdicao={cal.onAbrir} />
               {!visita && (today.podeDevolver || today.devolvido) && <Devolver key={`devolver-${today.album.key}`} devolvido={today.devolvido} onDevolver={(devolvido) => onDevolver(today.album.key, devolvido)} />}
-              {leitura || visita ? today.review && <Critica key={today.album.key} albumKey={today.album.key} title={today.album.title} review={today.review} onSalvar={onAvaliar} soLer />
-                : (today.progress.complete || today.review) && <Critica key={today.album.key} albumKey={today.album.key} title={today.album.title} review={today.review} onSalvar={onAvaliar} />}
+              {(today.review || (!leitura && !visita && today.progress.heard.length > 0)) && <Critica key={today.album.key} albumKey={today.album.key} title={today.album.title} review={today.review}
+                favoritas={today.favoritas.flatMap((f) => tracks[f.i]?.name ?? [])} onSalvar={onAvaliar} soLer={leitura || visita !== null} />}
             </article>
 
             <aside className={styles.lateral} data-prensa="corpo">

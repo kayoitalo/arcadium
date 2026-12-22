@@ -14,7 +14,8 @@ import { acharVoltas, fechamentos, juntarVoltas, lerVoltas, resumoVoltas, type D
 import { pastManchete, todayHeadline } from "../domain/manchete";
 import { CONTAGEM, comFaixas, dayProgress, emptyProgress, fechouNaOrdem, recontado, resultOf, trackIndex, type ClassicTrack, type DayResult, type Listen } from "../domain/progress";
 import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
-import { cleanReview } from "../domain/review";
+import { cleanReview, lerCritica, type ClassicReview, type Critica } from "../domain/review";
+import { ganchosDe } from "../domain/pontes";
 import { edicaoOriginal } from "../domain/edicoes-originais";
 import { comSpotify, juntarOuvidas, pickSpotifyAlbum, readDaySpotify, spotifyOuvidas, type DaySpotify, type SpotifyAlbumCandidate, type SpotifyPlay } from "../domain/spotify";
 import { cadernosValidos } from "../domain/guia";
@@ -119,12 +120,11 @@ export class ClassicsService {
     await this.closePastDays(userId, window.dayKey);
     // a edição que está na folha: a 2ª, se já saiu; senão, o disco do dia; com o disco achado no Spotify
     let today = await this.ensureSpotifyAlbum(await this.currentEdition(userId, window.dayKey, window.timezone));
-    const [rows, reviewRows, favoritas] = await Promise.all([
+    const [rows, reviews, favoritas] = await Promise.all([
       prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] }),
-      prisma.classicReview.findMany({ where: { userId } }),
+      this.criticasDe(userId, window),
       this.favoritasDe(userId),
     ]);
-    const reviews = new Map(reviewRows.map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
 
     const editionNo = (row: Row) => rows.findIndex((other) => other.id === row.id) + 1;
     const cadernos = cadernosDo(user);
@@ -188,7 +188,7 @@ export class ClassicsService {
         devolvido: row.devolvido, podeDevolver: progress.heard.length > 0, depois: null,
         album: albumOf(album), edition, progress, playing, spotify, headline,
         story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key),
-        favoritas: favoritasDoDisco(favoritas.get(album.key) ?? [], edition?.tracks.length ?? 0),
+        ganchos: puxarFio(album.key, rows), favoritas: favoritasDoDisco(favoritas.get(album.key) ?? [], edition?.tracks.length ?? 0),
       };
     };
     const atual = montar(today);
@@ -480,11 +480,12 @@ export class ClassicsService {
     const doDia = await prisma.classicDay.findMany({ where: { userId, dayKey }, orderBy: { slot: "asc" } });
     if (!doDia.length) return [];
     const antes = await prisma.classicDay.count({ where: { userId, dayKey: { lt: dayKey } } });
-    const reviews = new Map((await prisma.classicReview.findMany({ where: { userId, albumKey: { in: doDia.map((row) => row.albumKey) } } })).map((review) => [review.albumKey, { rating: review.rating, comment: review.comment }]));
+    const reviews = await this.criticasDe(userId, window, doDia.map((row) => row.albumKey));
     const favoritas = await this.favoritasDe(userId, doDia.map((row) => row.albumKey));
     // o que veio depois: as voltas a cada disco, e se elas completaram o que tinha faltado no dia
-    const [saidas, voltaRows] = await Promise.all([
+    const [saidas, sairam, voltaRows] = await Promise.all([
       prisma.classicDay.findMany({ where: { userId, albumKey: { in: doDia.map((row) => row.albumKey) } }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }] }),
+      prisma.classicDay.findMany({ where: { userId }, orderBy: [{ dayKey: "asc" }, { slot: "asc" }], select: { albumKey: true, dayKey: true, slot: true } }),
       prisma.classicVolta.findMany({ where: { userId, albumKey: { in: doDia.map((row) => row.albumKey) } } }),
     ]);
     const voltas = new Map(voltaRows.map((v) => [v.albumKey, juntarVoltas(lerVoltas(v.ouvidas), lerVoltas(v.spotify))]));
@@ -518,7 +519,7 @@ export class ClassicsService {
         album: albumOf(album), edition, progress, playing: null, spotify: spotifyLink(row),
         headline: pastManchete(album.title, result, manchetesDoDisco(album.key), edition?.tracks ?? []),
         story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key),
-        favoritas: favoritasDoDisco(favoritas.get(album.key) ?? [], edition?.tracks.length ?? 0),
+        ganchos: puxarFio(album.key, sairam), favoritas: favoritasDoDisco(favoritas.get(album.key) ?? [], edition?.tracks.length ?? 0),
       };
     });
   }
@@ -552,18 +553,41 @@ export class ClassicsService {
     return favoritasDoDisco(linhas, tracks.length);
   }
 
-  /** A crítica do leitor: só pra um disco que já saiu no jornal dele; mandar de novo reescreve. */
-  async review(userId: string, albumKey: string, rating: number, comment?: string | null) {
-    const review = cleanReview(rating, comment);
+  /** A crítica do leitor: só pra um disco que já saiu no jornal dele; mandar de novo reescreve, e com `volta` a anterior fica guardada. */
+  async review(userId: string, albumKey: string, critica: Partial<Critica>, volta = false, now = new Date()) {
+    const review = cleanReview(critica);
     if (!review) return false;
     const day = await prisma.classicDay.findFirst({ where: { userId, albumKey }, select: { id: true } });
     if (!day) return false;
-    await prisma.classicReview.upsert({
-      where: { userId_albumKey: { userId, albumKey } },
-      create: { userId, albumKey, ...review },
-      update: review,
-    });
+    const where = { userId_albumKey: { userId, albumKey } };
+    // a crítica de uma volta guarda a que valia antes; no mesmo dia, é só uma correção
+    if (volta) {
+      const [user, antes] = await Promise.all([prisma.user.findUnique({ where: { id: userId }, select: LEITOR }), prisma.classicReview.findUnique({ where })]);
+      const window = dayWindow(now, user?.timezone);
+      if (antes && chaveDoDia(window.timezone)(antes.createdAt.getTime() / 1000) < window.dayKey) {
+        const guardada = { userId, albumKey, rating: antes.rating, comment: antes.comment, familiaridade: antes.familiaridade, contexto: antes.contexto, escritaEm: antes.createdAt };
+        // só quem ainda encontra a crítica com a data antiga guarda: dois cliques não viram duas
+        await prisma.$transaction(async (tx) => {
+          const trocou = await tx.classicReview.updateMany({ where: { id: antes.id, createdAt: antes.createdAt }, data: { ...review, createdAt: now } });
+          if (trocou.count) await tx.classicRevisita.create({ data: guardada });
+        });
+        return true;
+      }
+    }
+    await prisma.classicReview.upsert({ where, create: { userId, albumKey, ...review }, update: review });
     return true;
+  }
+
+  /** As críticas do leitor por disco, cada uma com as que ele guardou de antes. */
+  private async criticasDe(userId: string, window: { dayKey: string; timezone: string }, albumKeys?: string[]): Promise<Map<string, ClassicReview>> {
+    const where = { userId, ...(albumKeys ? { albumKey: { in: albumKeys } } : {}) }, diaDe = chaveDoDia(window.timezone), dia = (at: Date) => diaDe(at.getTime() / 1000);
+    const [atuais, antigas] = await Promise.all([prisma.classicReview.findMany({ where }), prisma.classicRevisita.findMany({ where, orderBy: { escritaEm: "desc" } })]);
+    // onde e como o dono ouviu não sai pra visita
+    const ler = (row: Parameters<typeof lerCritica>[0]) => ({ ...lerCritica(row), ...(this.aoVivo || this.amigo ? {} : { contexto: null }) });
+    return new Map(atuais.map((row) => [row.albumKey, {
+      ...ler(row), dia: dia(row.createdAt), revisavel: dia(row.createdAt) < window.dayKey,
+      anteriores: antigas.filter((antiga) => antiga.albumKey === row.albumKey).map((antiga) => ({ ...ler(antiga), dia: dia(antiga.escritaEm) })),
+    }]));
   }
 
   /**
@@ -995,6 +1019,15 @@ function anunciar(rows: NaFila[], genre: ClassicGenre, cadernos: AlbumGenre[], r
   return regra(historyOf(rows), genre, classicByKey(ultima.albumKey)?.genre ?? null, ultima.dayKey, cadernos);
 }
 
+/** Os ganchos de um disco com os que já saíram pro leitor, cada um com a última edição em que dá pra reler. */
+function puxarFio(albumKey: string, saidas: ReadonlyArray<{ albumKey: string; dayKey: string; slot: number }>): ClassicsView["today"]["ganchos"] {
+  const titulo = (key: string) => classicByKey(key)?.title ?? key;
+  return ganchosDe(albumKey, new Set(saidas.map((row) => row.albumKey))).map((gancho) => ({
+    frase: gancho.frase, de: gancho.de === albumKey ? null : titulo(gancho.de),
+    discos: gancho.discos.map((key) => { const row = saidas.findLast((saida) => saida.albumKey === key)!; return { title: titulo(key), dayKey: row.dayKey, slot: row.slot }; }),
+  }));
+}
+
 /** As edições que fecharam e quando, pelo placar do dia e pelas voltas. `rows` da mais antiga pra mais nova. */
 function fecharamEm(rows: Row[], resultFor: (row: Row) => DayResult | null, voltas: Map<string, Volta[]>, timezone: string): Map<string, Fechamento> {
   return fechamentos(rows.map((row) => {
@@ -1006,7 +1039,7 @@ function fecharamEm(rows: Row[], resultFor: (row: Row) => DayResult | null, volt
 const estadoFinal = (result: DayResult | null, fechou: Fechamento | undefined): AlbumState => (fechou?.depois ? "inteiro" : stateOf(result));
 
 /** O calendário de um mês: o disco do dia em cada quadradinho; a 2ª edição vem junto, pra ir encostada nele. */
-function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (row: Row) => DayResult | null, primeiroDia: string | null, ratings: Map<string, number> = new Map()): ClassicMonth {
+function monthOf(rows: Row[], monthKey: string, todayKey: string, resultFor: (row: Row) => DayResult | null, primeiroDia: string | null, ratings: Map<string, number | null> = new Map()): ClassicMonth {
   const [year, month] = monthKey.split("-").map(Number);
   const days = rows.filter((row) => row.slot === 0 && row.dayKey.startsWith(`${monthKey}-`)).map((row) => {
     const album = classicByKey(row.albumKey);

@@ -4,7 +4,7 @@ import { json, fail, serverError } from "@/lib/http/api";
 import { ClassicsService } from "@/modules/classics/application/classics-service";
 import { isDayKey, isMonthKey } from "@/modules/classics/domain/calendar";
 import { CLASSIC_GENRES } from "@/modules/classics/domain/catalog";
-import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
+import { CONTEXTO_MAX_CHARS, FAMILIARIDADES, REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
 import { FAVORITA_NOTA_MAX } from "@/modules/classics/domain/favoritas";
 import { guia, PORTA } from "@/modules/classics/domain/guia";
 import { cadernosDe, catalogoDoAmigo, escolherCadernos, spotifyDoAmigo } from "@/modules/classics/application/amigos";
@@ -18,7 +18,9 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("FAVORITA"), albumKey: z.string().min(1).max(80), faixa: z.number().int().min(0).max(200), marcada: z.boolean(), nota: z.string().max(FAVORITA_NOTA_MAX * 2).nullish() }).strict(),
   // "ouvi distraído": devolve o disco pra fila, ou desfaz
   z.object({ action: z.literal("DEVOLVER"), albumKey: z.string().min(1).max(80), devolvido: z.boolean() }).strict(),
-  z.object({ action: z.literal("REVIEW"), albumKey: z.string().min(1).max(80), rating: z.number().int().min(1).max(5), comment: z.string().max(REVIEW_MAX_CHARS).nullish() }).strict(),
+  // a crítica, com ou sem estrela; `volta` guarda a anterior em vez de reescrever
+  z.object({ action: z.literal("REVIEW"), albumKey: z.string().min(1).max(80), rating: z.number().int().min(1).max(5).nullish(), comment: z.string().max(REVIEW_MAX_CHARS).nullish(),
+    familiaridade: z.enum(FAMILIARIDADES).nullish(), contexto: z.string().max(CONTEXTO_MAX_CHARS).nullish(), volta: z.boolean().optional() }).strict(),
   // só do amigo: o "ouvi" marcado à mão (com `albumKey`, também o "reouvi" num disco que já passou) e os cadernos do guia de entrada
   z.object({ action: z.literal("OUVI"), faixas: z.array(z.number().int().min(0).max(200)).min(1).max(60), marcada: z.boolean(), albumKey: z.string().min(1).max(80).optional() }).strict(),
   z.object({ action: z.literal("CADERNOS"), cadernos: z.array(z.enum(CLASSIC_GENRES)).min(1).max(CLASSIC_GENRES.length) }).strict(),
@@ -94,7 +96,10 @@ export async function POST(request: Request) {
     else if (parsed.data.action === "GENRE") { if (!await service.chooseGenre(access.userId, parsed.data.genre)) return fail("Esse caderno ficou de fora dos teus.", 400); }
     else if (parsed.data.action === "SHUFFLE") await service.shuffle(access.userId);
     else if (parsed.data.action === "SEGUNDA") await service.segundaEdicao(access.userId);
-    else if (!await service.review(access.userId, parsed.data.albumKey, parsed.data.rating, parsed.data.comment)) return fail("Esse disco ainda não saiu no teu jornal.", 400);
+    else {
+      const { action: _, albumKey, volta, ...critica } = parsed.data;
+      if (!await service.review(access.userId, albumKey, critica, volta)) return fail("Escreve alguma coisa sobre um disco que já saiu no teu jornal.", 400);
+    }
     return json(await service.view(access.userId));
   } catch (error) {
     return serverError("classics", error, "Não deu pra salvar agora.");

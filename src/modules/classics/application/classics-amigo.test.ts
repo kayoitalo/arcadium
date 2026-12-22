@@ -40,7 +40,7 @@ function tabela(nome: string) {
   return {
     findMany: async ({ where, orderBy }: { where?: Record<string, unknown>; orderBy?: unknown } = {}) => ordena(rows().filter((row) => bate(row, where)), orderBy),
     findFirst: async ({ where, orderBy }: { where?: Record<string, unknown>; orderBy?: unknown } = {}) => ordena(rows().filter((row) => bate(row, where)), orderBy)[0] ?? null,
-    findUnique: async ({ where }: { where: Record<string, unknown> }) => rows().find((row) => bate(row, where)) ?? null,
+    findUnique: async ({ where }: { where: Record<string, unknown> }) => { const row = rows().find((row) => bate(row, where)); return row ? { ...row } : null; },
     findUniqueOrThrow: async ({ where }: { where: Record<string, unknown> }) => rows().find((row) => bate(row, where))!,
     count: async ({ where }: { where?: Record<string, unknown> } = {}) => rows().filter((row) => bate(row, where)).length,
     create: async ({ data }: { data: Record<string, unknown> }) => { const row = { id: `${nome}-${++seq}`, slot: 0, nextGenre: null, anunciado: null, pulado: null, result: null, edition: null, spotify: null, createdAt: new Date(), updatedAt: new Date(), ...data } as Linha; rows().push(row); return row; },
@@ -59,7 +59,7 @@ function tabela(nome: string) {
 vi.mock("@/lib/db/prisma", () => ({
   prisma: new Proxy({} as Record<string, unknown>, {
     get: (alvo, nome: string) => {
-      if (nome === "$transaction") return async (ops: Array<Promise<unknown>>) => Promise.all(ops);
+      if (nome === "$transaction") return async (ops: Array<Promise<unknown>> | ((tx: unknown) => unknown)) => (typeof ops === "function" ? ops(new Proxy({}, { get: (_, t: string) => (alvo[t] ??= tabela(t)) })) : Promise.all(ops));
       // o histórico de escuta do banco é do dono: o amigo nunca lê dele
       if (nome === "listeningEvent") return { findMany: async () => { throw new Error("o amigo leu o histórico de escuta"); } };
       return (alvo[nome] ??= tabela(nome));
@@ -363,5 +363,63 @@ describe("o disco que já passou, na mão do amigo", () => {
     await servico.view(amigo, as(segunda));
     expect(busca).toHaveBeenCalledTimes(1);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("a crítica e as revisitas", () => {
+  const as = (dayKey: string) => new Date(`${dayKey}T15:00:00Z`);
+  const saida = (dayKey: string, disco = primeiroRock) => ({ id: dayKey + disco.key, userId: amigo, dayKey, slot: 0, timezone: "UTC", albumKey: disco.key, genre: "rock", nextGenre: null, anunciado: null, pulado: null, devolvido: false, edition: edicao(disco), result: null, spotify: null, createdAt: agora, updatedAt: agora }) as unknown as Linha;
+  const critica = () => db.tabelas.classicReview[0];
+  beforeEach(() => {
+    vi.useFakeTimers({ now: as(dia), toFake: ["Date"] });
+    db.tabelas.classicDay = [saida(dia)];
+    db.tabelas.classicReview = [{ id: "r1", userId: amigo, albumKey: primeiroRock.key, rating: 3, comment: "na primeira, estranhei", familiaridade: "primeira", contexto: "no ônibus", createdAt: as(dia), updatedAt: as(dia) }];
+    db.tabelas.classicRevisita = [];
+  });
+
+  it("a crítica sem estrela aparece sem nota, no jornal e na estante", async () => {
+    db.tabelas.classicReview = [];
+    const servico = servicoDoAmigo();
+    expect(await servico.review(amigo, primeiroRock.key, { comment: "ainda na terceira faixa" })).toBe(true);
+    critica().createdAt = as(dia);
+    const folha = await servico.view(amigo, as(dia));
+    expect(folha.today.review).toEqual({ rating: null, comment: "ainda na terceira faixa", familiaridade: null, contexto: null, dia, revisavel: false, anteriores: [] });
+    expect(folha.month.days.at(-1)?.rating).toBeNull();
+    expect((await servico.estante(amigo, as(dia))).discos.find((d) => d.key === primeiroRock.key)).toMatchObject({ rating: null, comment: "ainda na terceira faixa" });
+  });
+  it("corrigir o texto não cria versão, nem noutro dia", async () => {
+    const servico = servicoDoAmigo();
+    await servico.review(amigo, primeiroRock.key, { rating: 4, comment: "corrigida" }, false, as("2026-12-20"));
+    expect(critica()).toMatchObject({ rating: 4, comment: "corrigida", createdAt: as(dia) });
+    expect(db.tabelas.classicRevisita).toEqual([]);
+  });
+  it("a crítica de uma volta guarda a de antes inteira, com o dia dela", async () => {
+    const servico = servicoDoAmigo(), depois = "2026-12-20";
+    vi.setSystemTime(as(depois));
+    expect(await servico.review(amigo, primeiroRock.key, { rating: 5, comment: "agora entendi" }, true, as(depois))).toBe(true);
+    expect(critica()).toMatchObject({ rating: 5, comment: "agora entendi", familiaridade: null, contexto: null });
+    const [folhaDoDia] = await servico.day(amigo, dia, as(depois));
+    expect(folhaDoDia.review).toMatchObject({ rating: 5, dia: depois, revisavel: false, anteriores: [{ rating: 3, comment: "na primeira, estranhei", familiaridade: "primeira", contexto: "no ônibus", dia }] });
+    // no mesmo dia, mandar de novo é correção: não empilha
+    await servico.review(amigo, primeiroRock.key, { rating: 5, comment: "agora entendi mesmo" }, true, as(depois));
+    expect(db.tabelas.classicRevisita).toHaveLength(1);
+    expect(critica().comment).toBe("agora entendi mesmo");
+  });
+  it("o placar que o dono vê do amigo segue sem texto, nota nem revisita", async () => {
+    db.tabelas.visitorInvite = [{ id: "convite", userId: "dono", guestUserId: amigo, guest: { classicCadernos: ["rock"] } }];
+    db.tabelas.classicRevisita = [{ id: "v1", userId: amigo, albumKey: primeiroRock.key, rating: 1, comment: "segredo", familiaridade: null, contexto: "em casa", escritaEm: as(dia) }];
+    const { classicoDosAmigos } = await import("./amigos");
+    const placar = await classicoDosAmigos("dono");
+    expect(Object.keys(placar.convite).sort()).toEqual(["cadernos", "dias", "inteiros", "ultimo"]);
+    expect(JSON.stringify(placar)).not.toMatch(/segredo|estranhei|ônibus|em casa|rating/);
+  });
+  it("o gancho só aparece depois que o outro disco saiu, e leva até a edição dele", async () => {
+    const disco = (key: string) => CLASSICS.find((album) => album.key === key)!;
+    db.tabelas.classicDay = [saida(dia, disco("ok-computer"))];
+    const servico = servicoDoAmigo();
+    expect((await servico.view(amigo, as(dia))).today.ganchos).toEqual([]);
+    db.tabelas.classicDay = [saida("2026-12-01", disco("the-bends")), saida("2026-12-02", disco("kid-a")), saida(dia, disco("ok-computer"))];
+    const { ganchos } = (await servico.view(amigo, as(dia))).today;
+    expect(ganchos.flatMap((g) => g.discos)).toContainEqual({ title: "Kid A", dayKey: "2026-12-02", slot: 0 });
   });
 });
