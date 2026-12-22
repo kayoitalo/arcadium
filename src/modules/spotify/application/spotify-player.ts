@@ -217,12 +217,31 @@ export async function spotifyPlayAlbum(userId: string, albumUri: string, positio
   }
   const offset = faixa ? { uri: faixa } : { position: Math.max(0, position) };
   const response = await call(userId, token, "/me/player/play", { method: "PUT", body: JSON.stringify({ context_uri: albumUri, offset, position_ms: 0 }) });
+  return desfecho(userId, response);
+}
+
+function desfecho(userId: string, response: Awaited<ReturnType<typeof call>>): PlayOutcome {
   if (!response) return "erro";
   if (response.ok) { playingCache.delete(userId); return "tocando"; }
   // sem Spotify aberto em lugar nenhum, o play não tem pra onde ir
   if (response.status === 404) return "sem-aparelho";
   if (response.status === 403) return "premium";
   return "erro";
+}
+
+/** Toca uma faixa de cada disco, em seguida: a fita do domingo. O disco que não abrir fica de fora. */
+export async function spotifyPlayFita(userId: string, itens: Array<{ uri: string; faixa: string; position: number }>): Promise<PlayOutcome> {
+  const token = await classicToken(userId);
+  if (!token) return "sem-permissao";
+  const achadas = await Promise.all(itens.map(async ({ uri, faixa, position }) => {
+    const tracks = await call(userId, token, `/albums/${encodeURIComponent(uri.split(":").pop() ?? "")}/tracks?limit=50`);
+    const payload = tracks?.ok ? await tracks.json().catch(() => null) : null;
+    return faixaNoDisco(payload, faixa) ?? (payload as { items?: Array<{ uri?: string }> } | null)?.items?.[position]?.uri ?? null;
+  }));
+  const uris = achadas.filter((uri): uri is string => uri !== null);
+  if (!uris.length) return "erro";
+  const response = await call(userId, token, "/me/player/play", { method: "PUT", body: JSON.stringify({ uris, position_ms: 0 }) });
+  return desfecho(userId, response);
 }
 
 /** Pausa o que toca no Spotify da pessoa: o visor do Clássico e a Sala param o disco daqui. */

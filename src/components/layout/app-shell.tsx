@@ -174,7 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       {amigo && (
         <p className={styles.visita} role="note">
-          <span className={styles.visitaMarca}>amigo</span> O Clássico aqui é teu{amigo.dono ? `, a convite de ${amigo.dono}` : ""}: o mesmo jornal, a mesma ordem de discos, e o placar só teu. Ouviu uma faixa? Marca "ouvi" no boletim.
+          <span className={styles.visitaMarca}>amigo</span> O Clássico aqui é teu{amigo.dono ? `, a convite de ${amigo.dono}` : ""}: o mesmo jornal, os mesmos discos, e a ordem e o placar só teus. Ouviu uma faixa? Marca "ouvi" no boletim.
         </p>
       )}
       <main className={styles.page}>{foraDoClassico ? null : children}</main>

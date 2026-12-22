@@ -46,6 +46,15 @@ export function windowOf(dayKey: string, timezone: string): { start: Date; end: 
 /** Quantos dias entre duas chaves (b - a). */
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
 
+/** Outro dia, `delta` dias depois (ou antes, negativo). */
+export const shiftDay = (dayKey: string, delta: number) => new Date(Date.parse(`${dayKey}T12:00:00Z`) + delta * DAY_MS).toISOString().slice(0, 10);
+
+/** O dia da semana de uma chave: 0 é domingo, 6 é sábado. */
+export const diaDaSemana = (dayKey: string) => new Date(`${dayKey}T12:00:00Z`).getUTCDay();
+
+/** A segunda-feira da semana desse dia; o domingo fecha a semana que passou. */
+export const segundaDa = (dayKey: string) => shiftDay(dayKey, -((diaDaSemana(dayKey) + 6) % 7));
+
 const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 

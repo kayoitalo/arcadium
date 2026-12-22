@@ -75,7 +75,7 @@ const HOUR = 60 * 60 * 1000;
 
 /**
  * O catálogo da Apple pro amigo: a edição quase sempre vem guardada da
- * jornada do dono (mesma ordem de discos); quando não vem, a busca é de
+ * jornada do dono (a estante é a mesma); quando não vem, a busca é de
  * graça e sem chave, mas tem um teto por convite pra ninguém gastar a cota
  * de chamadas do servidor.
  */

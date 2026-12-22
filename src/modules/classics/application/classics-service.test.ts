@@ -84,17 +84,17 @@ describe("outro disco", () => {
 describe("o disco do dia", () => {
   it("segue o caderno escolhido e não repete o que já saiu", () => {
     const history = [{ albumKey: "dirt", dayKey: "2026-12-01" }, { albumKey: "dark-side", dayKey: "2026-12-02" }];
-    const album = pickAlbum("rock", history, "rock");
+    const album = pickAlbum("rock", history, "rock", "2026-12-03");
     expect(album.genre).toBe("rock");
     expect(["dirt", "dark-side"]).not.toContain(album.key);
   });
   it("na mistura, não repete o gênero da véspera", () => {
-    expect(pickAlbum("mistura", [], "pop").genre).not.toBe("pop");
+    expect(pickAlbum("mistura", [], "pop", "2026-12-03").genre).not.toBe("pop");
   });
   it("acabou a estante: volta o que saiu há mais tempo", () => {
     const rock = CLASSICS.filter((a) => a.genre === "rock");
     const history = rock.map((a, i) => ({ albumKey: a.key, dayKey: `2026-11-${String(10 + i).padStart(2, "0")}` }));
-    expect(pickAlbum("rock", history, null).key).toBe(rock[0].key);
+    expect(pickAlbum("rock", history, null, "2027-12-01").key).toBe(rock[0].key);
   });
 });
 
@@ -178,7 +178,18 @@ describe("a sequência", () => {
     expect(sequencia(dias, "2026-12-09")).toBe(3);
     // hoje ainda sem nada não quebra
     expect(sequencia([...dias, { dayKey: "2026-12-10", heard: 0 }], "2026-12-10")).toBe(3);
-    expect(sequencia([{ dayKey: "2026-12-08", heard: 1 }], "2026-12-10")).toBe(0);
+    expect(sequencia([], "2026-12-10")).toBe(0);
+  });
+  it("domingo sem ouvir não quebra nem conta, e um dia perdido por semana é perdoado; o segundo zera", () => {
+    const ouviu = (...dias: number[]) => dias.map((d) => ({ dayKey: `2026-12-${String(d).padStart(2, "0")}`, heard: 1 }));
+    // 13 e 20 são domingos
+    expect(sequencia(ouviu(11, 12, 14, 15), "2026-12-15")).toBe(4);
+    expect(sequencia(ouviu(12, 13, 14), "2026-12-14")).toBe(3);
+    expect(sequencia(ouviu(14, 15, 17, 18), "2026-12-18")).toBe(4);
+    expect(sequencia(ouviu(14, 16, 18), "2026-12-18")).toBe(2);
+    // sábado e domingo sem ouvir: um perdão e um domingo
+    expect(sequencia(ouviu(17, 18, 21), "2026-12-21")).toBe(3);
+    expect(sequencia(ouviu(16, 17), "2026-12-20")).toBe(0);
   });
 });
 
@@ -447,13 +458,12 @@ describe("a estante e a sala", () => {
     expect(discos.find((d) => d.key === album.key)).toMatchObject({ faixas, why: album.why });
     vi.unstubAllEnvs();
   });
-  it("a fila são os próximos discos do calendário, ainda lacrados, começando pelo de amanhã", async () => {
+  it("na fila só tem o próximo disco, o que a folha já anuncia: o resto é surpresa", async () => {
     vi.stubEnv("LISTENBRAINZ_USERNAME", "");
     const rows = [linha({ dayKey: "2026-12-10", nextGenre: "rock" })];
     const service = await monta(rows);
     const fila = (await service.estante("u1", agora)).discos.filter((d) => d.lugar === "fila");
-    expect(fila.length).toBeGreaterThan(3);
-    expect(fila.length).toBeLessThanOrEqual(8);
+    expect(fila).toHaveLength(1);
     expect(fila[0].key).toBe(proximoDisco([{ albumKey: album.key, dayKey: "2026-12-10", heard: null }], "rock", album.genre, "2026-12-10").key);
     expect(fila.every((d) => d.state === null && d.dia === null && d.faixas === null && d.key !== album.key)).toBe(true);
     vi.unstubAllEnvs();

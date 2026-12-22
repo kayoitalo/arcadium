@@ -20,12 +20,14 @@ export function ChamadaDoClassico() {
   }, []);
   if (!view) return null;
   const { today } = view, capa = coverProxyUrl(today.edition?.artworkUrl);
+  // no domingo sem disco novo, a chamada é a da fita
+  const { chapeu, h } = view.domingo ? { chapeu: "domingo", h: "A *fita* da semana" } : today.headline;
   return (
-    <Link href="/classicos" className={styles.chamada} aria-label={`O Clássico de hoje: ${today.headline.h.replace(/\*/g, "")}. Ler o jornal.`}>
+    <Link href="/classicos" className={styles.chamada} aria-label={`O Clássico de hoje: ${h.replace(/\*/g, "")}. Ler o jornal.`}>
       {capa ? <img src={capa} alt="" className={styles.capa} width={52} height={52} /> : <span className={styles.capa} aria-hidden="true" />}
       <span className={styles.texto}>
-        <span className={styles.chapeu}>O Clássico · {today.headline.chapeu}</span>
-        <span className={styles.h}>{today.headline.h.split("*").map((parte, i) => (i % 2 ? <mark key={i}>{parte}</mark> : parte))}</span>
+        <span className={styles.chapeu}>O Clássico · {chapeu}</span>
+        <span className={styles.h}>{h.split("*").map((parte, i) => (i % 2 ? <mark key={i}>{parte}</mark> : parte))}</span>
       </span>
       <span className={styles.ler} aria-hidden="true">ler →</span>
     </Link>

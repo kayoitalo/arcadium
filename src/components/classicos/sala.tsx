@@ -62,7 +62,8 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
             return { ...atual, ed: { ...atual.ed, review: mesmo?.review ?? atual.ed.review } };
           }
           const ed = slot !== null && view.outra?.slot === slot ? view.outra : view.today;
-          return { ed, conta: view.spotify, passado: false };
+          // no domingo da fita a folha é a da última edição: a sala reouve ela
+          return { ed, conta: view.spotify, passado: Boolean(view.domingo) };
         });
       }
       setErro(null);

@@ -21,6 +21,8 @@ import { FotoDoDia, capaTipografica, carrega, folhaDe, type Fonte } from "./foto
 import { previsaoDoDia } from "@/modules/classics/domain/previsao";
 import { Ceu } from "./ceu";
 import { useNoAr } from "./no-spotify";
+import { Domingo } from "./domingo";
+import { FioDaSemana } from "./fio";
 import { Boletim } from "./boletim";
 import { CapaEstudio } from "./capa-estudio";
 import { CartaoMes, MESES, chaveDoMes, type Navega } from "./cartao-mes";
@@ -210,7 +212,9 @@ export function Jornal() {
 
   // a primeira folha da visita entra do jeito dela; as outras já estavam no monte, por baixo, inteiras.
   // Guarda a chave e o jeito dela; trocada a folha uma vez, nenhuma outra entra
-  const chave = mostrada ? `${antiga !== null ? "arq" : "hoje"}-${mostrada.today.dayKey}-${mostrada.today.slot}` : null;
+  // domingo sem disco novo: a folha é a fita da semana, a não ser que o leitor tenha aberto uma edição que passou
+  const domingo = !antiga && view?.domingo ? view.domingo : null;
+  const chave = domingo ? `domingo-${domingo.dayKey}` : mostrada ? `${antiga !== null ? "arq" : "hoje"}-${mostrada.today.dayKey}-${mostrada.today.slot}` : null;
   const [primeira, setPrimeira] = useState<{ chave: string; abertura: Abertura } | null>(null);
   if (chave && primeira === null) setPrimeira({ chave, abertura: espera ? "rasgo" : temVoo("jornal") ? "volta" : "prensa" });
   else if (chave && primeira && primeira.chave && chave !== primeira.chave) setPrimeira({ chave: "", abertura: "nenhuma" });
@@ -225,7 +229,9 @@ export function Jornal() {
   // Uma folha por edição: trocar de disco puxa a de cima e mostra a de baixo, sem herdar a festa da tacada da outra
   return <div className={`${styles.mesa} ${newsreader.variable}`}>
     {espera && <Espera erro={mostrada ? null : erro} chegou={espera === "rasga"} onRasgou={() => setEspera(null)} />}
-    <AnimatePresence initial={false}>{mostrada && <Folha key={chave} abertura={abertura} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} onRecarregar={recarregar}
+    <AnimatePresence initial={false}>{domingo && view ? <Domingo key={chave} view={mes ? { ...view, month: mes } : view} domingo={domingo} noite={noite} onEdicao={virarEdicao} onDisco={segunda} puxando={puxando} semSinal={erro !== null || view.liveDown}
+    onCadernos={amigo ? () => { setGuia("trocar"); topo(); } : undefined}
+    cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu, naoVirou }} /> : mostrada && <Folha key={chave} abertura={abertura} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} onRecarregar={recarregar}
     onOuvi={amigo ? ouvir : undefined} onCadernos={amigo ? () => { setGuia("trocar"); topo(); } : undefined}
     cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu, naoVirou }} />}</AnimatePresence>
   </div>;
@@ -581,9 +587,9 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
     `${quebras} ${quebras === 1 ? "quebra" : "quebras"}`, `${today.album.title}, ${today.album.artist}, ${today.album.year}`,
   ] : [
     vivo ? "" : today.progress.complete ? `${today.album.title} terminou` : "",
-    `Placar do dia: ${today.progress.heard.length} de ${tracks.length || "?"} faixas`, `Sequência: ${view.season.streak} ${view.season.streak === 1 ? "dia" : "dias"} seguidos`,
+    `Placar do dia: ${today.progress.heard.length} de ${tracks.length || "?"} faixas`, `Sequência: ${view.season.streak} ${view.season.streak === 1 ? "dia" : "dias"}`,
     ...(view.collections[0] ? [`${view.collections[0].name}: ${view.collections[0].complete} de ${view.collections[0].albums.length}`] : []),
-    `Amanhã nas bancas: ${view.tomorrow.title}`,
+    view.tomorrow.segunda ? "Amanhã: a fita da semana" : `Amanhã nas bancas: ${view.tomorrow.title}`,
   ];
   const partes = h.split("*");
   const style = { "--folha": papel, "--dobra": `${papelFisico.dobra}px` } as CSSProperties;
@@ -613,7 +619,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
             </div>
           </header>
           <div className={`${styles.datas} ${styles.caps}`} data-prensa="fio">
-            <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.slot > 0 && "2ª edição · "}{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{leitura && <button type="button" className={styles.edicao2} onClick={cal.onHoje}>voltar pra hoje</button>}{!leitura && !visita && today.progress.heard.length === 0 && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear}>{sorteando ? "sorteando…" : "outro disco"}</button>}{!visita && today.podeSegunda && <button type="button" className={styles.edicao2} disabled={puxando} onClick={onSegunda} title="Puxa pra hoje o disco de amanhã">{puxando ? "rodando…" : "2ª edição"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
+            <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.slot > 0 && "2ª edição · "}{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{leitura && <button type="button" className={styles.edicao2} onClick={cal.onHoje}>voltar pra hoje</button>}{!leitura && !visita && today.progress.heard.length === 0 && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear}>{sorteando ? "sorteando…" : "outro disco"}</button>}{!visita && today.podeSegunda && <button type="button" className={styles.edicao2} disabled={puxando} onClick={onSegunda} title={view.tomorrow.segunda ? "Puxa pra hoje o disco de segunda" : "Puxa pra hoje o disco de amanhã"}>{puxando ? "rodando…" : "2ª edição"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
           </div>
           <div className={styles.ticker} data-prensa="fio">
             {/* o último pedido falhou: a folha na tela é a da última vez que deu certo, e isso tem que estar escrito */}
@@ -675,6 +681,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
             </article>
 
             <aside className={styles.lateral} data-prensa="corpo">
+              {today.fio && <FioDaSemana fio={today.fio} soLer={visita} />}
               {onOuvi && !leitura && tracks.length > 0 && <section><h2>O que tu ouviu</h2>
                 <Ouvi tracks={tracks} ouvidas={heardSet} completo={today.progress.complete} onOuvi={onOuvi} />
               </section>}
@@ -688,7 +695,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
                   <div role="img" aria-label={`${quebras} ${quebras === 1 ? "quebra" : "quebras"}`}><span className={styles.g}><Conta value={quebras} de={parada ? quebras : 0} /></span><small>{quebras === 1 ? "quebra" : "quebras"}</small></div>
                 </div>
                 {!leitura && <div className={styles.temporada}>
-                  <div><Risquinhos dias={view.season.streak} hoje={today.progress.heard.length > 0} /><b>{view.season.streak}</b><span>{view.season.streak === 1 ? "dia seguido" : "dias seguidos"}</span></div>
+                  <div><Risquinhos dias={view.season.streak} hoje={today.progress.heard.length > 0} /><b>{view.season.streak}</b><span>{view.season.streak === 1 ? "dia na sequência" : "dias na sequência"}</span></div>
                   <div><b>{view.season.complete}</b><span>discos inteiros</span></div>
                   <div><b>{view.season.tacadas}</b><span>de uma tacada</span></div>
                 </div>}
@@ -708,15 +715,15 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
           <Pilha view={view} noite={noite} hojeQ={ouvido} onVer={onVer} onAbrir={cal.onAbrir} />
 
           <div className={styles.bancas}>
-            <p>Amanhã nas bancas: {view.tomorrow.title}, {view.tomorrow.artist}</p>
-            <div className={styles.grupo} role="group" aria-label="Caderno de amanhã">
-              <span className={styles.caps} style={{ color: "var(--cinza)" }}>caderno de amanhã</span>
+            <p>{view.tomorrow.segunda ? "Amanhã, a fita da semana. Disco novo, só na segunda." : <>Amanhã nas bancas: {view.tomorrow.title}, {view.tomorrow.artist}</>}</p>
+            <div className={styles.grupo} role="group" aria-label={view.tomorrow.segunda ? "Caderno de segunda" : "Caderno de amanhã"}>
+              <span className={styles.caps} style={{ color: "var(--cinza)" }}>{view.tomorrow.segunda ? "caderno de segunda" : "caderno de amanhã"}</span>
               {visita ? <span className={styles.fb} aria-current="true">{GENRE_LABEL[view.today.nextGenre]}</span>
                 : CLASSIC_GENRES.filter((g) => g === "mistura" || !view.cadernos?.length || view.cadernos.includes(g)).map((g) => <button key={g} type="button" className={styles.fb} aria-pressed={view.today.nextGenre === g} onClick={() => onGenre(g)}>{GENRE_LABEL[g]}</button>)}
               {onCadernos && <button type="button" className={styles.edicao2} onClick={onCadernos}>trocar os cadernos</button>}
             </div>
             {/* a 2ª edição é de hoje: fica numa caixa à parte do amanhã, e diz qual disco ela puxa */}
-            {!visita && today.podeSegunda && <div className={styles.segunda}><span><b>2ª edição de hoje.</b> {today.album.title} fechou: {view.tomorrow.title} não precisa esperar até amanhã.</span><button type="button" className={styles.fb} disabled={puxando} onClick={onSegunda}>{puxando ? "rodando…" : `rodar ${view.tomorrow.title} hoje`}</button></div>}
+            {!visita && today.podeSegunda && <div className={styles.segunda}><span><b>2ª edição de hoje.</b> {today.album.title} fechou: {view.tomorrow.title} não precisa esperar até {view.tomorrow.segunda ? "segunda" : "amanhã"}.</span><button type="button" className={styles.fb} disabled={puxando} onClick={onSegunda}>{puxando ? "rodando…" : `rodar ${view.tomorrow.title} hoje`}</button></div>}
           </div>
           </>}
         </div>

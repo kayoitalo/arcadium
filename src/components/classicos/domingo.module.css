@@ -1,0 +1,17 @@
+/* a folha do domingo: o mesmo papel, com a fita no lugar do disco */
+.cabeca { padding-bottom: 8px; border-bottom: 1px solid var(--preto); }
+.manchete { min-height: 0; }
+.manchete mark { padding: 0 .08em; background: #f3d31b; color: #161513; }
+.fita { list-style: none; margin: 22px 0 0; padding: 0; border-top: 3px solid var(--preto); }
+.fita li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid color-mix(in srgb, var(--preto) 25%, transparent); }
+.fita p { margin: 0; }
+.capa { display: block; width: 76px; aspect-ratio: 1; background: #2a2824 center / cover; }
+.capa:focus-visible { outline: 3px solid var(--preto); outline-offset: 3px; }
+.faixa { font-size: clamp(19px, 1.9vw, 25px); line-height: 1.05; font-variation-settings: "wdth" 74, "wght" 840; overflow-wrap: anywhere; }
+.fav { color: #b0892a; }
+.disco { font-size: 14.5px; line-height: 1.4; margin-top: 3px !important; }
+.porque { font-family: var(--texto); font-size: 15.5px; line-height: 1.35; color: var(--cinza); margin-top: 3px !important; }
+.tempo { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--cinza); }
+.tocar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 18px; font-size: 14px; }
+.soLeitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 480px) { .fita li { grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; } .capa { width: 60px; } }

@@ -21,6 +21,28 @@ export interface ClassicEdition {
 
 export type AlbumState = "tacada" | "inteiro" | { heard: number; total: number } | null;
 
+/**
+ * O fio da semana na folha: correndo, só a pista e quantos discos; fechado, o
+ * segredo inteiro. O que ainda corre nunca diz quais são os discos.
+ */
+export type FioNaFolha =
+  | { id: string; estado: "correndo"; pista: string; discos: number; /** O disco desta folha é o último: terminando ele, o segredo abre. */ fechaHoje: boolean }
+  | { id: string; estado: "fechado"; segredo: string; pista: string; fecho: string; discos: Array<{ albumKey: string; title: string; artist: string; artworkUrl: string | null; dayKey: string | null }> };
+
+/** A folha do domingo: sem disco novo, a fita com uma faixa de cada disco da semana. */
+export interface DomingoDaFita {
+  dayKey: string; date: string;
+  /** Primeiro os discos do fio que fechou, lado a lado; depois os soltos. */
+  fita: Array<{
+    dayKey: string; slot: number; albumKey: string; title: string; artist: string; artworkUrl: string | null;
+    faixa: { i: number; nome: string; durationSec: number }; porque: string | null; favorita: boolean; doFio: boolean;
+  }>;
+  /** Os segredos que abriram nesta semana. */
+  fios: Array<Extract<FioNaFolha, { estado: "fechado" }>>;
+  /** Dá pra tocar a fita inteira no Spotify da pessoa. */
+  toca: boolean;
+}
+
 export interface ClassicsView {
   today: {
     dayKey: string; date: string; editionNo: number;
@@ -45,14 +67,19 @@ export interface ClassicsView {
     favoritas: Favorita[];
     /** As imagens da edição original no Cover Art Archive: verso, selo e a parte de dentro da capa dupla. */
     originais: EdicaoOriginal | null;
+    /** O fio da semana, quando este dia tem um correndo ou foi o que fechou. */
+    fio: FioNaFolha | null;
   };
+  /** No domingo sem disco novo; aí `today` é a última edição da semana, só pra ler. */
+  domingo: DomingoDaFita | null;
   /** A outra edição do dia: com a 2ª na folha, a 1ª, pra alternar entre os dois discos. */
   outra: ClassicsView["today"] | null;
   month: ClassicMonth;
   season: { streak: number; complete: number; tacadas: number };
   collections: Array<{ key: string; shelf: CollectionShelf; name: string; pct: number; complete: number; albums: Array<{ key: string; title: string; artworkUrl: string | null; state: AlbumState }> }>;
   past: Array<{ dayKey: string; slot: number; day: number; editionNo: number; albumKey: string; title: string; artworkUrl: string | null; headline: string; state: AlbumState; progress: number; rating: number | null }>;
-  tomorrow: { genre: ClassicGenre; label: string; title: string; artist: string };
+  /** O próximo disco; com `segunda`, amanhã é o domingo da fita e ele só sai na segunda. */
+  tomorrow: { genre: ClassicGenre; label: string; title: string; artist: string; segunda: boolean };
   updatedAt: string;
   /** O provedor não respondeu nesta leitura: a folha mostra só o que o banco já tinha. */
   liveDown: boolean;

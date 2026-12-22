@@ -54,7 +54,7 @@ export function desenhaCartao(dst: HTMLCanvasElement, view: ClassicsView, papel:
   if (today.progress.complete) foto.hojeAlta(345, 0); foto.hoje(345, 0.5);
   pinta(x, fw, fh, foto.baixa, 0.5 + 0.5 * q, today.progress.complete ? 1 : 0, papel, foto.alta); x.restore();
   const cx0 = M + fw + 36, nT = Math.round(Math.min(96, (fh / 3) * 0.62));
-  const linhaPl: Array<[string, string]> = [[`${today.progress.heard.length}/${today.edition?.tracks.length ?? 0}`, "faixas"], [`${Math.floor(feito / 60)}'`, "minutos"], [String(view.season.streak), view.season.streak === 1 ? "dia seguido" : "dias seguidos"]];
+  const linhaPl: Array<[string, string]> = [[`${today.progress.heard.length}/${today.edition?.tracks.length ?? 0}`, "faixas"], [`${Math.floor(feito / 60)}'`, "minutos"], [String(view.season.streak), view.season.streak === 1 ? "dia na sequência" : "dias na sequência"]];
   linhaPl.forEach(([n, r], i) => { const yy = fy + i * (fh / 3); fonte(900, nT, "extra-condensed"); x.textAlign = "left"; x.fillText(n, cx0, yy + nT * 0.82); fonte(700, 19); esp("3px"); x.fillText(r.toUpperCase(), cx0, yy + nT * 0.82 + 30); esp("0px"); if (i < 2) x.fillRect(cx0, yy + fh / 3 - 12, W - M - cx0, 1.5); });
   x.fillRect(M, H - 110, W - 2 * M, 3);
   fonte(880, 44, "condensed"); x.textAlign = "left"; x.fillText("arcadium", M, H - 52); fonte(500, 22); x.textAlign = "right"; x.fillText("o jornal da tua jornada", W - M, H - 58);

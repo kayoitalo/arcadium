@@ -3,7 +3,7 @@ import { authorizeApi } from "@/lib/security/api-auth";
 import { json, fail, serverError } from "@/lib/http/api";
 import { ClassicsService } from "@/modules/classics/application/classics-service";
 import { isDayKey } from "@/modules/classics/domain/calendar";
-import { spotifyPause, spotifyPlayAlbum, spotifySaveAlbum } from "@/modules/spotify/application/spotify-player";
+import { spotifyPause, spotifyPlayAlbum, spotifyPlayFita, spotifySaveAlbum } from "@/modules/spotify/application/spotify-player";
 
 export const dynamic = "force-dynamic";
 const dia = z.string().refine(isDayKey).optional();
@@ -11,6 +11,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("PLAY"), slot: z.number().int().min(0).max(9).optional(), position: z.number().int().min(0).max(99).optional(), dia }).strict(),
   z.object({ action: z.literal("SAVE"), slot: z.number().int().min(0).max(9).optional(), dia }).strict(),
   z.object({ action: z.literal("PAUSE") }).strict(),
+  z.object({ action: z.literal("FITA") }).strict(),
 ]);
 
 /**
@@ -43,6 +44,10 @@ export async function POST(request: Request) {
   if (!parsed.success) return fail("Pedido inválido.", 400);
   try {
     if (parsed.data.action === "PAUSE") return json({ outcome: await spotifyPause(access.userId) });
+    if (parsed.data.action === "FITA") {
+      const fita = await new ClassicsService().fitaNoSpotify(access.userId);
+      return fita.length ? json({ outcome: await spotifyPlayFita(access.userId, fita) }) : fail("A fita não está no Spotify.", 404);
+    }
     const disco = await new ClassicsService().discoNoSpotify(access.userId, parsed.data.slot, new Date(), parsed.data.dia);
     if (!disco) return fail("Esse disco não está no Spotify.", 404);
     if (parsed.data.action === "PLAY") return json({ outcome: await spotifyPlayAlbum(access.userId, disco.uri, parsed.data.position ?? 0, disco.faixas[parsed.data.position ?? 0]), url: disco.url });

@@ -27,7 +27,7 @@ export default async function VisitPage({ params }: { params: Promise<{ token: s
             <>
               <h2 id="visit-title" className={styles.entryTitle}>{amigo.nome ? `${amigo.nome}, ` : ""}{owner ? `${owner} te chamou pro Clássico.` : "te chamaram pro Clássico."}</h2>
               <p className={styles.status}>
-                Um disco por dia, ouvido do começo ao fim, contado num jornal. O teu Clássico é teu: os mesmos discos, na mesma ordem, e o placar só teu. Na entrada tu escolhe os estilos que topa.
+                Um disco por dia, de segunda a sábado, ouvido do começo ao fim, contado num jornal. O teu Clássico é teu: os mesmos discos, com a ordem e o placar só teus. Na entrada tu escolhe os estilos que topa.
               </p>
               <VisitEntry token={token} label="abrir o meu clássico" />
               <p className={styles.privateNote}>Quem te convidou não vê tuas notas nem tuas críticas, só quantos discos tu já ouviu. Guarda este link: é por ele que tu volta.</p>

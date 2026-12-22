@@ -2,10 +2,9 @@ import { CLASSICS, GENRE_LABEL, type AlbumGenre } from "./catalog";
 
 /**
  * O guia de entrada do Clássico, pra quem chega por convite e não quer surfar
- * todo estilo: cada caderno com uma linha do que ele é e os primeiros discos
- * que saem nele, na ordem da estante. A ordem do guia é a sugestão de por
- * onde entrar: do que mais gente já conhece de ouvido ao que pede mais
- * paciência ou gosto formado. Escrito à mão, sem IA.
+ * todo estilo: cada caderno com uma linha do que ele é e três discos dele. A
+ * ordem do guia é a sugestão de por onde entrar: do que mais gente já conhece
+ * de ouvido ao que pede mais paciência ou gosto formado. Escrito à mão, sem IA.
  */
 export const ORDEM_DO_GUIA: readonly AlbumGenre[] = ["pop", "soul", "rock", "brasil", "rap", "eletronica", "folk", "jazz", "mundo", "metal"];
 
@@ -32,7 +31,7 @@ export interface CadernoDoGuia {
   label: string;
   linha: string;
   discos: number;
-  /** Os primeiros discos que saem neste caderno, na ordem em que saem. */
+  /** Três discos do caderno, os primeiros da estante, de exemplo. */
   primeiros: Array<{ key: string; title: string; artist: string; year: number }>;
 }
 

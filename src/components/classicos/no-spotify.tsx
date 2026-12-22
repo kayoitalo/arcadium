@@ -59,8 +59,8 @@ export const PLAY_TEXTO: Record<string, string> = {
   erro: "o Spotify não respondeu agora",
 };
 
-/** Pede ao Spotify da pessoa: tocar o disco a partir de uma faixa, parar, ou guardar na biblioteca. `dia` é um disco que já passou, reouvido na sala. */
-export async function pedeAoSpotify(pedido: { action: "PLAY"; slot: number; position: number; dia?: string } | { action: "PAUSE" } | { action: "SAVE"; slot: number; dia?: string }): Promise<{ outcome?: string; saved?: boolean } | null> {
+/** Pede ao Spotify da pessoa: tocar o disco a partir de uma faixa, tocar a fita do domingo, parar, ou guardar na biblioteca. `dia` é um disco que já passou, reouvido na sala. */
+export async function pedeAoSpotify(pedido: { action: "PLAY"; slot: number; position: number; dia?: string } | { action: "PAUSE" } | { action: "FITA" } | { action: "SAVE"; slot: number; dia?: string }): Promise<{ outcome?: string; saved?: boolean } | null> {
   try {
     const response = await privateFetch("/api/classics/spotify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pedido) });
     return (await response.json().catch(() => null)) as { outcome?: string; saved?: boolean } | null;

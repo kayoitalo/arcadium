@@ -3,7 +3,9 @@
  * a sequência de dias e o corte das faixas-bônus. Tudo puro, sem banco.
  */
 import { CLASSICS, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre } from "./catalog";
-import { daysBetween } from "./calendar";
+import { daysBetween, diaDaSemana, shiftDay } from "./calendar";
+import { fioCorrendo, fiosDoLeitor } from "./fios";
+import { discoDaSemana } from "./semana";
 import type { ClassicTrack, Listen } from "./progress";
 
 /** Quantos dias um disco que ficou na banca espera pra ganhar a segunda chance. */
@@ -35,21 +37,44 @@ export function repescagens(history: PickHistory[], todayKey: string): string[] 
     .sort(([, x], [, y]) => x[0].dayKey.localeCompare(y[0].dayKey)).map(([key]) => key);
 }
 
+/** Um disco saiu na semana antes deste domingo? Então o domingo é da fita, sem disco novo. Quem chega ou volta num domingo ganha disco. */
+export function domingoDaFita(history: Array<{ dayKey: string }>, dayKey: string): boolean {
+  return diaDaSemana(dayKey) === 0 && history.some((row) => row.dayKey < dayKey && daysBetween(row.dayKey, dayKey) < 7);
+}
+
 /**
- * O próximo disco do caderno. Primeiro a repescagem, o disco que ficou na
- * banca há uma semana; depois o primeiro que ainda não saiu. Na mistura, sem
- * repetir o caderno da véspera. Acabou a estante, volta o mais antigo.
+ * O próximo disco do caderno. Primeiro o fio da semana, quando é a vez dele;
+ * depois a repescagem, o disco que ficou na banca há uma semana; depois um que
+ * ainda não saiu: no caderno pedido, o primeiro da estante; na mistura, o que
+ * cabe melhor no dia (ver semana.ts), sem repetir o caderno da véspera.
+ * Acabou a estante, volta o mais antigo.
  */
-export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousGenre: string | null, todayKey?: string, cadernos: readonly AlbumGenre[] = []): ClassicAlbum {
+export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousGenre: string | null, todayKey: string, cadernos: readonly AlbumGenre[] = []): ClassicAlbum {
   const pool = poolDe(genre, cadernos);
   genre = noCaderno(genre, cadernos);
   const lastUsed = new Map<string, string>();
   for (const row of history) if ((lastUsed.get(row.albumKey) ?? "") < row.dayKey) lastUsed.set(row.albumKey, row.dayKey);
   const fresh = pool.filter((album) => !lastUsed.has(album.key));
-  const segunda = todayKey ? repescagens(history, todayKey).map(classicByKey).filter((album): album is ClassicAlbum => !!album && pool.includes(album)) : [];
-  const rest = fresh.length ? fresh : [...pool].sort((x, y) => (lastUsed.get(x.key) ?? "").localeCompare(lastUsed.get(y.key) ?? ""));
-  const candidates = [...segunda, ...rest];
-  return (genre === "mistura" && candidates.find((album) => album.genre !== previousGenre)) || candidates[0];
+  const segunda = repescagens(history, todayKey).map(classicByKey).filter((album): album is ClassicAlbum => !!album && pool.includes(album));
+  const deOutro = (albums: ClassicAlbum[]) => (genre === "mistura" ? albums.find((album) => album.genre !== previousGenre) : albums[0]);
+  if (!fresh.length) {
+    const antigos = [...segunda, ...[...pool].sort((x, y) => (lastUsed.get(x.key) ?? "").localeCompare(lastUsed.get(y.key) ?? ""))];
+    return deOutro(antigos) ?? antigos[0];
+  }
+  const fios = fiosDoLeitor(cadernos);
+  if (genre !== "mistura") {
+    // o leitor mandou no caderno: o fio só entra se tiver disco dele; os fios que ainda não saíram ficam guardados
+    const doFio = fioCorrendo(fios, lastUsed, todayKey)?.faltam.map(classicByKey).find((album) => album?.genre === genre);
+    const guardados = new Set(fios.flatMap((fio) => fio.discos));
+    return doFio ?? segunda[0] ?? fresh.find((album) => !guardados.has(album.key)) ?? fresh[0];
+  }
+  return discoDaSemana({ fresh, pool, fios, lastUsed, history, todayKey, previousGenre, repescado: deOutro(segunda) ?? null });
+}
+
+/** O dia do próximo disco: amanhã, ou segunda quando amanhã é o domingo da fita. */
+export function proximoDia(history: Array<{ dayKey: string }>, todayKey: string): string {
+  const amanha = shiftDay(todayKey, 1);
+  return domingoDaFita(history, amanha) ? shiftDay(todayKey, 2) : amanha;
 }
 
 /**
@@ -57,14 +82,25 @@ export function pickAlbum(genre: ClassicGenre, history: PickHistory[], previousG
  * a 2ª edição puxa pra hoje, então o leitor leva exatamente o que viu.
  */
 export function proximoDisco(history: PickHistory[], nextGenre: ClassicGenre, currentGenre: string | null, todayKey: string, cadernos: readonly AlbumGenre[] = []): ClassicAlbum {
-  return pickAlbum(nextGenre, history, currentGenre, shiftDay(todayKey, 1), cadernos);
+  return pickAlbum(nextGenre, history, currentGenre, proximoDia(history, todayKey), cadernos);
 }
 
-/** A sequência: dias seguidos com algum disco começado, contando a 2ª edição; hoje ainda sem nada não quebra. */
+/**
+ * A sequência: os dias com algum disco começado, contando a 2ª edição. Hoje
+ * ainda sem nada não quebra, domingo sem ouvir também não, e um dia perdido
+ * por semana é perdoado (não conta, mas não zera); o segundo zera.
+ */
 export function sequencia(days: Array<{ dayKey: string; heard: number }>, todayKey: string): number {
   const heardOn = new Set(days.filter((day) => day.heard > 0).map((day) => day.dayKey));
-  let streak = 0, cursor = heardOn.has(todayKey) ? todayKey : shiftDay(todayKey, -1);
-  while (heardOn.has(cursor)) { streak++; cursor = shiftDay(cursor, -1); }
+  const primeiro = [...heardOn].sort()[0];
+  if (!primeiro) return 0;
+  let streak = 0, perdoado: string | null = null;
+  for (let cursor = heardOn.has(todayKey) ? todayKey : shiftDay(todayKey, -1); cursor >= primeiro; cursor = shiftDay(cursor, -1)) {
+    if (heardOn.has(cursor)) { streak++; continue; }
+    if (diaDaSemana(cursor) === 0) continue;
+    if (perdoado !== null && daysBetween(cursor, perdoado) < 7) break;
+    perdoado = cursor;
+  }
   return streak;
 }
 
@@ -98,8 +134,4 @@ export function originalTracks(tracks: Array<{ trackName: string; disc: number; 
   // numa reedição ("Deluxe", "Expanded") o que passa do original é extra; no título original, só um exagero é
   if (kept.length > (reissue ? expected : expected + 2)) kept = kept.slice(0, expected);
   return kept.map((track) => ({ name: track.trackName, durationSec: Math.round((track.durationMs ?? 240_000) / 1000) }));
-}
-
-export function shiftDay(dayKey: string, delta: number) {
-  return new Date(Date.parse(`${dayKey}T12:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
 }

@@ -18,7 +18,8 @@ export function Masthead() {
   const ref = useRef<HTMLHeadingElement>(null), t = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const mh = ref.current, span = t.current; if (!mh || !span) return;
-    const mede = () => { mh.style.fontSize = "100px"; const w = span.getBoundingClientRect().width, W = mh.clientWidth; mh.style.fontSize = `${Math.min(150, ((100 * W) / Math.max(w, 1)) * 0.97).toFixed(1)}px`; };
+    // a conta parte do tamanho que está na tela: com "reduzir movimento", trocar o tamanho pra medir vira transição e a medida lê o antigo
+    const mede = () => { const agora = parseFloat(getComputedStyle(mh).fontSize), w = span.getBoundingClientRect().width, W = mh.clientWidth; mh.style.fontSize = `${Math.min(150, ((agora * W) / Math.max(w, 1)) * 0.97).toFixed(1)}px`; };
     mede(); void document.fonts?.ready.then(mede);
     const ro = new ResizeObserver(mede); ro.observe(mh);
     return () => ro.disconnect();
