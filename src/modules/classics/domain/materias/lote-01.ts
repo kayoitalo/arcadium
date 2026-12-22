@@ -109,7 +109,7 @@ export const LOTE_01: Record<string, Materia> = {
     ],
     curiosidades: [
       "O trompete no fim de Life's a Bitch é tocado por Olu Dara, pai de Nas, músico de jazz.",
-      "It Ain't Hard to Tell usa um trecho de Human Nature, de Michael Jackson. Se tu ouviu Thriller ontem, vai reconhecer.",
+      "It Ain't Hard to Tell usa um trecho de Human Nature, de Michael Jackson. Quem conhece Thriller reconhece na hora.",
       "O menino da capa é Nas aos sete anos, sobreposto a uma foto de Queensbridge.",
       "The World Is Yours tira o título de Scarface, do letreiro que o personagem de Al Pacino vê no céu.",
     ],

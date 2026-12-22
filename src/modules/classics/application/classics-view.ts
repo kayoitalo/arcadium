@@ -28,6 +28,8 @@ export interface ClassicsView {
     slot: number;
     /** O disco do dia fechou e a 2ª edição ainda não saiu: dá pra puxar o de amanhã pra hoje. */
     podeSegunda: boolean;
+    /** Ainda não começou e o leitor não trocou hoje: dá pra pedir outro disco. */
+    podeTrocar: boolean;
     album: { key: string; title: string; artist: string; year: number; genre: string; genreKey: AlbumGenre; why: string };
     edition: ClassicEdition | null;
     progress: DayProgress;
@@ -82,8 +84,8 @@ export interface ClassicMonth {
 
 /**
  * A estante do leitor: cada disco que já saiu no jornal, com o melhor estado
- * que ele chegou, a nota e a crítica; o de hoje; e a fila, os próximos discos
- * do calendário, ainda no celofane.
+ * que ele chegou, a nota e a crítica; o de hoje; e o de amanhã, já anunciado,
+ * ainda no celofane. O resto da fila não aparece: é surpresa.
  */
 export interface ClassicEstante {
   hoje: string;

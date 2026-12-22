@@ -101,7 +101,7 @@ export function Jornal() {
     void carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "GENRE", genre }) });
   }, [carregar]);
 
-  // outro disco hoje: o servidor só troca se o de hoje ainda não começou
+  // outro disco hoje: uma vez por dia, e o servidor só troca se o de hoje ainda não começou
   const [sorteando, setSorteando] = useState(false);
   const sortear = useCallback(async () => {
     setSorteando(true);
@@ -218,7 +218,7 @@ export function Jornal() {
   if (mostrada && espera === "tela") setEspera("rasga");
   const abertura: Abertura = chave && primeira?.chave === chave ? primeira.abertura : "nenhuma";
 
-  if (amigo && guia) return <Guia dono={amigo.dono} primeiraVez={guia === "entrada"} onFechar={guia === "trocar" ? () => setGuia(null) : undefined}
+  if (amigo && guia) return <Guia primeiraVez={guia === "entrada"} onFechar={guia === "trocar" ? () => setGuia(null) : undefined}
     onPronto={() => { setGuia(null); setView(null); setEspera("tela"); setPrimeira(null); void carregar(); router.refresh(); topo(); }} />;
   const leitura = antiga !== null;
   // a mesa: a espera escura enquanto o jornal não sai; depois, a folha de cima do monte.
@@ -613,7 +613,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
             </div>
           </header>
           <div className={`${styles.datas} ${styles.caps}`} data-prensa="fio">
-            <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.slot > 0 && "2ª edição · "}{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{leitura && <button type="button" className={styles.edicao2} onClick={cal.onHoje}>voltar pra hoje</button>}{!leitura && !visita && today.progress.heard.length === 0 && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear}>{sorteando ? "sorteando…" : "outro disco"}</button>}{!visita && today.podeSegunda && <button type="button" className={styles.edicao2} disabled={puxando} onClick={onSegunda} title="Puxa pra hoje o disco de amanhã">{puxando ? "rodando…" : "2ª edição"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
+            <span><span className={styles.soCel}>Edição nº {today.editionNo} · </span>{today.slot > 0 && "2ª edição · "}{today.date}</span><span>Preço: {Math.max(1, Math.round(total / 60))} minutos</span>{leitura && <button type="button" className={styles.edicao2} onClick={cal.onHoje}>voltar pra hoje</button>}{!leitura && !visita && today.podeTrocar && <button type="button" className={styles.edicao2} disabled={sorteando} onClick={onSortear} title="Uma troca por dia. O disco trocado descansa um mês antes de voltar pra fila">{sorteando ? "sorteando…" : "outro disco"}</button>}{!visita && today.podeSegunda && <button type="button" className={styles.edicao2} disabled={puxando} onClick={onSegunda} title="Puxa pra hoje o disco de amanhã">{puxando ? "rodando…" : "2ª edição"}</button>}<button type="button" className={styles.edicao2} aria-pressed={noite} onClick={onEdicao}>{noite ? "edição do dia" : "edição da noite"}</button>
           </div>
           <div className={styles.ticker} data-prensa="fio">
             {/* o último pedido falhou: a folha na tela é a da última vez que deu certo, e isso tem que estar escrito */}

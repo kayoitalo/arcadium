@@ -71,6 +71,10 @@ model ClassicDay {
   genre       String
   /// O caderno pedido pra amanhã
   nextGenre   String?
+  /// O disco que esta edição anunciou pra amanhã: é ele que sai, amanhã ou na 2ª edição. Nulo só nas edições de antes desta coluna.
+  anunciado   String?
+  /// O disco que o leitor trocou por este com "outro disco": um por dia, e o trocado descansa um mês
+  pulado      String?
   /// A edição do catálogo usada pra contar: faixas, durações, capa
   edition     Json?
   storyStatus String?

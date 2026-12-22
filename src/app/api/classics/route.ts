@@ -39,7 +39,7 @@ const guiaPrimeiro = () => fail("Escolhe os cadernos no guia antes do primeiro d
 /**
  * O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores.
  * Com `?mes=AAAA-MM`, outro mês do calendário; com `?dia=AAAA-MM-DD`, as edições daquele dia, pra ler de novo;
- * com `?estante`, a estante do leitor e a fila dos próximos discos.
+ * com `?estante`, a estante do leitor, com o disco de amanhã lacrado.
  */
 export async function GET(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Escolher o caderno de amanhã, sortear outro disco pra hoje (antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou), dar nota a um disco ou marcar uma faixa favorita. */
+/** Escolher o caderno de amanhã, sortear outro disco pra hoje (uma vez, antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou), dar nota a um disco ou marcar uma faixa favorita. */
 export async function POST(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = body.safeParse(await request.json().catch(() => null));

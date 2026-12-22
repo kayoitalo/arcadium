@@ -15,6 +15,7 @@ function bate(row: Linha, where: Record<string, unknown> = {}): boolean {
     if (key === "NOT") return !bate(row, cond as Record<string, unknown>);
     if (key.includes("_")) return bate(row, cond as Record<string, unknown>); // chave composta: userId_dayKey_slot
     const value = row[key];
+    if (cond === null) return value === null || value === undefined;
     if (cond && typeof cond === "object" && !(cond instanceof Date)) {
       const c = cond as Record<string, unknown>;
       if ("equals" in c) return c.equals === Prisma.DbNull ? value === null || value === undefined : value === c.equals;
@@ -31,6 +32,8 @@ const ordena = (rows: Linha[], orderBy?: unknown) => {
   const regras = (Array.isArray(orderBy) ? orderBy : orderBy ? [orderBy] : []) as Array<Record<string, "asc" | "desc">>;
   return [...rows].sort((x, y) => { for (const regra of regras) for (const [k, dir] of Object.entries(regra)) { const a = x[k] as string, b = y[k] as string; if (a !== b) return (a < b ? -1 : 1) * (dir === "desc" ? -1 : 1); } return 0; });
 };
+/** O JSON nulo do Prisma volta do banco como null. */
+const doBanco = (data: Record<string, unknown>) => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === Prisma.DbNull ? null : v]));
 function tabela(nome: string) {
   const rows = () => (db.tabelas[nome] ??= []);
   let seq = 0;
@@ -40,10 +43,10 @@ function tabela(nome: string) {
     findUnique: async ({ where }: { where: Record<string, unknown> }) => rows().find((row) => bate(row, where)) ?? null,
     findUniqueOrThrow: async ({ where }: { where: Record<string, unknown> }) => rows().find((row) => bate(row, where))!,
     count: async ({ where }: { where?: Record<string, unknown> } = {}) => rows().filter((row) => bate(row, where)).length,
-    create: async ({ data }: { data: Record<string, unknown> }) => { const row = { id: `${nome}-${++seq}`, result: null, edition: null, spotify: null, createdAt: new Date(), updatedAt: new Date(), ...data } as Linha; rows().push(row); return row; },
+    create: async ({ data }: { data: Record<string, unknown> }) => { const row = { id: `${nome}-${++seq}`, slot: 0, nextGenre: null, anunciado: null, pulado: null, result: null, edition: null, spotify: null, createdAt: new Date(), updatedAt: new Date(), ...data } as Linha; rows().push(row); return row; },
     createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => { for (const item of data) rows().push({ id: `${nome}-${++seq}`, createdAt: new Date(), ...item } as Linha); return { count: data.length }; },
-    update: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => { const row = rows().find((r) => bate(r, where))!; Object.assign(row, data, { updatedAt: new Date() }); return row; },
-    updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => { const hit = rows().filter((r) => bate(r, where)); for (const row of hit) Object.assign(row, data, { updatedAt: new Date(Date.now() + 1) }); return { count: hit.length }; },
+    update: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => { const row = rows().find((r) => bate(r, where))!; Object.assign(row, doBanco(data), { updatedAt: new Date() }); return row; },
+    updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => { const hit = rows().filter((r) => bate(r, where)); for (const row of hit) Object.assign(row, doBanco(data), { updatedAt: new Date(Date.now() + 1) }); return { count: hit.length }; },
     deleteMany: async ({ where }: { where: Record<string, unknown> }) => { const antes = rows().length; db.tabelas[nome] = rows().filter((r) => !bate(r, where)); return { count: antes - db.tabelas[nome].length }; },
     upsert: async () => ({}),
   };
@@ -88,7 +91,7 @@ const edicao = (album = primeiroRock) => ({ collectionId: "1", albumName: album.
   tracks: [{ name: "Faixa A", durationSec: 200 }, { name: "Faixa B", durationSec: 300 }, { name: "Faixa C", durationSec: 100 }] });
 
 describe("os cadernos do amigo", () => {
-  it("a mistura sorteia só entre os cadernos escolhidos, na mesma ordem da estante do dono", () => {
+  it("a mistura sorteia só entre os cadernos escolhidos, e cada um começa pelo primeiro da estante", () => {
     const soRock = pickAlbum("mistura", [], null, dia, ["rock"]);
     expect(soRock.key).toBe(primeiroRock.key);
     const dois = pickAlbum("mistura", [], "rock", dia, ["rock", "soul"]);
@@ -99,15 +102,20 @@ describe("os cadernos do amigo", () => {
     expect(noCaderno("metal", ["rock"])).toBe("mistura");
     expect(noCaderno("metal", [])).toBe("metal");
     expect(pickAlbum("metal", [], null, dia, ["folk"]).genre).toBe("folk");
-    expect(sortear("metal", new Set(), () => 0, ["jazz"])?.genre).toBe("jazz");
+    expect(sortear("metal", [], { todayKey: dia, cadernos: ["jazz"], random: () => 0 })?.genre).toBe("jazz");
   });
-  it("o guia cobre todos os cadernos, uma vez, com os primeiros discos de cada um", () => {
+  it("o guia cobre todos os cadernos, uma vez, com artistas que estão nele e nunca os três primeiros discos", () => {
     expect(new Set(ORDEM_DO_GUIA).size).toBe(10);
     const cadernos = guia();
     expect(cadernos.map((c) => c.ordem)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     for (const caderno of cadernos) {
       expect(caderno.discos).toBeGreaterThan(0);
-      expect(caderno.primeiros[0].key).toBe(CLASSICS.find((album) => album.genre === caderno.genre)!.key);
+      const artistas = CLASSICS.filter((album) => album.genre === caderno.genre).map((album) => album.artist);
+      expect(caderno.referencias).toHaveLength(3);
+      for (const nome of caderno.referencias) {
+        expect(artistas, `${nome} em ${caderno.label}`).toContain(nome);
+        expect(artistas.slice(0, 3), `${nome} sai logo em ${caderno.label}`).not.toContain(nome);
+      }
     }
     expect(cadernosValidos(["jazz", "mistura", "rock", "rock", "nada"])).toEqual(["rock", "jazz"]);
   });
@@ -184,5 +192,104 @@ describe("a folha do amigo", () => {
     expect(await servicoDoAmigo().chooseGenre(amigo, "metal")).toBe(false);
     expect(await servicoDoAmigo().chooseGenre(amigo, "rock")).toBe(true);
     expect(db.tabelas.classicDay[0].nextGenre).toBe("rock");
+  });
+});
+
+/*
+ * O anúncio de amanhã, com o serviço de verdade contra o banco em memória. A
+ * fila é a mesma pro dono e pro amigo; aqui é o amigo porque o "ouvi" fecha o
+ * disco sem histórico de escuta.
+ */
+describe("o disco anunciado é o que sai", () => {
+  const todos = [...ORDEM_DO_GUIA];
+  const as = (dayKey: string) => new Date(`${dayKey}T15:00:00Z`);
+  const doDia = (dayKey: string, slot = 0) => db.tabelas.classicDay.find((row) => row.userId === amigo && row.dayKey === dayKey && row.slot === slot)!;
+  const abre = async (dayKey: string) => { vi.setSystemTime(as(dayKey)); return servicoDoAmigo().view(amigo, as(dayKey)); };
+  const chave = (titulo: string) => CLASSICS.find((album) => album.title === titulo)!.key;
+  beforeEach(() => {
+    vi.useFakeTimers({ now: agora, toFake: ["Date"] });
+    db.tabelas.user[0].classicCadernos = todos;
+    db.tabelas.classicDay = [];
+  });
+
+  it("no dia seguinte, e também depois de dias sem abrir, quando a repescagem já estaria na vez", async () => {
+    const hoje = await abre("2026-12-10");
+    const amanha = await abre("2026-12-11");
+    expect(amanha.today.album.title).toBe(hoje.tomorrow.title);
+    // ninguém ouviu nada: dez dias depois os dois já seriam repescagem, mas o prometido sai primeiro
+    const volta = await abre("2026-12-21");
+    expect(volta.today.album.title).toBe(amanha.tomorrow.title);
+    expect(chave(volta.tomorrow.title)).toBe(hoje.today.album.key);
+  });
+  it("abrir a folha de novo não muda o anúncio", async () => {
+    const primeira = await abre("2026-12-10");
+    expect((await abre("2026-12-10")).tomorrow).toEqual(primeira.tomorrow);
+  });
+  it("o outro disco troca o de hoje, não o de amanhã; é um por dia, e o trocado descansa um mês", async () => {
+    const antes = await abre("2026-12-10");
+    expect(antes.today.podeTrocar).toBe(true);
+    const servico = servicoDoAmigo();
+    expect(await servico.shuffle(amigo, as("2026-12-10"), () => 0.4)).toBe(true);
+    const depois = await abre("2026-12-10");
+    expect(depois.today.album.key).not.toBe(antes.today.album.key);
+    expect(depois.tomorrow).toEqual(antes.tomorrow);
+    expect(doDia("2026-12-10").pulado).toBe(antes.today.album.key);
+    expect(depois.today.podeTrocar).toBe(false);
+    expect(await servico.shuffle(amigo, as("2026-12-10"), () => 0.9)).toBe(false);
+    expect((await abre("2026-12-11")).today.album.title).toBe(antes.tomorrow.title);
+  });
+  it("trocar o caderno de amanhã muda o anúncio, e voltar traz o mesmo disco", async () => {
+    const mistura = await abre("2026-12-10");
+    const servico = servicoDoAmigo();
+    await servico.chooseGenre(amigo, "metal");
+    const metal = await abre("2026-12-10");
+    expect(metal.tomorrow.genre).toBe("metal");
+    await servico.chooseGenre(amigo, "jazz");
+    await servico.chooseGenre(amigo, "metal");
+    expect((await abre("2026-12-10")).tomorrow).toEqual(metal.tomorrow);
+    await servico.chooseGenre(amigo, "mistura");
+    expect((await abre("2026-12-10")).tomorrow).toEqual(mistura.tomorrow);
+    await servico.chooseGenre(amigo, "metal");
+    expect((await abre("2026-12-11")).today.album.title).toBe(metal.tomorrow.title);
+  });
+  it("a 2ª edição puxa o anunciado, e anuncia outro pra amanhã", async () => {
+    await abre("2026-12-10");
+    doDia("2026-12-10").edition = edicao(CLASSICS.find((album) => album.key === doDia("2026-12-10").albumKey)!);
+    const servico = servicoDoAmigo();
+    await servico.marcar(amigo, [0, 1, 2], true, as("2026-12-10"));
+    const fechou = await abre("2026-12-10");
+    expect(await servico.segundaEdicao(amigo, as("2026-12-10"))).toBe(true);
+    const segunda = await abre("2026-12-10");
+    expect(segunda.today.slot).toBe(1);
+    expect(segunda.today.album.title).toBe(fechou.tomorrow.title);
+    expect(segunda.tomorrow.title).not.toBe(fechou.tomorrow.title);
+    expect((await abre("2026-12-11")).today.album.title).toBe(segunda.tomorrow.title);
+  });
+  it("a edição de antes do anúncio guardado cumpre o que a folha dela mostrava, pela regra antiga", async () => {
+    const linha = (dayKey: string, albumKey: string) => ({ id: dayKey, userId: amigo, dayKey, slot: 0, timezone: "UTC", albumKey, genre: "mistura", nextGenre: null, edition: null, result: null, spotify: null, createdAt: agora, updatedAt: agora });
+    db.tabelas.classicDay = [linha("2026-12-09", "dark-side"), linha("2026-12-10", "black-sabbath")];
+    // na volta antiga, rock e metal vinham primeiro e o próximo era o primeiro do pop
+    const prometido = CLASSICS.find((album) => album.genre === "pop")!;
+    expect((await abre("2026-12-10")).tomorrow.title).toBe(prometido.title);
+    expect(doDia("2026-12-10").anunciado).toBe(prometido.key);
+    const amanha = await abre("2026-12-11");
+    expect(amanha.today.album.key).toBe(prometido.key);
+    // daí em diante vale a fila nova: a volta de abertura segue o guia, e soul é o próximo
+    expect(amanha.tomorrow.title).toBe(CLASSICS.find((album) => album.genre === "soul")!.title);
+  });
+  it("tirar no guia o caderno do anunciado escolhe outro; tirar um caderno qualquer não mexe nele", async () => {
+    const antes = await abre("2026-12-10");
+    const caderno = CLASSICS.find((album) => album.title === antes.tomorrow.title)!.genre;
+    const outro = todos.find((genre) => genre !== caderno && genre !== CLASSICS.find((album) => album.key === antes.today.album.key)!.genre)!;
+    db.tabelas.user[0].classicCadernos = todos.filter((genre) => genre !== outro);
+    expect((await abre("2026-12-10")).tomorrow).toEqual(antes.tomorrow);
+    db.tabelas.user[0].classicCadernos = todos.filter((genre) => genre !== caderno);
+    const depois = await abre("2026-12-10");
+    expect(CLASSICS.find((album) => album.title === depois.tomorrow.title)!.genre).not.toBe(caderno);
+  });
+  it("a estante mostra lacrado só o de amanhã", async () => {
+    const folha = await abre("2026-12-10");
+    const fila = (await servicoDoAmigo().estante(amigo, as("2026-12-10"))).discos.filter((disco) => disco.lugar === "fila");
+    expect(fila.map((disco) => disco.title)).toEqual([folha.tomorrow.title]);
   });
 });

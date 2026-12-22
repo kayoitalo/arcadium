@@ -74,10 +74,10 @@ const FRIEND_CATALOG_PER_HOUR = 8;
 const HOUR = 60 * 60 * 1000;
 
 /**
- * O catálogo da Apple pro amigo: a edição quase sempre vem guardada da
- * jornada do dono (mesma ordem de discos); quando não vem, a busca é de
- * graça e sem chave, mas tem um teto por convite pra ninguém gastar a cota
- * de chamadas do servidor.
+ * O catálogo da Apple pro amigo: a edição vem guardada quando o disco já
+ * saiu noutra jornada, o que é raro pra quem escolheu poucos cadernos; quando
+ * não vem, a busca é de graça e sem chave, mas tem um teto por convite pra
+ * ninguém gastar a cota de chamadas do servidor.
  */
 export function catalogoDoAmigo(inviteId: string, catalog = new ItunesCatalogAdapter()): AlbumEditionProvider & Pick<ItunesCatalogAdapter, "artistEditions"> {
   const pode = () => consumeLimit(`friend-catalog:${inviteId}`, HOUR, FRIEND_CATALOG_PER_HOUR);

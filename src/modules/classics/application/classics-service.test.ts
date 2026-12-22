@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
 const { ClassicsService } = await import("./classics-service");
 const { isDayKey } = await import("../domain/calendar");
-const { originalTracks, partirAudicoes, pickAlbum, proximoDisco, sequencia, sortear, repescagens, REPESCAGEM_DIAS } = await import("../domain/selecao");
+const { originalTracks, partirAudicoes, pickAlbum, proximoDiscoAntigo, sequencia, repescagens, REPESCAGEM_DIAS } = await import("../domain/selecao");
 const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
 const { manchetesDoDisco } = await import("../domain/materias");
 
@@ -50,10 +50,6 @@ describe("a edição do disco", () => {
 });
 
 describe("a estante", () => {
-  it("na mistura, dá uma volta pelos cadernos antes de repetir um", () => {
-    const primeiros = CLASSICS.slice(0, 10).map((album) => album.genre);
-    expect(new Set(primeiros).size).toBe(10);
-  });
   it("cada disco entra em no máximo duas coleções, e toda coleção aponta pra disco que existe", () => {
     const uso = new Map<string, string[]>();
     for (const collection of COLLECTIONS) for (const key of collection.albums) {
@@ -67,17 +63,6 @@ describe("a estante", () => {
     expect(new Set(CLASSICS.map((album) => album.key)).size).toBe(CLASSICS.length);
     expect(new Set(COLLECTIONS.map((collection) => collection.key)).size).toBe(COLLECTIONS.length);
     for (const shelf of COLLECTION_SHELVES) expect(COLLECTIONS.some((collection) => collection.shelf === shelf)).toBe(true);
-  });
-});
-
-describe("outro disco", () => {
-  it("sorteia um que ainda não saiu, no caderno do dia", () => {
-    const rock = CLASSICS.filter((album) => album.genre === "rock");
-    const used = new Set(rock.slice(1).map((album) => album.key));
-    expect(sortear("rock", used, () => 0.99)?.key).toBe(rock[0].key);
-  });
-  it("com tudo ouvido, não sorteia nada", () => {
-    expect(sortear("mistura", new Set(CLASSICS.map((album) => album.key)))).toBeNull();
   });
 });
 
@@ -211,7 +196,8 @@ describe("a 2ª edição", () => {
     vi.stubEnv("LISTENBRAINZ_USERNAME", "");
     const { create, updateMany, service } = await monta([linha()], ["Faixa A", "Faixa B"]);
     expect(await service.segundaEdicao("u1", agora)).toBe(true);
-    const amanha = proximoDisco([{ albumKey: album.key, dayKey: dia, heard: null }], "rock", album.genre, dia);
+    // a linha é de antes do anúncio guardado: a folha anunciava pela regra antiga
+    const amanha = proximoDiscoAntigo([{ albumKey: album.key, dayKey: dia, heard: null }], "rock", album.genre, dia);
     expect(amanha.genre).toBe("rock");
     expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ dayKey: dia, slot: 1, albumKey: amanha.key, genre: "rock", nextGenre: "rock" }) });
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: "d0" }), data: { result: expect.objectContaining({ heard: 2, complete: true }) } }));
@@ -414,6 +400,7 @@ describe("a estante e a sala", () => {
     prisma.classicDay = {
       findMany: async ({ where }: { where?: Filtro } = {}) => ordem.filter((row) => passa(row, where)),
       findFirst: async ({ where }: { where?: Filtro } = {}) => [...ordem].reverse().find((row) => passa(row, where)) ?? null,
+      findUnique: async () => null,
       updateMany: async () => ({ count: 0 }),
     };
     prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: 5, comment: "de cabeceira" }] };
@@ -447,14 +434,13 @@ describe("a estante e a sala", () => {
     expect(discos.find((d) => d.key === album.key)).toMatchObject({ faixas, why: album.why });
     vi.unstubAllEnvs();
   });
-  it("a fila são os próximos discos do calendário, ainda lacrados, começando pelo de amanhã", async () => {
+  it("da fila só aparece o disco de amanhã, ainda lacrado; o resto é surpresa", async () => {
     vi.stubEnv("LISTENBRAINZ_USERNAME", "");
     const rows = [linha({ dayKey: "2026-12-10", nextGenre: "rock" })];
     const service = await monta(rows);
     const fila = (await service.estante("u1", agora)).discos.filter((d) => d.lugar === "fila");
-    expect(fila.length).toBeGreaterThan(3);
-    expect(fila.length).toBeLessThanOrEqual(8);
-    expect(fila[0].key).toBe(proximoDisco([{ albumKey: album.key, dayKey: "2026-12-10", heard: null }], "rock", album.genre, "2026-12-10").key);
+    expect(fila).toHaveLength(1);
+    expect(fila[0].key).toBe(proximoDiscoAntigo([{ albumKey: album.key, dayKey: "2026-12-10", heard: null }], "rock", album.genre, "2026-12-10").key);
     expect(fila.every((d) => d.state === null && d.dia === null && d.faixas === null && d.key !== album.key)).toBe(true);
     vi.unstubAllEnvs();
   });

@@ -2,10 +2,10 @@ import { CLASSICS, GENRE_LABEL, type AlbumGenre } from "./catalog";
 
 /**
  * O guia de entrada do Clássico, pra quem chega por convite e não quer surfar
- * todo estilo: cada caderno com uma linha do que ele é e os primeiros discos
- * que saem nele, na ordem da estante. A ordem do guia é a sugestão de por
- * onde entrar: do que mais gente já conhece de ouvido ao que pede mais
- * paciência ou gosto formado. Escrito à mão, sem IA.
+ * todo estilo: cada caderno com uma linha do que ele é e alguns artistas que
+ * estão nele. A ordem do guia é a sugestão de por onde entrar: do que mais
+ * gente já conhece de ouvido ao que pede mais paciência ou gosto formado; a
+ * primeira volta da fila segue ela. Escrito à mão, sem IA.
  */
 export const ORDEM_DO_GUIA: readonly AlbumGenre[] = ["pop", "soul", "rock", "brasil", "rap", "eletronica", "folk", "jazz", "mundo", "metal"];
 
@@ -22,6 +22,24 @@ const LINHA: Record<AlbumGenre, string> = {
   metal: "Peso, velocidade e volume. Se não é tua praia, deixa por último ou deixa de fora.",
 };
 
+/**
+ * Uma ideia do clima do caderno, com quem está na estante dele. Não promete
+ * ordem: ninguém daqui está entre os três primeiros discos do caderno, que são
+ * os que o leitor vai receber logo.
+ */
+const REFERENCIAS: Record<AlbumGenre, string[]> = {
+  pop: ["Madonna", "Whitney Houston", "Taylor Swift"],
+  soul: ["Nina Simone", "Sade", "The Weeknd"],
+  rock: ["David Bowie", "Nirvana", "Arctic Monkeys"],
+  brasil: ["Gilberto Gil", "Legião Urbana", "Zeca Pagodinho"],
+  rap: ["Kendrick Lamar", "Eminem", "Emicida"],
+  eletronica: ["Kraftwerk", "Massive Attack", "The Prodigy"],
+  folk: ["Nick Drake", "Johnny Cash", "Simon & Garfunkel"],
+  jazz: ["Herbie Hancock", "Billie Holiday", "Charles Mingus"],
+  mundo: ["Mulatu Astatke", "Manu Chao", "Bad Bunny"],
+  metal: ["Metallica", "Iron Maiden", "Sepultura"],
+};
+
 /** A dica de por onde começar, pra quem marcou poucos cadernos ou nenhum. */
 export const PORTA = "Na dúvida, começa pelos três primeiros (pop, soul e rock) e vai abrindo cadernos quando der vontade.";
 
@@ -32,18 +50,15 @@ export interface CadernoDoGuia {
   label: string;
   linha: string;
   discos: number;
-  /** Os primeiros discos que saem neste caderno, na ordem em que saem. */
-  primeiros: Array<{ key: string; title: string; artist: string; year: number }>;
+  /** Artistas que estão no caderno, pra dar uma ideia do que é. */
+  referencias: string[];
 }
 
 export function guia(): CadernoDoGuia[] {
-  return ORDEM_DO_GUIA.map((genre, i) => {
-    const doCaderno = CLASSICS.filter((album) => album.genre === genre);
-    return {
-      genre, ordem: i + 1, label: GENRE_LABEL[genre], linha: LINHA[genre], discos: doCaderno.length,
-      primeiros: doCaderno.slice(0, 3).map(({ key, title, artist, year }) => ({ key, title, artist, year })),
-    };
-  });
+  return ORDEM_DO_GUIA.map((genre, i) => ({
+    genre, ordem: i + 1, label: GENRE_LABEL[genre], linha: LINHA[genre],
+    discos: CLASSICS.filter((album) => album.genre === genre).length, referencias: REFERENCIAS[genre],
+  }));
 }
 
 /** Os cadernos escolhidos, sem repetição, sem o que não existe, na ordem do guia. */
