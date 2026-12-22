@@ -12,8 +12,8 @@ import styles from "./capa-estudio.module.css";
  * quando toca e volta quando para, e a mão pode puxar ou empurrar.
  * Recortada (`recortada`), a capa saiu do papel pra Sala: fica o buraco no lugar dela.
  */
-export function CapaEstudio({ capa, titulo, artista, rotulo, vivo, q, virada, verso, selo, tacada, semente, recortada = false }: {
-  capa: string | null; titulo: string; artista: string; rotulo: string; vivo: boolean; q: number; virada: boolean; verso: ReactNode; selo: string | null; tacada: boolean; semente: string; recortada?: boolean;
+export function CapaEstudio({ capa, titulo, artista, rotulo, vivo, q, virada, verso, selo, festa, semente, recortada = false }: {
+  capa: string | null; titulo: string; artista: string; rotulo: string; vivo: boolean; q: number; virada: boolean; verso: ReactNode; selo: string | null; /** Fechou inteiro e na ordem: a roda amarela em volta da capa. */ festa: boolean; semente: string; recortada?: boolean;
 }) {
   const cena = useRef<HTMLDivElement>(null);
   const [larg, setLarg] = useState(0);
@@ -56,7 +56,7 @@ export function CapaEstudio({ capa, titulo, artista, rotulo, vivo, q, virada, ve
         </motion.div>
         <div className={styles.manga} data-arte data-recortada={recortada || undefined}>
           <Manga frente={<Capa src={capa} titulo={titulo} artista={artista} />} virada={virada} verso={verso} vivo={vivo} forca={0.45} alt={`Capa de ${titulo}, de ${artista}`} />
-          <Roda semente={`capa:${semente}`} ativo={tacada} folga={10} espessura={3} atraso={1.4} cor="#f3d31b" />
+          <Roda semente={`capa:${semente}`} ativo={festa} folga={10} espessura={3} atraso={1.4} cor="#f3d31b" />
         </div>
         {recortada && <i className={styles.buraco} />}
         <motion.div className={styles.reticula} data-reticula style={{ opacity: tinta }} aria-hidden="true" />

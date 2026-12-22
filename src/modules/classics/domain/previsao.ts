@@ -72,13 +72,13 @@ export const PREVISAO: Record<AlbumGenre, Previsao[]> = {
   ],
 };
 
-/** A escuta também entra no boletim: a tacada abre o céu, as quebras trazem nuvem; o intervalo é só uma pausa no tempo. */
-export function previsaoDoDia(genre: AlbumGenre, dayKey: string, estado: { tacada: boolean; quebras: number; intervalos?: number }): Previsao[] {
+/** A escuta também entra no boletim: o disco inteiro na ordem abre o céu, as quebras trazem nuvem; o intervalo é só uma pausa no tempo. */
+export function previsaoDoDia(genre: AlbumGenre, dayKey: string, estado: { naOrdem: boolean; quebras: number; intervalos?: number }): Previsao[] {
   const lista = PREVISAO[genre] ?? PREVISAO.rock;
   // cada dia começa por uma frase diferente
   const inicio = [...dayKey].reduce((soma, c) => soma + c.charCodeAt(0), 0) % lista.length;
   const frases = [...lista.slice(inicio), ...lista.slice(0, inicio)];
-  if (estado.tacada) frases.unshift({ t: "Céu de brigadeiro", d: "Tacada confirmada pela meteorologia", c: "sol" });
+  if (estado.naOrdem) frases.unshift({ t: "Céu de brigadeiro", d: "Disco inteiro, na ordem, sem nuvem", c: "sol" });
   else if (estado.quebras) frases.unshift({ t: "Nublado com quebras", d: estado.quebras === 1 ? "Uma quebra no caminho" : `${estado.quebras} quebras no caminho`, c: "nuvem" });
   else if (estado.intervalos) frases.unshift({ t: "Tempo firme, com intervalos", d: "O disco espera quem volta", c: "parcial" });
   return frases;

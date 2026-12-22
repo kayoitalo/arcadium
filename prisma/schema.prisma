@@ -75,6 +75,8 @@ model ClassicDay {
   anunciado   String?
   /// O disco que o leitor trocou por este com "outro disco": um por dia, e o trocado descansa um mês
   pulado      String?
+  /// O leitor ouviu distraído e devolveu o disco pra fila: ele volta pela repescagem
+  devolvido   Boolean  @default(false)
   /// A edição do catálogo usada pra contar: faixas, durações, capa
   edition     Json?
   storyStatus String?

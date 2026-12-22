@@ -6,6 +6,9 @@ import type { AlbumEditionProvider } from "@/modules/recommendations/domain/albu
 import type { AlbumGenre } from "../domain/catalog";
 import { cadernosValidos } from "../domain/guia";
 import type { DayResult } from "../domain/progress";
+import { spotifySearchAlbums } from "@/modules/spotify/application/spotify-player";
+import { isSpotifyCatalogConfigured } from "@/modules/spotify/infrastructure/spotify-catalog-token";
+import type { ClassicSpotifyPort } from "./classics-service";
 
 /**
  * O Clássico dos amigos convidados: cada um numa conta própria, criada pelo
@@ -58,7 +61,8 @@ export async function classicoDosAmigos(ownerId: string): Promise<Record<string,
       const result = day.result && typeof day.result === "object" ? (day.result as unknown as DayResult) : null;
       const total = result?.total ?? (day.edition as { tracks?: unknown[] } | null)?.tracks?.length ?? 0;
       if ((result?.heard ?? 0) > 0) comecados.add(day.albumKey);
-      if (result?.complete || (!result && total > 0 && (faixas.get(day.albumKey) ?? 0) >= total)) inteiros.add(day.albumKey);
+      // as marcas somam o dia do disco e as voltas: quem terminou no dia seguinte também ouviu inteiro
+      if (result?.complete || (total > 0 && (faixas.get(day.albumKey) ?? 0) >= total)) inteiros.add(day.albumKey);
     }
     return [invite.id, {
       dias: comecados.size,
@@ -85,5 +89,28 @@ export function catalogoDoAmigo(inviteId: string, catalog = new ItunesCatalogAda
     searchEditions: async (artist, album, options) => (await pode() ? catalog.searchEditions(artist, album, options) : []),
     artistEditions: async (artist, album) => (await pode() ? catalog.artistEditions(artist, album) : []),
     lookupEdition: (id) => catalog.lookupEdition(id),
+  };
+}
+
+/** Buscas de disco no Spotify que o Clássico de um amigo pode fazer por hora: uma por disco basta, e o achado fica guardado. */
+const FRIEND_SPOTIFY_PER_HOUR = 6;
+
+/**
+ * O Spotify pro amigo: só achar o disco do dia no catálogo, com a chave do
+ * app e um teto por convite, pra ele ter onde apertar o play. Nada da conta
+ * dele nem da do dono. Passou do teto, a busca falha e tenta noutra visita;
+ * até lá a folha mostra o link de busca.
+ */
+export function spotifyDoAmigo(inviteId: string, procurar = spotifySearchAlbums): ClassicSpotifyPort {
+  return {
+    catalogo: isSpotifyCatalogConfigured,
+    conta: async () => null,
+    procurar: async (title, artist) => {
+      if (!await consumeLimit(`friend-spotify:${inviteId}`, HOUR, FRIEND_SPOTIFY_PER_HOUR)) throw new Error("O teto de buscas do convite acabou por agora");
+      return procurar(title, artist);
+    },
+    recentes: async () => null,
+    agora: async () => null,
+    guardado: async () => null,
   };
 }

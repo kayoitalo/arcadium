@@ -14,7 +14,7 @@ import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
 import { FAVORITA_NOTA_MAX, type Favorita } from "@/modules/classics/domain/favoritas";
 import { carrega, tintaDe } from "./foto";
 import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, mmss, molaPesada, reduzido as menosMovimento } from "./kit";
-import { PLAY_TEXTO, pedeAoSpotify, useNoAr } from "./no-spotify";
+import { PLAY_TEXTO, buscaNoSpotify, pedeAoSpotify, useNoAr } from "./no-spotify";
 import { esqueceNaPorta, lerFolha, recebeNaPorta } from "./chegada";
 import { capaPronta, cobre, criaVoo, largaVoo, pegaVoo, soltaCapa, temVoo, voa } from "./voo";
 import { useParteDeDentro } from "./parte-de-dentro";
@@ -24,7 +24,8 @@ import styles from "./sala.module.css";
 import { useAmigo, useVisita } from "@/components/layout/visita";
 
 type Edicao = ClassicsView["today"];
-interface Dados { ed: Edicao; conta: SpotifyConta; passado: boolean }
+/** `marcavel`: dá pra marcar "ouvi" nela (um disco que já passou, ou a edição mais nova de hoje). */
+interface Dados { ed: Edicao; conta: SpotifyConta; passado: boolean; marcavel: boolean }
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const curta = (dayKey: string) => `${Number(dayKey.slice(8))} · ${MESES[Number(dayKey.slice(5, 7)) - 1]}`;
@@ -40,7 +41,7 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
   const [dados, setDados] = useState<Dados | null>(() => {
     if (!chegou) return null;
     const ed = slot !== null && chegou.outra?.slot === slot ? chegou.outra : chegou.today;
-    return { ed, conta: chegou.spotify, passado: false };
+    return { ed, conta: chegou.spotify, passado: false, marcavel: ed === chegou.today };
   });
   const [erro, setErro] = useState<string | null>(null);
   const carregar = useCallback(async (init?: RequestInit) => {
@@ -52,7 +53,7 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
         const edicoes = (payload.edicoes ?? []) as Edicao[];
         const ed = edicoes.find((e) => e.slot === slot) ?? edicoes.at(-1);
         if (!ed) throw new Error("Esse dia não teve disco no teu jornal.");
-        setDados({ ed, conta: payload.spotify as SpotifyConta, passado: true });
+        setDados({ ed, conta: payload.spotify as SpotifyConta, passado: true, marcavel: true });
       } else {
         const view = payload as ClassicsView;
         // o POST da crítica devolve a folha de hoje: num disco antigo, só a crítica vale
@@ -62,7 +63,7 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
             return { ...atual, ed: { ...atual.ed, review: mesmo?.review ?? atual.ed.review } };
           }
           const ed = slot !== null && view.outra?.slot === slot ? view.outra : view.today;
-          return { ed, conta: view.spotify, passado: false };
+          return { ed, conta: view.spotify, passado: false, marcavel: ed === view.today };
         });
       }
       setErro(null);
@@ -84,6 +85,12 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
     });
     return true;
   }, []);
+
+  // o "ouvi" do amigo daqui da sala: hoje, conta no disco do dia; num disco que já passou, é uma volta
+  const ouvir = useCallback(async (albumKey: string, faixas: number[], marcada: boolean) => {
+    const response = await privateFetch("/api/classics", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "OUVI", albumKey, faixas, marcada }) }).catch(() => null);
+    return response?.ok ? carregar() : false;
+  }, [carregar]);
 
   if (!dados) {
     return (
@@ -109,21 +116,22 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
   return (
     <MotionConfig reducedMotion="user">
       <Filtros />
-      <Camara key={`${dados.ed.dayKey}-${dados.ed.slot}`} {...dados} tracks={dados.ed.edition.tracks} onRecarregar={recarregar} onAvaliar={avaliar} />
+      <Camara key={`${dados.ed.dayKey}-${dados.ed.slot}`} {...dados} tracks={dados.ed.edition.tracks} onRecarregar={recarregar} onAvaliar={avaliar} onOuvir={ouvir} />
     </MotionConfig>
   );
 }
 
 /** A câmara: a capa no centro, a nuvem de luz por trás, a legenda, a linha fina e o caderno. */
-function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados & {
-  tracks: ClassicTrack[]; onRecarregar: () => void; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>;
+function Camara({ ed, conta, passado, marcavel, tracks, onRecarregar, onAvaliar, onOuvir }: Dados & {
+  tracks: ClassicTrack[]; onRecarregar: () => void; onOuvir: (albumKey: string, faixas: number[], marcada: boolean) => Promise<boolean>; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>;
 }) {
   const reduzido = useReducedMotion();
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
   const inicio = useMemo(() => { let acc = 0; return tracks.map((t) => { const x = acc; acc += t.durationSec; return x; }); }, [tracks]);
   const notas = useMemo(() => new Map((ed.story?.notas ?? []).map((n) => [n.faixa - 1, n.nota])), [ed.story]);
   const tres = useMemo(() => new Map((ed.story?.tres ?? []).map((t) => [t.faixa - 1, t.por])), [ed.story]);
-  const ouvidas = useMemo(() => new Set(ed.progress.heard), [ed.progress.heard]);
+  // num disco que já passou, o que foi ouvido depois também acende
+  const ouvidas = useMemo(() => new Set([...ed.progress.heard, ...(ed.depois?.faixas ?? [])]), [ed.progress.heard, ed.depois?.faixas]);
   const meio = Math.ceil(tracks.length / 2);
 
   // ── as favoritas: a marca vale na hora; se o banco recusar, volta como estava ──
@@ -194,7 +202,7 @@ function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados &
     // o disco acabou com a sala aberta: o caderno sobe sozinho
     if (t && q.index === tracks.length - 1 && p >= t.durationSec - 1.5 && !avisouFim.current) { avisouFim.current = true; setCaderno(true); }
   });
-  const fechou = ed.progress.complete;
+  const fechou = ed.progress.complete || Boolean(ed.depois?.fechouEm);
   const fechouAntes = useRef(fechou);
   useEffect(() => { if (fechou && !fechouAntes.current) setCaderno(true); fechouAntes.current = fechou; }, [fechou]);
 
@@ -393,12 +401,14 @@ function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados &
         <LinhaFina tracks={tracks} total={total} inicio={inicio} decorrido={decorrido} ouvidas={ouvidas} tres={tres} favs={favs} index={index} onIr={ir} />
         <div className={styles.pe}>
           <span className={styles.tempo}>{noArIndex === index && !pedido ? <><Relogio valor={pos} /> de {mmss(f.durationSec)}</> : mmss(f.durationSec)}</span>
-          {(controla || ed.spotify) && <button type="button" className={styles.fio} disabled={ocupado} onClick={() => (tocando ? (controla ? void pede("parar") : setEmbed(false)) : void pede("tocar"))}>{tocando ? "pausar" : passado && ed.progress.complete ? "reouvir" : "tocar"}</button>}
+          {(controla || ed.spotify) && <button type="button" className={styles.fio} disabled={ocupado} onClick={() => (tocando ? (controla ? void pede("parar") : setEmbed(false)) : void pede("tocar"))}>{tocando ? "pausar" : passado && fechou ? "reouvir" : "tocar"}</button>}
+          {amigo && marcavel && <OuviDaSala key={ed.album.key} index={index} total={tracks.length} ouvidas={ouvidas} hoje={passado ? ed.depois?.hoje ?? [] : null}
+            onOuvir={(faixas, marcada) => onOuvir(ed.album.key, faixas, marcada)} onProxima={() => { if (!embed && index < tracks.length - 1) setEscolhida(index + 1); }} />}
           <button type="button" className={styles.fio} onClick={() => (aberto ? setAberto(false) : abrir())} aria-expanded={aberto}>{aberto ? "fechar o encarte" : "abrir o encarte"}</button>
           <button type="button" className={styles.fioParado} disabled={aberto} onClick={() => setVirada((v) => !v)}>{virada ? "ver a frente" : "virar a capa"}</button>
           <button type="button" className={styles.fio} onClick={() => setCaderno((c) => !c)} aria-expanded={caderno}>{caderno ? "fechar o caderno" : "abrir o caderno"}</button>
           {aviso && <span className={styles.aviso} role="status">{aviso}{ed.spotify && <> · <a href={ed.spotify.url} target="_blank" rel="noreferrer">abrir no Spotify</a></>}</span>}
-          {!ed.spotify && <span className={styles.aviso}>esse disco não achou edição no Spotify</span>}
+          {!ed.spotify && !visita && <a className={styles.fio} href={buscaNoSpotify(ed.album.title, ed.album.artist)} target="_blank" rel="noreferrer">procurar no Spotify</a>}
           <span className={styles.fonte}>{fonte}</span>
         </div>
         <AnimatePresence initial={false}>
@@ -424,6 +434,38 @@ function Camara({ ed, conta, passado, tracks, onRecarregar, onAvaliar }: Dados &
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * O "ouvi" do amigo, na sala: a faixa da vez e o que falta do disco. Num disco
+ * que já passou (`hoje` são as faixas marcadas hoje), a marca é uma volta de
+ * hoje; o que tinha faltado no dia dele completa o disco.
+ */
+function OuviDaSala({ index, total, ouvidas, hoje, onOuvir, onProxima }: {
+  index: number; total: number; ouvidas: Set<number>; hoje: number[] | null; onOuvir: (faixas: number[], marcada: boolean) => Promise<boolean>; onProxima: () => void;
+}) {
+  const [indo, setIndo] = useState(false), [falhou, setFalhou] = useState(false);
+  const deHoje = useMemo(() => (hoje ? new Set(hoje) : ouvidas), [hoje, ouvidas]);
+  const marcada = deHoje.has(index), todas = Array.from({ length: total }, (_, i) => i);
+  // o disco já inteiro se reouve inteiro; pela metade, só o que falta
+  const faltam = todas.filter((i) => !ouvidas.has(i)), alvo = faltam.length ? faltam : todas.filter((i) => !deHoje.has(i));
+  const manda = async (faixas: number[], marca: boolean, segue: boolean) => {
+    setIndo(true); setFalhou(false);
+    const ok = await onOuvir(faixas, marca);
+    setIndo(false); setFalhou(!ok);
+    if (ok && segue) onProxima();
+  };
+  return (
+    <>
+      <button type="button" className={styles.fio} aria-pressed={marcada} disabled={indo} onClick={() => void manda([index], !marcada, !marcada)}>
+        {marcada ? (hoje ? "✓ ouvi hoje" : "✓ ouvi essa") : hoje && ouvidas.has(index) ? "reouvi essa hoje" : "ouvi essa"}
+      </button>
+      {alvo.length > 0 && <button type="button" className={styles.fio} disabled={indo} onClick={() => void manda(alvo, true, false)}>
+        {!faltam.length ? "reouvi inteiro hoje" : faltam.length === total ? "ouvi inteiro" : "ouvi o resto"}
+      </button>}
+      {falhou && <span className={styles.aviso} role="alert">não deu pra marcar agora</span>}
+    </>
   );
 }
 

@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
-  auth: vi.fn(), cadernos: vi.fn(), escolher: vi.fn(), catalogo: vi.fn(() => "catalogo-do-amigo"),
-  construido: vi.fn(), view: vi.fn(async () => ({ today: {} })), marcar: vi.fn(async () => true),
+  auth: vi.fn(), cadernos: vi.fn(), escolher: vi.fn(), catalogo: vi.fn(() => "catalogo-do-amigo"), spotify: vi.fn(() => "spotify-do-amigo"),
+  construido: vi.fn(), view: vi.fn(async () => ({ today: {} })), marcar: vi.fn(async () => true), devolver: vi.fn(async () => true),
 }));
 vi.mock("@/lib/security/api-auth", () => ({ authorizeApi: mocks.auth }));
-vi.mock("@/modules/classics/application/amigos", () => ({ cadernosDe: mocks.cadernos, escolherCadernos: mocks.escolher, catalogoDoAmigo: mocks.catalogo }));
+vi.mock("@/modules/classics/application/amigos", () => ({ cadernosDe: mocks.cadernos, escolherCadernos: mocks.escolher, catalogoDoAmigo: mocks.catalogo, spotifyDoAmigo: mocks.spotify }));
 vi.mock("@/modules/classics/application/classics-service", () => ({
   isDayKey: () => true, isMonthKey: () => true,
-  ClassicsService: class { constructor(...args: unknown[]) { mocks.construido(...args); } view = mocks.view; marcar = mocks.marcar; },
+  ClassicsService: class { constructor(...args: unknown[]) { mocks.construido(...args); } view = mocks.view; marcar = mocks.marcar; devolver = mocks.devolver; },
 }));
 import { GET, POST } from "./route";
 
@@ -22,7 +22,8 @@ describe("o Clássico do amigo na rota", () => {
     mocks.auth.mockResolvedValue(friend);
     expect((await GET(new Request("https://app.test/api/classics"))).status).toBe(200);
     expect(mocks.catalogo).toHaveBeenCalledWith("invite");
-    expect(mocks.construido).toHaveBeenCalledWith("catalogo-do-amigo", undefined, false, true);
+    expect(mocks.construido).toHaveBeenCalledWith("catalogo-do-amigo", "spotify-do-amigo", false, true);
+    expect(mocks.spotify).toHaveBeenCalledWith("invite");
     expect(mocks.view).toHaveBeenCalledWith("guest");
   });
   it("antes do guia, não sai jornal: o primeiro disco depende dos cadernos", async () => {
@@ -39,7 +40,19 @@ describe("o Clássico do amigo na rota", () => {
   it("o ouvi marca na conta do amigo e devolve a folha", async () => {
     mocks.auth.mockResolvedValue(friend);
     expect((await POST(post({ action: "OUVI", faixas: [0, 1], marcada: true }))).status).toBe(200);
-    expect(mocks.marcar).toHaveBeenCalledWith("guest", [0, 1], true);
+    expect(mocks.marcar).toHaveBeenCalledWith("guest", [0, 1], true, expect.any(Date), undefined);
+  });
+  it("o ouvi num disco que já passou leva qual disco é", async () => {
+    mocks.auth.mockResolvedValue(friend);
+    expect((await POST(post({ action: "OUVI", albumKey: "thriller", faixas: [2], marcada: true }))).status).toBe(200);
+    expect(mocks.marcar).toHaveBeenCalledWith("guest", [2], true, expect.any(Date), "thriller");
+  });
+  it("devolver serve pro dono e pro amigo, cada um na sua conta", async () => {
+    for (const quem of [owner, friend]) {
+      mocks.auth.mockResolvedValue(quem);
+      expect((await POST(post({ action: "DEVOLVER", albumKey: "thriller", devolvido: true }))).status).toBe(200);
+      expect(mocks.devolver).toHaveBeenLastCalledWith(quem.userId, "thriller", true);
+    }
   });
   it("guarda os cadernos do guia", async () => {
     mocks.auth.mockResolvedValue(friend);

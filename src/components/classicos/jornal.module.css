@@ -304,6 +304,9 @@
 .comentario:focus-visible { outline: none; border-left-color: #f3d31b; }
 .criticaPe { display: flex; justify-content: flex-end; align-items: center; gap: 16px; font-size: 13px; color: var(--cinza); }
 .criticaPe .fb:disabled { opacity: .4; cursor: default; }
+/* "ouvi distraído": discreto, depois da matéria, sem parecer cobrança */
+.devolver { margin: 18px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--cinza); }
+.semanas { margin: 8px 0 0; font-size: 13px; color: var(--cinza); }
 .citacao { margin: 0; padding-left: 12px; border-left: 3px solid var(--preto); font-family: var(--texto); font-size: 20px; line-height: 1.4; font-style: italic; color: var(--preto); white-space: pre-line; }
 .citacao::before { content: "“"; } .citacao::after { content: "”"; }
 .nota { font-size: 13px; letter-spacing: .08em; margin-top: 7px; color: var(--preto); }

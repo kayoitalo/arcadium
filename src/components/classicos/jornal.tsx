@@ -9,6 +9,7 @@ import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
 import { privateFetch } from "@/lib/http/private-fetch";
 import { type ClassicMonth, type ClassicsView } from "@/modules/classics/application/classics-view";
+import { fechouNaOrdem } from "@/modules/classics/domain/progress";
 import { CLASSIC_GENRES, GENRE_LABEL, type ClassicGenre } from "@/modules/classics/domain/catalog";
 import { seloDoLado } from "@/modules/classics/domain/edicoes-originais";
 import { PenLayer } from "@/components/amigo/fala";
@@ -20,7 +21,7 @@ import { Conta } from "./conta";
 import { FotoDoDia, capaTipografica, carrega, folhaDe, type Fonte } from "./foto";
 import { previsaoDoDia } from "@/modules/classics/domain/previsao";
 import { Ceu } from "./ceu";
-import { useNoAr } from "./no-spotify";
+import { buscaNoSpotify, useNoAr } from "./no-spotify";
 import { Boletim } from "./boletim";
 import { CapaEstudio } from "./capa-estudio";
 import { CartaoMes, MESES, chaveDoMes, type Navega } from "./cartao-mes";
@@ -31,7 +32,7 @@ import { CURTA, prensa } from "./prensa";
 import { acompanha, capaPronta, corta, criaVoo, fundoAte, largaVoo, pegaVoo, preCarrega, soltaCapa, temVoo, voa, type Caixa } from "./voo";
 import { preparaEstante } from "./previa-estante";
 import { Visor } from "./visor";
-import { Critica, Edicoes, Masthead, Citado, Pilha, Risquinhos, Tabela, Vitrola } from "./jornal-partes";
+import { Critica, Devolver, Edicoes, Masthead, Citado, Pilha, Risquinhos, Tabela, Vitrola } from "./jornal-partes";
 import { desenhaCartao } from "./cartao-do-dia";
 import styles from "./jornal.module.css";
 import { useAmigo, useVisita } from "@/components/layout/visita";
@@ -154,6 +155,12 @@ export function Jornal() {
 
   // uma edição que passou, aberta pelo calendário ou pela pilha: a folha daquele dia, só pra ler
   const [antiga, setAntiga] = useState<{ dayKey: string; edicoes: Array<ClassicsView["today"]>; slot: number } | null>(null);
+  // "ouvi distraído": devolve o disco pra fila (ou desfaz); numa edição antiga, a folha aberta acompanha
+  const devolver = useCallback(async (albumKey: string, devolvido: boolean) => {
+    const ok = await carregar({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "DEVOLVER", albumKey, devolvido }) });
+    if (ok) setAntiga((atual) => (atual ? { ...atual, edicoes: atual.edicoes.map((e) => (e.album.key === albumKey ? { ...e, devolvido } : e)) } : atual));
+    return ok;
+  }, [carregar]);
   const [abrindo, setAbrindo] = useState<string | null>(null);
   const [naoAbriu, setNaoAbriu] = useState<string | null>(null);
   // cada pedido de edição tem o seu número: só a resposta do último clique abre a folha
@@ -222,11 +229,13 @@ export function Jornal() {
     onPronto={() => { setGuia(null); setView(null); setEspera("tela"); setPrimeira(null); void carregar(); router.refresh(); topo(); }} />;
   const leitura = antiga !== null;
   // a mesa: a espera escura enquanto o jornal não sai; depois, a folha de cima do monte.
-  // Uma folha por edição: trocar de disco puxa a de cima e mostra a de baixo, sem herdar a festa da tacada da outra
+  // Uma folha por edição: trocar de disco puxa a de cima e mostra a de baixo, sem herdar a festa da outra
+  // com a 2ª edição na rua, a 1ª já fechou a conta: o "ouvi" é só da mais nova
+  const marcavel = mostrada && !(mostrada.outra && mostrada.outra.slot > mostrada.today.slot);
   return <div className={`${styles.mesa} ${newsreader.variable}`}>
     {espera && <Espera erro={mostrada ? null : erro} chegou={espera === "rasga"} onRasgou={() => setEspera(null)} />}
-    <AnimatePresence initial={false}>{mostrada && <Folha key={chave} abertura={abertura} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} onRecarregar={recarregar}
-    onOuvi={amigo ? ouvir : undefined} onCadernos={amigo ? () => { setGuia("trocar"); topo(); } : undefined}
+    <AnimatePresence initial={false}>{mostrada && <Folha key={chave} abertura={abertura} view={mostrada} leitura={leitura} onVer={ver} semSinal={!leitura && (erro !== null || mostrada.liveDown)} atualizando={!leitura && doCache && erro === null} onGenre={escolher} noite={noite} onEdicao={virarEdicao} onSortear={sortear} sorteando={sorteando} onSegunda={segunda} puxando={puxando} onAvaliar={avaliar} onDevolver={devolver} onRecarregar={recarregar}
+    onOuvi={amigo && marcavel ? ouvir : undefined} onCadernos={amigo ? () => { setGuia("trocar"); topo(); } : undefined}
     cal={{ onAbrir: (dayKey, slot) => void abrir(dayKey, slot), onMes: (chave) => void irMes(chave), onHoje: voltarHoje, abrindo, virando, naoAbriu, naoVirou }} />}</AnimatePresence>
   </div>;
 }
@@ -249,9 +258,9 @@ function capaNaSala(topo: number): Caixa {
 /** A previsão da orelha: frases do estilo do disco, uma de cada vez, trocando sozinhas. */
 const PREVISAO_MS = 7_000;
 function usePrevisao(view: ClassicsView) {
-  const { progress, dayKey, album } = view.today;
-  const frases = useMemo(() => previsaoDoDia(album.genreKey, dayKey, { tacada: progress.tacada, quebras: progress.breaks.length, intervalos: progress.intervalos?.length ?? 0 }),
-    [album.genreKey, dayKey, progress.tacada, progress.breaks.length, progress.intervalos?.length]);
+  const { progress, dayKey, album } = view.today, naOrdem = fechouNaOrdem(progress);
+  const frases = useMemo(() => previsaoDoDia(album.genreKey, dayKey, { naOrdem, quebras: progress.breaks.length, intervalos: progress.intervalos?.length ?? 0 }),
+    [album.genreKey, dayKey, naOrdem, progress.breaks.length, progress.intervalos?.length]);
   const [i, setI] = useState(0);
   useEffect(() => { setI(0); }, [frases]);
   useEffect(() => {
@@ -265,7 +274,7 @@ function usePrevisao(view: ClassicsView) {
 
 
 /** A folha: a edição de hoje, ou uma que passou (`leitura`), com o mesmo papel e sem o que só vale pra hoje. */
-function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onRecarregar, onOuvi, onCadernos }: { abertura: Abertura; view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onRecarregar: () => void; onOuvi?: (faixas: number[], marcada: boolean) => Promise<boolean>; onCadernos?: () => void }) {
+function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onGenre, noite, onEdicao, onSortear, sorteando, onSegunda, puxando, onAvaliar, onDevolver, onRecarregar, onOuvi, onCadernos }: { abertura: Abertura; view: ClassicsView; leitura: boolean; cal: Navega; onVer: (slot: number) => void; semSinal: boolean; atualizando: boolean; onGenre: (genre: ClassicGenre) => void; noite: boolean; onEdicao: () => void; onSortear: () => void; sorteando: boolean; onSegunda: () => void; puxando: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; onDevolver: (albumKey: string, devolvido: boolean) => Promise<boolean>; onRecarregar: () => void; onOuvi?: (faixas: number[], marcada: boolean) => Promise<boolean>; onCadernos?: () => void }) {
   const { today } = view;
   // na visita a folha é só de ler: sem sortear, puxar a 2ª edição, escolher o caderno ou dar nota
   const visita = useVisita() !== null;
@@ -383,11 +392,12 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
     void folhaCtl.start({ x: [0, -7, 6, -3, 1, 0], y: [0, 3, -2, 1, 0], rotate: [0, -0.25, 0.18, 0], transition: { type: "spring", stiffness: 520, damping: 14, duration: 0.42 } });
   }, [folhaCtl]);
 
-  // ── a comemoração: só quando a tacada acontece com a página aberta ──
-  const tinhaTacada = useRef(today.progress.tacada);
+  // ── a comemoração: quando o disco fecha inteiro e na ordem com a página aberta, com ou sem intervalo ──
+  const naOrdem = fechouNaOrdem(today.progress);
+  const estavaNaOrdem = useRef(naOrdem);
   useEffect(() => {
-    const agoraT = today.progress.tacada, antes = tinhaTacada.current; tinhaTacada.current = agoraT;
-    if (!agoraT || antes || reduzido()) return;
+    const antes = estavaNaOrdem.current; estavaNaOrdem.current = naOrdem;
+    if (!naOrdem || antes || reduzido()) return;
     const folha = folhaRef.current, f = capaRef.current; if (!folha || !f) return;
     const r = f.getBoundingClientRect(), b = folha.getBoundingClientRect(), cx = r.left - b.left + r.width * 0.42, cy = r.top - b.top + r.height * 0.5;
     for (let k = 0; k < 46; k++) {
@@ -398,7 +408,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
       d.animate([{ transform: "translate(-50%,-50%) scale(.4)", opacity: 1 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v).toFixed(0)}px), calc(-50% + ${(Math.sin(a) * v * 0.7 - 70).toFixed(0)}px)) scale(1)`, opacity: 1, offset: 0.5 }, { transform: `translate(calc(-50% + ${(Math.cos(a) * v * 1.25).toFixed(0)}px), calc(-50% + ${(Math.sin(a) * v * 0.7 + 160).toFixed(0)}px)) scale(.3)`, opacity: 0 }],
         { duration: 1300 + Math.random() * 600, delay: Math.random() * 140, easing: "cubic-bezier(.2,.7,.4,1)", fill: "backwards" }).onfinish = () => d.remove();
     }
-  }, [today.progress.tacada]);
+  }, [naOrdem]);
 
   // ── o boletim: a faixa que a matéria cita abre lá e ganha a roda; longe da vista, a bolha conta ──
   // a faixa que falta: tocar no Spotify começa dela
@@ -575,13 +585,14 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
 
   const tempo = usePrevisao(view);
   const vivo = playingIndex >= 0;
+  const { semana } = view.season;
   const quebras = today.progress.breaks.length;
   const linhasTicker = leitura ? [
     `Edição de ${today.date}`, `Placar do dia: ${today.progress.heard.length} de ${tracks.length || "?"} faixas`,
     `${quebras} ${quebras === 1 ? "quebra" : "quebras"}`, `${today.album.title}, ${today.album.artist}, ${today.album.year}`,
   ] : [
     vivo ? "" : today.progress.complete ? `${today.album.title} terminou` : "",
-    `Placar do dia: ${today.progress.heard.length} de ${tracks.length || "?"} faixas`, `Sequência: ${view.season.streak} ${view.season.streak === 1 ? "dia" : "dias"} seguidos`,
+    `Placar do dia: ${today.progress.heard.length} de ${tracks.length || "?"} faixas`, `Na semana: ${semana.inteiros} ${semana.inteiros === 1 ? "disco inteiro" : "discos inteiros"}`,
     ...(view.collections[0] ? [`${view.collections[0].name}: ${view.collections[0].complete} de ${view.collections[0].albums.length}`] : []),
     `Amanhã nas bancas: ${view.tomorrow.title}`,
   ];
@@ -637,8 +648,8 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
                   <figure className={styles.foto}>
                     <div ref={capaRef} className={styles.capa} data-prensa="capa">
                       <CapaEstudio capa={capa} titulo={today.album.title} artista={today.album.artist} rotulo={rotulo} vivo={vivo} q={leitura ? today.progress.heardSec / Math.max(1, total) : ouvido}
-                        virada={virada} verso={verso} selo={coverProxyUrl(seloDoLado(originais, Math.max(0, playingIndex >= 0 ? playingIndex : proxima), tracks.length))} tacada={today.progress.tacada} semente={today.album.key} recortada={recortada} />
-                      <AnimatePresence initial={!parada}>{fechou && <Carimbo key={`${today.album.key}${today.progress.tacada}`} texto={today.progress.tacada ? "de uma tacada" : "fechado"} sub={dataCurta} onBate={bate} gotas={!leitura} giro={giroCarimbo} tam={today.progress.tacada ? 0.62 : 0.86} noite={noite} cor={noite ? "#ff6b5f" : "#b3261e"} />}</AnimatePresence>
+                        virada={virada} verso={verso} selo={coverProxyUrl(seloDoLado(originais, Math.max(0, playingIndex >= 0 ? playingIndex : proxima), tracks.length))} festa={naOrdem} semente={today.album.key} recortada={recortada} />
+                      <AnimatePresence initial={!parada}>{fechou && <Carimbo key={`${today.album.key}${naOrdem}${today.progress.tacada}`} texto={today.progress.tacada ? "de uma tacada" : naOrdem ? "na ordem" : "fechado"} sub={dataCurta} onBate={bate} gotas={!leitura} giro={giroCarimbo} tam={today.progress.tacada ? 0.62 : 0.86} noite={noite} cor={noite ? "#ff6b5f" : "#b3261e"} />}</AnimatePresence>
                     </div>
                     <figcaption data-prensa="corpo">{today.album.title}, {today.album.artist}, {today.album.year}.{originais && <> Na edição original: {originais.edicao}.</>} <span className={styles.dica}>Dá pra puxar o disco pela borda.</span>{today.edition?.sourceUrl && <> <a href={today.edition.sourceUrl} target="_blank" rel="noreferrer">Abrir no Apple Music</a></>}</figcaption>
                   </figure>
@@ -647,7 +658,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
                     <button type="button" className={`${styles.fio} ${styles.forte}`} onClick={entrar}>entrar na sala</button>
                   </div>
                   {tracks.length > 0 && <Visor tracks={tracks} index={vivo ? playingIndex : proxima} tocando={vivo} pos={pos} disco={today.spotify} conta={view.spotify} slot={today.slot} leitura={leitura}
-                    peloSpotify={Boolean(noAr)} onCutuca={() => setCutucada((n) => n + 1)} />}
+                    peloSpotify={Boolean(noAr)} busca={buscaNoSpotify(today.album.title, today.album.artist)} onCutuca={() => setCutucada((n) => n + 1)} />}
                   {today.story && today.story.tres.length > 0 && (
                     <aside className={styles.naoperde} data-prensa="corpo" aria-label={(today.progress.complete ? fizeram : naoPerde)(today.story.tres.length)}><h3>{(today.progress.complete ? fizeram : naoPerde)(today.story.tres.length)}</h3><ol>
                       {today.story.tres.map((t) => <li key={t.faixa}><span className={styles.nn}>{dois(t.faixa)}</span><p><button type="button" className={styles.cita} onClick={(e) => cita(t.faixa - 1, e.currentTarget)}>{tracks[t.faixa - 1]?.name}</button>, {t.por.replace(/\.$/, "")}.</p></li>)}
@@ -670,6 +681,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
                   </>}
                 </div>
               </div>
+              {!visita && (today.podeDevolver || today.devolvido) && <Devolver key={`devolver-${today.album.key}`} devolvido={today.devolvido} onDevolver={(devolvido) => onDevolver(today.album.key, devolvido)} />}
               {leitura || visita ? today.review && <Critica key={today.album.key} albumKey={today.album.key} title={today.album.title} review={today.review} onSalvar={onAvaliar} soLer />
                 : (today.progress.complete || today.review) && <Critica key={today.album.key} albumKey={today.album.key} title={today.album.title} review={today.review} onSalvar={onAvaliar} />}
             </article>
@@ -688,10 +700,11 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
                   <div role="img" aria-label={`${quebras} ${quebras === 1 ? "quebra" : "quebras"}`}><span className={styles.g}><Conta value={quebras} de={parada ? quebras : 0} /></span><small>{quebras === 1 ? "quebra" : "quebras"}</small></div>
                 </div>
                 {!leitura && <div className={styles.temporada}>
-                  <div><Risquinhos dias={view.season.streak} hoje={today.progress.heard.length > 0} /><b>{view.season.streak}</b><span>{view.season.streak === 1 ? "dia seguido" : "dias seguidos"}</span></div>
+                  <div><Risquinhos discos={semana.inteiros} hoje={fechou} /><b>{semana.inteiros}</b><span>{semana.inteiros >= semana.meta ? "na semana, semana boa" : `na semana; ${semana.meta} fazem uma boa`}</span></div>
                   <div><b>{view.season.complete}</b><span>discos inteiros</span></div>
-                  <div><b>{view.season.tacadas}</b><span>de uma tacada</span></div>
+                  <div><b>{view.season.naOrdem}</b><span>na ordem</span></div>
                 </div>}
+                {!leitura && semana.boas > 1 && <p className={styles.semanas}>{semana.boas} semanas boas seguidas.</p>}
                 {!leitura && <button type="button" className={`${styles.edicao2} ${styles.manda}`} onClick={mandar}>mandar a primeira página</button>}
               </section>
               <section><CartaoMes month={view.month} papel={papel} aberto={today.dayKey} q={leitura ? 0 : today.slot > 0 ? 1 : ouvido} cal={cal} /></section>
@@ -700,7 +713,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
           </div>
 
           {leitura ? <div className={styles.bancas}>
-            <p>Edição de {today.date}, guardada como o dia terminou.</p>
+            <p>Edição de {today.date}, guardada como o dia terminou.{today.depois?.fechouEm ? ` O disco fechou depois, em ${dois(Number(today.depois.fechouEm.slice(8)))}/${today.depois.fechouEm.slice(5, 7)}.` : ""}</p>
             <button type="button" className={styles.fb} onClick={cal.onHoje}>voltar pra edição de hoje</button>
           </div> : <>
           <Tabela view={view} fechouHoje={fechou ? today.album.key : null} onTroca={() => setEstante((n) => n + 1)} />
@@ -750,7 +763,7 @@ function Ouvi({ tracks, ouvidas, completo, onOuvi }: { tracks: Array<{ name: str
   const faltam = tracks.map((_, i) => i).filter((i) => !ouvidas.has(i));
   return (
     <div className={styles.ouvi}>
-      <p className={styles.ouviDica}>Sem histórico de escuta, quem conta é tu: marca cada faixa quando ouvir. Na ordem e sem parar, vira tacada.</p>
+      <p className={styles.ouviDica}>Sem histórico de escuta, quem conta é tu: marca cada faixa quando ouvir. Pode parar e voltar: inteiro e na ordem, a edição comemora.</p>
       <ol>
         {tracks.map((track, i) => {
           const on = indo.get(i) ?? ouvidas.has(i);

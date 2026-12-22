@@ -133,7 +133,7 @@ export const LOTE_01: Record<string, Materia> = {
   },
 
   "discovery": {
-    manchetes: { estreia: "Os robôs abrem a pista: *one more time*", tacada: "Harder, better, *tacada*" },
+    manchetes: { estreia: "Os robôs abrem a pista: *one more time*", tacada: "Harder, better, *inteiro*" },
     abre: "Os dois franceses do Daft Punk resolveram fazer um disco sobre a infância: os desenhos que viam, os comerciais, o rádio de quando tinham dez anos. O resultado é house com guitarra de rock, vozes de robô e uma alegria que não pede desculpa. É uma das pistas mais felizes da história.",
     secoes: [
       { titulo: "Quem fez", texto: "Thomas Bangalter e Guy-Manuel de Homem-Christo, em Paris, no próprio estúdio. Convidaram Romanthony, cantor de house de Nova Jersey, e Todd Edwards, mestre em picotar vozes. DJ Sneak ajudou a escrever Digital Love." },

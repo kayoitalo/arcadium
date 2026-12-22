@@ -138,18 +138,24 @@ export function dayProgress(tracks: ClassicTrack[], artists: string[], listens: 
   return progress;
 }
 
+/** O disco fechou inteiro e na ordem, com ou sem intervalo: é isso que a edição comemora. A tacada é um jeito de chegar lá. */
+export const fechouNaOrdem = (p: { complete: boolean; tacada: boolean; breaks: number | readonly unknown[] }) =>
+  p.complete && (p.tacada || (typeof p.breaks === "number" ? p.breaks : p.breaks.length) === 0);
+
 /** O resumo que fica guardado quando o dia acaba: o mínimo pra tabela, o calendário e as edições anteriores. */
 export interface DayResult {
   heard: number; total: number; last: number; breaks: number; complete: boolean; tacada: boolean;
   /** Os intervalos do dia. Os resultados guardados antes dele não têm, e contavam a pausa como quebra. */
   intervalos?: number;
-  /** A versão da conta que fechou o dia; sem ela, a 1ª (antes da tocada repetida deixar de derrubar a tacada). */
+  /** Quais faixas foram ouvidas no dia: é com elas que as voltas de depois completam o disco. Falta nos dias antigos sem audição guardada. */
+  ouvidas?: number[];
+  /** A versão da conta que fechou o dia; sem ela, a 1ª (antes da tocada repetida deixar de derrubar a tacada). A 3ª guarda quais faixas foram ouvidas. */
   contagem?: number;
 }
 /** A conta de hoje. Subir este número faz os dias fechados por uma conta mais velha serem recontados uma vez. */
-export const CONTAGEM = 2;
+export const CONTAGEM = 3;
 export const resultOf = (progress: DayProgress, total: number): DayResult =>
-  ({ heard: progress.heard.length, total, last: progress.last, breaks: progress.breaks.length, intervalos: progress.intervalos.length, complete: progress.complete, tacada: progress.tacada, contagem: CONTAGEM });
+  ({ heard: progress.heard.length, total, last: progress.last, breaks: progress.breaks.length, intervalos: progress.intervalos.length, complete: progress.complete, tacada: progress.tacada, ouvidas: progress.heard, contagem: CONTAGEM });
 
 /**
  * O placar recontado, se vale trocar o guardado por ele: só com a conta nova
@@ -158,4 +164,10 @@ export const resultOf = (progress: DayProgress, total: number): DayResult =>
 export function recontado(guardado: DayResult, novo: DayResult): DayResult {
   if (novo.heard < guardado.heard || novo.total !== guardado.total) return { ...guardado, contagem: CONTAGEM };
   return { ...novo, contagem: CONTAGEM };
+}
+
+/** Um dia incompleto de antes, com as faixas ouvidas preenchidas pelas audições que ainda existem. O placar dele não muda. */
+export function comFaixas(guardado: DayResult, lido: DayResult): DayResult {
+  const serve = lido.total === guardado.total && lido.heard >= guardado.heard;
+  return { ...guardado, ...(serve ? { ouvidas: lido.ouvidas } : {}), contagem: CONTAGEM };
 }

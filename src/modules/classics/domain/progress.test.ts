@@ -100,15 +100,20 @@ describe("progresso do dia", () => {
 
 describe("manchete", () => {
   const base = { title: "Thriller", tracks };
-  it("antes de ouvir, desafia", () => {
-    expect(todayHeadline({ ...base, progress: dayProgress(tracks, artists, []), playing: -1 }).h).toBe("Thriller chega hoje e desafia: *14 minutos* sem parar");
+  it("antes de ouvir, diz o tamanho do disco, sem cobrar que seja de uma vez", () => {
+    expect(todayHeadline({ ...base, progress: dayProgress(tracks, artists, []), playing: -1 }).h).toBe("Thriller chega hoje: *14 minutos*");
   });
   it("tocando, ao vivo", () => {
     const m = todayHeadline({ ...base, progress: dayProgress(tracks, artists, emenda([0])), playing: 1 });
-    expect(m).toMatchObject({ chapeu: "ao vivo", h: "Na ordem e sem parar: *2 de 3*" });
+    expect(m).toMatchObject({ chapeu: "ao vivo", h: "Na ordem: *2 de 3*" });
   });
-  it("tacada é edição extra", () => {
-    expect(todayHeadline({ ...base, progress: dayProgress(tracks, artists, emenda([0, 1, 2])), playing: -1 }).extra).toBe(true);
+  it("inteiro e na ordem é edição extra, com ou sem intervalo; aos pedaços, não", () => {
+    const como = (listens: ReturnType<typeof emenda>) => todayHeadline({ ...base, progress: dayProgress(tracks, artists, listens), playing: -1 });
+    const direto = emenda([0, 1, 2]);
+    expect(como(direto)).toMatchObject({ extra: true, chapeu: "edição extra", fina: "3 faixas, 14 minutos, de uma tacada." });
+    // parou duas horas antes da última faixa e voltou de onde estava
+    expect(como([...direto.slice(0, 2), { ...direto[2], at: direto[2].at + 7200 }])).toMatchObject({ extra: true, chapeu: "edição extra", fina: "3 faixas, 14 minutos, na ordem, em dois tempos." });
+    expect(como(emenda([1, 0, 2])).extra).toBe(false);
   });
 });
 
@@ -125,7 +130,8 @@ describe("as manchetes próprias do disco", () => {
     expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: tres, playing: -1, proprias }).h).toContain("faixa 3");
   });
   it("a repescagem vale mais que a estreia própria", () => {
-    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: true, proprias }).chapeu).toBe("segunda chance");
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: "banca", proprias }).chapeu).toBe("segunda chance");
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: "pedido", proprias }).fina).toContain("Tu devolveu pra ouvir com calma.");
   });
 });
 
@@ -139,7 +145,7 @@ describe("a 2ª edição e as edições que passaram", () => {
     expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: vazio, playing: 0, edicao2: true }).chapeu).toBe("ao vivo");
   });
   it("a 2ª edição que veio da repescagem segue sendo a 2ª edição, e a manchete conta que voltou", () => {
-    const m = todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: true, proprias, edicao2: true });
+    const m = todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], []), playing: -1, segunda: "banca", proprias, edicao2: true });
     expect(m.chapeu).toBe("2ª edição");
     expect(m.h).toContain("volta às bancas");
   });
@@ -153,8 +159,8 @@ describe("a 2ª edição e as edições que passaram", () => {
   });
   it("a edição que passou conta como o dia terminou, com o grifo e as manchetes do disco", () => {
     const fim = (over: Partial<{ heard: number; total: number; breaks: number; complete: boolean; tacada: boolean }>) => ({ heard: 7, total: 7, last: 6, breaks: 0, complete: true, tacada: false, ...over });
-    expect(pastManchete("Black Sabbath", fim({ tacada: true }), proprias, sete)).toEqual({ chapeu: "edição extra", h: proprias.tacada, fina: "7 faixas, 35 minutos, sem parar.", extra: true });
-    expect(pastManchete("Black Sabbath", fim({ tacada: true }), null).h).toBe("Black Sabbath de uma *tacada*");
+    expect(pastManchete("Black Sabbath", fim({ tacada: true }), proprias, sete)).toEqual({ chapeu: "edição extra", h: proprias.tacada, fina: "7 faixas, 35 minutos, de uma tacada.", extra: true });
+    expect(pastManchete("Black Sabbath", fim({ tacada: true }), null).h).toBe("Inteiro, *na ordem*");
     // fechou aos pedaços: a manchete é a do disco, o chapéu e a linha fina contam o placar
     expect(pastManchete("Black Sabbath", fim({ breaks: 2 }), proprias)).toMatchObject({ chapeu: "fechou", h: proprias.estreia, fina: "7 de 7, com 2 quebras.", extra: false });
     expect(pastManchete("Black Sabbath", fim({ breaks: 1 }), null)).toMatchObject({ h: "Black Sabbath inteiro, *aos pedaços*", fina: "7 de 7, com 1 quebra." });
@@ -164,13 +170,13 @@ describe("a 2ª edição e as edições que passaram", () => {
     // toda manchete de uma edição que passou tem exatamente um grifo
     for (const m of [pastManchete("A", null), pastManchete("A", fim({})), pastManchete("A", fim({ heard: 0 })), pastManchete("A", fim({ complete: false, heard: 3 }))]) expect(m.h.split("*")).toHaveLength(3);
   });
-  it("o disco que fecha em tempos ou aos pedaços leva a manchete escrita pra ele", () => {
+  it("o disco que fecha em tempos comemora como o de uma tacada; aos pedaços, só fecha", () => {
     let at = t0;
     const pausado = sete.map((t, i) => { const row = { artist: "X", track: t.name, at }; at += i === 1 ? 300 + 3600 : 300; return row; });
     const p = dayProgress(sete, ["X"], pausado);
     expect(p.complete && !p.tacada).toBe(true);
-    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1, proprias })).toMatchObject({ chapeu: "fechou", h: proprias.estreia, fina: "7 de 7, na ordem, com 1 intervalo." });
-    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1 }).h).toBe("Black Sabbath inteiro, *em dois tempos*");
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1, proprias })).toMatchObject({ chapeu: "edição extra", h: proprias.tacada, fina: "7 faixas, 35 minutos, na ordem, em dois tempos.", extra: true });
+    expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: p, playing: -1 }).h).toBe("Inteiro, *na ordem*");
     at = t0;
     const fora = [0, 2, 1, 3, 4, 5, 6].map((i) => { const row = { artist: "X", track: sete[i].name, at }; at += 300; return row; });
     expect(todayHeadline({ title: "Black Sabbath", tracks: sete, progress: dayProgress(sete, ["X"], fora), playing: -1 })).toMatchObject({ h: "Black Sabbath inteiro, *aos pedaços*", fina: "7 de 7, com 3 quebras na ordem." });
@@ -187,6 +193,6 @@ describe("a 2ª edição e as edições que passaram", () => {
     // um resultado guardado antes do intervalo não ganha "na ordem" que ele não sabe
     const antigo = { heard: 7, total: 7, last: 6, breaks: 1, complete: true, tacada: false };
     expect(pastManchete("Black Sabbath", antigo).fina).toBe("7 de 7, com 1 quebra.");
-    expect(pastManchete("Black Sabbath", { ...antigo, breaks: 0, intervalos: 2 }).h).toBe("Black Sabbath inteiro, *em três tempos*");
+    expect(pastManchete("Black Sabbath", { ...antigo, breaks: 0, intervalos: 2 }).fina).toBe("7 faixas, na ordem, em três tempos.");
   });
 });

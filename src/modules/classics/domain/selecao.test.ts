@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLASSICS, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre } from "./catalog";
 import { ORDEM_DO_GUIA } from "./guia";
-import { DESCANSO_DIAS, discoLongo, pickAlbum, proximoDisco, RESPIRO_ARTISTA, shiftDay, sortear, type PickHistory } from "./selecao";
+import { DESCANSO_DIAS, discoLongo, pickAlbum, proximoDisco, repescagens, RESPIRO_ARTISTA, shiftDay, sortear, type PickHistory } from "./selecao";
 
 const inicio = "2026-01-01";
 const dado = (seed: number) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -110,5 +110,17 @@ describe("outro disco", () => {
     const jazz = CLASSICS.filter((album) => album.genre === "jazz");
     const history: PickHistory[] = [...saiu(jazz.slice(1)), { albumKey: "dark-side", dayKey: hoje, heard: 5, pulado: jazz[0].key }];
     expect(pickAlbum("jazz", history, "rock", shiftDay(hoje, 1)).key).toBe(jazz[0].key);
+  });
+});
+
+describe("o disco devolvido", () => {
+  const saiu = (over: Partial<PickHistory> = {}): PickHistory => ({ albumKey: "thriller", dayKey: "2026-12-01", heard: 9, ...over });
+  it("volta pela repescagem depois de uma semana, mesmo ouvido inteiro; sem devolver, não volta", () => {
+    expect(repescagens([saiu({ devolvido: true })], "2026-12-08")).toEqual(["thriller"]);
+    expect(repescagens([saiu({ devolvido: true })], "2026-12-07")).toEqual([]);
+    expect(repescagens([saiu()], "2026-12-08")).toEqual([]);
+  });
+  it("vale a última vez que ele saiu: ouvido de novo sem devolver, fica na estante", () => {
+    expect(repescagens([saiu({ devolvido: true }), saiu({ dayKey: "2026-12-09" })], "2026-12-20")).toEqual([]);
   });
 });
