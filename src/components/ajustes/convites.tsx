@@ -35,8 +35,8 @@ function situacao(invite: InviteSummary): string {
 
 /**
  * Os convites: a visita abre o Arcadium só pra ler, pelo clássico do dia; o
- * de amigo abre o Clássico dele, numa conta própria, com a mesma ordem de
- * discos e o placar dele. O endereço completo aparece uma vez, na hora de
+ * de amigo abre o Clássico dele, numa conta própria, com a fila e o
+ * placar dele. O endereço completo aparece uma vez, na hora de
  * criar; depois fica só o nome, a validade, o uso e, do amigo, o placar.
  */
 export function Convites() {
@@ -98,8 +98,8 @@ export function Convites() {
         o histórico, mas não o que toca agora nem as últimas doze horas. Descobrir, ajustes e tudo que grava ficam contigo.
       </p>
       <p className={styles.hint}>
-        Um link de amigo abre o Clássico pra ele, com conta própria: os mesmos discos, na mesma ordem, e o placar dele. Ele escolhe os
-        estilos num guia de entrada e marca o que ouviu. Não vê nada da tua escuta; tu só vê quantos discos ele já ouviu.
+        Um link de amigo abre o Clássico pra ele, com conta própria e placar dele. Ele escolhe os estilos num guia
+        de entrada, a fila sai deles, e marca o que ouviu. Não vê nada da tua escuta; tu só vê quantos discos ele já ouviu.
       </p>
       <ul className={styles.choices} role="group" aria-label="Tipo de convite">
         {TIPOS.map((option) => (

@@ -13,7 +13,7 @@ interface Dados { guia: CadernoDoGuia[]; porta: string; cadernos: string[] }
  * dos cadernos, na ordem sugerida, pra ele escolher o que topa ouvir. A mistura
  * sorteia só entre os escolhidos; dá pra voltar aqui e trocar quando quiser.
  */
-export function Guia({ dono, primeiraVez, onPronto, onFechar }: { dono: string | null; primeiraVez: boolean; onPronto: () => void; onFechar?: () => void }) {
+export function Guia({ primeiraVez, onPronto, onFechar }: { primeiraVez: boolean; onPronto: () => void; onFechar?: () => void }) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
@@ -67,7 +67,7 @@ export function Guia({ dono, primeiraVez, onPronto, onFechar }: { dono: string |
           <section className={styles.como} aria-labelledby="guia-como">
             <h2 id="guia-como" className={jornal.caps}>Como funciona</h2>
             <ol>
-              <li><b>Um disco por dia.</b> Todo dia sai um disco que mudou alguma coisa, com a ordem das faixas e uma matéria sobre ele. A ordem é a mesma da jornada {dono ? `de ${dono}` : "de quem te convidou"}: vocês ouvem os mesmos discos, cada um no seu ritmo.</li>
+              <li><b>Um disco por dia.</b> Todo dia sai um disco que mudou alguma coisa, com a ordem das faixas e uma matéria sobre ele. A ordem é tua, montada com os cadernos que tu escolher. O disco de amanhã aparece no pé do jornal; o resto é surpresa.</li>
               <li><b>Tu marca o que ouviu.</b> Ouviu uma faixa, aperta &quot;ouvi&quot; no boletim. Ouviu o disco de uma vez, tem um botão pra isso. O jornal conta: faixas, minutos, se foi na ordem.</li>
               <li><b>O placar é só teu.</b> A estante, as coleções e a sequência de dias são da tua conta. Ninguém vê tuas notas nem tuas críticas; quem te convidou só sabe quantos discos tu já ouviu.</li>
             </ol>
@@ -95,7 +95,7 @@ export function Guia({ dono, primeiraVez, onPronto, onFechar }: { dono: string |
                     <span className={styles.corpo}>
                       <span className={styles.nome}>{caderno.label} <small>{caderno.discos} discos</small></span>
                       <span className={styles.linha}>{caderno.linha}</span>
-                      <span className={styles.primeiros}>Saem primeiro: {caderno.primeiros.map((disco) => `${disco.title} (${disco.artist}, ${disco.year})`).join(" · ")}</span>
+                      <span className={styles.referencias}>Pra ter uma ideia: {caderno.referencias.join(", ")}</span>
                     </span>
                     <span className={styles.marca} aria-hidden="true">{on ? "✓" : "+"}</span>
                   </button>

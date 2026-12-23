@@ -13,7 +13,7 @@
  */
 
 export type Parte = "fio" | "palavra" | "tinta" | "capa" | "corpo";
-export const TUDO: Parte[] = ["fio", "palavra", "tinta", "capa", "corpo"];
+const TUDO: Parte[] = ["fio", "palavra", "tinta", "capa", "corpo"];
 /** A volta pra uma edição que já estava carregada: só a manchete, a linha fina e a capa, mais rápido. */
 export const CURTA: Parte[] = ["palavra", "tinta", "capa"];
 

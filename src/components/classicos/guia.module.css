@@ -28,13 +28,13 @@
 .caderno:hover { background: color-mix(in srgb, var(--preto) 6%, transparent); }
 .caderno:focus-visible { outline: 3px solid var(--preto); outline-offset: -3px; }
 .caderno[aria-pressed="true"] { background: var(--preto); color: var(--folha); }
-.caderno[aria-pressed="true"] .linha, .caderno[aria-pressed="true"] .primeiros, .caderno[aria-pressed="true"] small { color: color-mix(in srgb, var(--folha) 78%, var(--preto)); }
+.caderno[aria-pressed="true"] .linha, .caderno[aria-pressed="true"] .referencias, .caderno[aria-pressed="true"] small { color: color-mix(in srgb, var(--folha) 78%, var(--preto)); }
 .n { font-size: 30px; line-height: 1; font-variation-settings: "wdth" 80, "wght" 900; }
 .corpo { display: grid; gap: 4px; }
 .nome { font-size: 19px; text-transform: uppercase; letter-spacing: .02em; font-variation-settings: "wdth" 90, "wght" 820; }
 .nome small { font-size: 11px; letter-spacing: .1em; color: var(--cinza); font-variation-settings: "wdth" 100, "wght" 600; margin-left: 6px; }
 .linha { font-size: 14.5px; line-height: 1.4; }
-.primeiros { font-size: 12.5px; line-height: 1.4; color: var(--cinza); }
+.referencias { font-size: 12.5px; line-height: 1.4; color: var(--cinza); }
 .marca { justify-self: end; display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid currentColor; font-size: 16px; font-variation-settings: "wght" 800; }
 
 .pe { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px 16px; border-top: 3px double var(--preto); margin-top: 18px; padding-top: 16px; }

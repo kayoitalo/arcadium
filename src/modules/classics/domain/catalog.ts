@@ -47,8 +47,8 @@ const AO_VIVO = new Set([
 const a = (key: string, artist: string, title: string, year: number, genre: AlbumGenre, tracks: number, why: string, discs?: number): ClassicAlbum =>
   ({ key, artist, title, year, genre, tracks, why, ...(discs ? { discs } : {}), ...(AO_VIVO.has(key) ? { live: true } : {}) });
 
-/** Cada caderno em ordem de saída: o primeiro que ainda não saiu é o próximo. */
-const ESTANTE: ClassicAlbum[] = [
+/** Cada caderno na ordem em que os discos dele tendem a sair; quem escolhe o caderno e o dia é a fila, em `selecao.ts`. */
+export const CLASSICS: ClassicAlbum[] = [
   // rock
   a("dark-side", "Pink Floyd", "The Dark Side of the Moon", 1973, "rock", 10, "Um disco pensado como peça única, de batimento a batimento. Ficou anos e anos na parada da Billboard."),
   a("revolver", "The Beatles", "Revolver", 1966, "rock", 14, "Os Beatles trocando o palco pelo estúdio: fita ao contrário, quarteto de cordas e cítara."),
@@ -599,17 +599,6 @@ const ESTANTE: ClassicAlbum[] = [
   a("red-headed", "Willie Nelson", "Red Headed Stranger", 1975, "folk", 15, "Um faroeste contado quase só com violão e voz."),
 
 ];
-
-/** Na mistura, uma volta por todos os cadernos antes de repetir um: rock, pop, rap, eletrônica, brasil, jazz, soul, mundo, folk. */
-function porRodadas(estante: ClassicAlbum[]): ClassicAlbum[] {
-  const cadernos = CLASSIC_GENRES.filter((genre): genre is AlbumGenre => genre !== "mistura").map((genre) => estante.filter((album) => album.genre === genre));
-  const ordem: ClassicAlbum[] = [];
-  for (let volta = 0; ordem.length < estante.length; volta += 1) for (const caderno of cadernos) if (caderno[volta]) ordem.push(caderno[volta]);
-  return ordem;
-}
-
-/** A ordem importa: na mistura, o próximo disco é o primeiro da lista que ainda não saiu e não repete o caderno de ontem. */
-export const CLASSICS: ClassicAlbum[] = porRodadas(ESTANTE);
 
 const byKey = new Map(CLASSICS.map((album) => [album.key, album]));
 export const classicByKey = (key: string): ClassicAlbum | null => byKey.get(key) ?? null;

@@ -57,7 +57,7 @@ function ordena(lista: Disco[], modo: Modo, cores: Record<string, Tint>): Item[]
   if (modo === "colecao") l.sort((a, b) => Number(!a.collection) - Number(!b.collection) || (a.collection ?? "").localeCompare(b.collection ?? "") || a.year - b.year);
   const grupo = (d: Disco) => {
     if (modo === "ano") { const dec = Math.floor(d.year / 10) * 10; return dec < 2000 ? `anos ${String(dec).slice(2)}` : `anos ${dec}`; }
-    if (modo === "nota") return d.lugar === "fila" ? "na fila" : d.rating ? "★".repeat(d.rating) : "sem nota";
+    if (modo === "nota") return d.lugar === "fila" ? "amanhã" : d.rating ? "★".repeat(d.rating) : "sem nota";
     if (modo === "colecao") return d.collection ?? "avulsos";
     return null;
   };
@@ -78,7 +78,7 @@ function voltasTexto(d: Disco): string | null {
 }
 
 function etiqueta(d: Disco) {
-  if (d.lugar === "fila") return "lacrado, na fila do jornal";
+  if (d.lugar === "fila") return "lacrado, amanhã nas bancas";
   if (d.lugar === "hoje") return fechado(d.state) ? "fechado hoje" : "tocando hoje";
   const quando = d.dia ? curta(d.dia.dayKey) : "";
   if (d.state === "tacada") return `de uma tacada, ${quando}`;
