@@ -7,6 +7,8 @@ import { motion } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
 import { albumFraction, discoNaOrdem, type AlbumState, type ClassicsView } from "@/modules/classics/application/classics-view";
+import { CONTEXTO_MAX_CHARS, FAMILIARIDADES, FAMILIARIDADE_LABEL, REVIEW_MAX_CHARS, type Critica as TextoDaCritica } from "@/modules/classics/domain/review";
+import { useRascunho, type SalvaCritica } from "./critica";
 import { fechouNaOrdem } from "@/modules/classics/domain/progress";
 import { COLLECTION_SHELVES, SHELF_LABEL, type CollectionShelf } from "@/modules/classics/domain/catalog";
 import { capaTipografica, carrega, cenaParada, folhaDe, imprime, tintaDe, type Fonte } from "./foto";
@@ -110,45 +112,74 @@ function Lombada({ albumKey, titulo, capa, state, tique, fechouHoje }: { albumKe
   return <span className={styles.lomb} data-lomb={albumKey} data-nada={q ? undefined : true} style={{ "--c": cor ?? "#3a3732", "--q": `${Math.round(q * 100)}%` } as CSSProperties} title={`${titulo}${state ? `: ${estadoTexto(state)}` : ""}`}>{tique}<Roda semente={`lomb:${albumKey}`} ativo={fechouHoje} folga={7} espessura={2.2} atraso={1.6} cor="var(--preto)" /></span>;
 }
 
-/** As edições anteriores: cada dia na cor do disco, com a foto impressa até onde tu ouviu. */
 const NOTAS = ["fraco", "tem seus momentos", "bom", "ótimo", "obra-prima"];
+const diaCurto = (dayKey: string) => `${dois(Number(dayKey.slice(8)))}/${dayKey.slice(5, 7)}/${dayKey.slice(0, 4)}`;
 
-/** A crítica do leitor: aparece quando o disco fecha; depois de publicada, dá pra reescrever. */
-export function Critica({ albumKey, title, review, onSalvar, soLer }: { albumKey: string; title: string; review: ClassicsView["today"]["review"]; onSalvar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; soLer?: boolean }) {
-  const [editando, setEditando] = useState(!review);
-  const [nota, setNota] = useState(review?.rating ?? 0);
-  const [mira, setMira] = useState(0);
-  const [texto, setTexto] = useState(review?.comment ?? "");
-  const [salvando, setSalvando] = useState(false);
-  const [falhou, setFalhou] = useState(false);
+/** O que acompanha a crítica: o quanto já conhecia e onde ouviu, numa linha. */
+const deQuem = (c: TextoDaCritica) => [c.familiaridade ? FAMILIARIDADE_LABEL[c.familiaridade] : null, c.contexto].filter(Boolean).join(" · ");
+
+function Publicada({ critica, principal = false }: { critica: TextoDaCritica; principal?: boolean }) {
+  const { rating } = critica, detalhe = deQuem(critica);
+  return <>
+    {rating && <p className={styles.estrelas} role="img" aria-label={`${rating} de 5 estrelas`}>{[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= rating || undefined}>★</span>)}<span className={styles.notaRotulo}>{NOTAS[rating - 1]}</span></p>}
+    {critica.comment && <blockquote className={styles.citacao}><span data-critica-texto={principal || undefined}>{critica.comment}</span></blockquote>}
+    {detalhe && <p className={styles.criticaDetalhe}>{detalhe}</p>}
+  </>;
+}
+
+/** A crítica do leitor: abre na primeira faixa ouvida, sem estrela obrigatória; depois de publicada, dá pra corrigir, e noutro dia escrever a de uma volta. */
+export function Critica({ albumKey, title, review, favoritas, onSalvar, soLer }: { albumKey: string; title: string; review: ClassicsView["today"]["review"]; /** Os nomes das faixas favoritas. */ favoritas: string[]; onSalvar: SalvaCritica; soLer?: boolean }) {
+  const [editando, setEditando] = useState(!review), [mira, setMira] = useState(0);
+  const r = useRascunho(albumKey, review, onSalvar);
+  const salvando = r.estado === "salvando";
   const salvar = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!nota || salvando) return;
-    setSalvando(true);
-    const ok = await onSalvar(albumKey, nota, texto);
-    setSalvando(false); setFalhou(!ok);
-    if (ok) setEditando(false);
+    if (r.vazia || salvando) return;
+    if (await r.salvar()) setEditando(false);
   };
+  const tuasFavoritas = favoritas.length > 0 && <p className={styles.criticaDetalhe}>★ {favoritas.join(" · ")}</p>;
   if (review && !editando) return <section className={`${styles.linha} ${styles.critica}`} aria-label="A crítica do leitor">
-    <h3 className={styles.rotulo}>A crítica do leitor {!soLer && <button type="button" className={styles.edicao2} onClick={() => { setNota(review.rating); setTexto(review.comment ?? ""); setEditando(true); }}>reescrever</button>}</h3>
-    <p className={styles.estrelas} role="img" aria-label={`${review.rating} de 5 estrelas`}>{[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= review.rating || undefined}>★</span>)}<span className={styles.notaRotulo}>{NOTAS[review.rating - 1]}</span></p>
-    {review.comment && <blockquote className={styles.citacao}><span data-critica-texto>{review.comment}</span></blockquote>}
+    <h3 className={styles.rotulo}>A crítica do leitor {!soLer && <button type="button" className={styles.edicao2} onClick={() => { r.restaurar(); setEditando(true); }}>corrigir</button>}</h3>
+    <Publicada critica={review} principal />
+    {tuasFavoritas}
+    {!soLer && review.revisavel && <button type="button" className={`${styles.edicao2} ${styles.criticaVolta}`} onClick={() => { r.comecarVolta(); setEditando(true); }}>nova crítica desta volta</button>}
+    {review.anteriores.length > 0 && <details className={styles.criticaAntes}>
+      <summary>{review.anteriores.length === 1 ? "a crítica de antes" : `as ${review.anteriores.length} críticas de antes`}</summary>
+      {review.anteriores.map((antes, i) => <div key={`${antes.dia}-${i}`}><small>{diaCurto(antes.dia)}</small><Publicada critica={antes} /></div>)}
+    </details>}
   </section>;
-  const ver = mira || nota;
+  const ver = mira || r.nota || 0;
   return <form className={`${styles.linha} ${styles.critica}`} aria-label={`A crítica do leitor sobre ${title}`} onSubmit={(event) => void salvar(event)}>
-    <h3 className={styles.rotulo}>A crítica do leitor <span>{title}</span></h3>
+    <h3 className={styles.rotulo}>{r.volta ? "A crítica desta volta" : "A crítica do leitor"} <span>{title}</span></h3>
+    <textarea className={styles.comentario} value={r.texto} onChange={(event) => r.setTexto(event.target.value)} maxLength={REVIEW_MAX_CHARS} rows={4} placeholder="o que o disco te disse até aqui" aria-label="Tua crítica" />
+    {tuasFavoritas}
     <div className={styles.estrelas} onMouseLeave={() => setMira(0)}>
-      {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-pressed={nota === n} aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`} data-on={n <= ver || undefined}
-        onMouseEnter={() => setMira(n)} onClick={() => setNota(n)}>★</button>)}
-      <span className={styles.notaRotulo}>{ver ? NOTAS[ver - 1] : "quantas estrelas?"}</span>
+      {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-pressed={r.nota === n} aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`} data-on={n <= ver || undefined}
+        onMouseEnter={() => setMira(n)} onClick={() => { r.setNota(r.nota === n ? null : n); setMira(0); }}>★</button>)}
+      <span className={styles.notaRotulo}>{ver ? NOTAS[ver - 1] : "estrela, só se quiser"}</span>
     </div>
-    <textarea className={styles.comentario} value={texto} onChange={(event) => setTexto(event.target.value)} maxLength={1000} rows={3} placeholder="o que ficou do disco" aria-label="Teu comentário" />
+    <div className={styles.criticaSobre}>
+      <div role="group" aria-label="Tu já conhecia o disco?">{FAMILIARIDADES.map((f) => <button key={f} type="button" className={styles.edicao2} aria-pressed={r.familiaridade === f} onClick={() => r.setFamiliaridade(r.familiaridade === f ? null : f)}>{FAMILIARIDADE_LABEL[f]}</button>)}</div>
+      <input type="text" value={r.contexto} onChange={(event) => r.setContexto(event.target.value)} maxLength={CONTEXTO_MAX_CHARS} placeholder="onde e como ouviu" aria-label="Onde e como tu ouviu" />
+    </div>
     <div className={styles.criticaPe}>
-      {falhou && <span>não salvou, tenta de novo</span>}
-      {review && <button type="button" className={styles.edicao2} onClick={() => setEditando(false)}>cancelar</button>}
-      <button type="submit" className={styles.fb} disabled={!nota || salvando}>{salvando ? "salvando…" : review ? "reescrever" : "publicar"}</button>
+      {r.estado === "falhou" && <span role="alert">não salvou, tenta de novo</span>}
+      {review && <button type="button" className={styles.edicao2} onClick={() => { r.restaurar(); setEditando(false); }}>cancelar</button>}
+      <button type="submit" className={styles.fb} disabled={r.vazia || salvando || !r.mudou}>{salvando ? "salvando…" : review && !r.volta ? "salvar" : "publicar"}</button>
     </div>
   </form>;
+}
+
+/** Puxando o fio: o que as matérias dizem de um disco que o leitor já recebeu, com a edição dele à mão. */
+export function Ganchos({ ganchos, abrindo, onEdicao }: { ganchos: ClassicsView["today"]["ganchos"]; abrindo: string | null; onEdicao: (dayKey: string, slot?: number) => void }) {
+  if (!ganchos.length) return null;
+  return <section className={`${styles.linha} ${styles.ganchos}`} aria-label="Puxando o fio">
+    <h3 className={styles.rotulo}>Puxando o fio</h3>
+    <ul>{ganchos.map((g) => <li key={g.frase}>
+      <p>{g.de && <b>{g.de}: </b>}{g.frase}</p>
+      {g.discos.map((d) => <button key={d.title} type="button" className={styles.edicao2} disabled={abrindo !== null} onClick={() => onEdicao(d.dayKey, d.slot)}>reler {d.title}</button>)}
+    </li>)}</ul>
+  </section>;
 }
 
 /** "Ouvi distraído": devolve o disco pra fila, sem mexer no placar do dia; devolvido, dá pra desfazer. */

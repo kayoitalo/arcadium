@@ -108,11 +108,20 @@ describe("a repescagem", () => {
 describe("a crítica do leitor", () => {
   it("guarda nota inteira de 1 a 5 e o comentário sem espaço sobrando", async () => {
     const { cleanReview } = await import("../domain/review");
-    expect(cleanReview(4, "  disco de cabeceira  ")).toEqual({ rating: 4, comment: "disco de cabeceira" });
-    expect(cleanReview(5, "   ")).toEqual({ rating: 5, comment: null });
-    expect(cleanReview(0, "x")).toBeNull();
-    expect(cleanReview(6, null)).toBeNull();
-    expect(cleanReview(3.5, null)).toBeNull();
+    const nada = { rating: null, comment: null, familiaridade: null, contexto: null };
+    expect(cleanReview({ rating: 4, comment: "  disco de cabeceira  " })).toEqual({ ...nada, rating: 4, comment: "disco de cabeceira" });
+    expect(cleanReview({ rating: 5, comment: "   " })).toEqual({ ...nada, rating: 5 });
+    expect(cleanReview({ rating: 0, comment: "x" })).toBeNull();
+    expect(cleanReview({ rating: 6 })).toBeNull();
+    expect(cleanReview({ rating: 3.5 })).toBeNull();
+  });
+  it("sem estrela continua sem estrela, nunca vira zero; vazia não é crítica", async () => {
+    const { cleanReview, lerCritica } = await import("../domain/review");
+    expect(cleanReview({ comment: "ainda digerindo", familiaridade: "primeira", contexto: "  no ônibus,\n de fone " })).toEqual({ rating: null, comment: "ainda digerindo", familiaridade: "primeira", contexto: "no ônibus, de fone" });
+    expect(cleanReview({ rating: null, comment: "  ", contexto: "" })).toBeNull();
+    expect(cleanReview({ comment: "a".repeat(5000) })?.comment).toHaveLength(4000);
+    expect(lerCritica({ rating: null, comment: "x", familiaridade: "inventada" })).toEqual({ rating: null, comment: "x", familiaridade: null, contexto: null });
+    expect(lerCritica({ rating: 0, comment: null }).rating).toBeNull();
   });
   it("só avalia disco que já saiu no jornal, e mandar de novo reescreve", async () => {
     const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
@@ -120,14 +129,14 @@ describe("a crítica do leitor", () => {
     prisma.classicDay = { findFirst: vi.fn(async ({ where }: { where: { albumKey: string } }) => (where.albumKey === "thriller" ? { id: "d1" } : null)) };
     prisma.classicReview = { upsert };
     const service = new ClassicsService({} as never);
-    expect(await service.review("u1", "rumours", 5, "nunca saiu")).toBe(false);
-    expect(await service.review("u1", "thriller", 9)).toBe(false);
+    expect(await service.review("u1", "rumours", { rating: 5, comment: "nunca saiu" })).toBe(false);
+    expect(await service.review("u1", "thriller", { rating: 9 })).toBe(false);
     expect(upsert).not.toHaveBeenCalled();
-    expect(await service.review("u1", "thriller", 5, " obra-prima ")).toBe(true);
+    expect(await service.review("u1", "thriller", { rating: 5, comment: " obra-prima " })).toBe(true);
     expect(upsert).toHaveBeenCalledWith({
       where: { userId_albumKey: { userId: "u1", albumKey: "thriller" } },
-      create: { userId: "u1", albumKey: "thriller", rating: 5, comment: "obra-prima" },
-      update: { rating: 5, comment: "obra-prima" },
+      create: { userId: "u1", albumKey: "thriller", rating: 5, comment: "obra-prima", familiaridade: null, contexto: null },
+      update: { rating: 5, comment: "obra-prima", familiaridade: null, contexto: null },
     });
   });
   it("a favorita: só faixa de disco que saiu no jornal; marca com o nome e a anotação, desmarca apagando", async () => {
@@ -284,7 +293,8 @@ describe("voltar numa edição que passou", () => {
       count: async ({ where }: { where?: Filtro } = {}) => ordem.filter((row) => passa(row, where)).length,
       updateMany: async () => ({ count: 0 }),
     };
-    prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: 4, comment: "voltaria" }] };
+    prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: 4, comment: "voltaria", createdAt: new Date(`${ontem}T20:00:00Z`) }] };
+    prisma.classicRevisita = { findMany: async () => [] };
     prisma.listeningEvent = { findMany: async () => ouvidas.map((o) => ({ rawArtistName: o.artist, rawTrackName: o.track, playedAt: new Date(o.at) })) };
     prisma.classicVolta = { findMany: async () => [] };
     prisma.providerConnection = { findUnique: async () => null };
@@ -343,6 +353,15 @@ describe("voltar numa edição que passou", () => {
       .find(([arg]) => arg.where.id === id && arg.where.updatedAt)?.[0].data.result;
     expect(gravado("d0")).toEqual({ ...metade, ouvidas: [0, 2], contagem: 3 });
     expect(gravado("d9")).toEqual({ ...metade, contagem: 3 });
+    vi.unstubAllEnvs();
+  });
+  it("a visita lê a crítica do dono sem saber onde ele ouviu", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const dono = await monta([linha({ result: fechou })], []);
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
+    prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: null, comment: "voltaria", contexto: "em casa", createdAt: new Date(`${ontem}T20:00:00Z`) }] };
+    expect((await dono.day("u1", ontem, agora))[0].review).toMatchObject({ rating: null, comment: "voltaria", contexto: "em casa", revisavel: true });
+    expect((await new ClassicsService({} as never, undefined, false).day("u1", ontem, agora))[0].review).toMatchObject({ comment: "voltaria", contexto: null });
     vi.unstubAllEnvs();
   });
   it("um dia que ainda não fechou a conta não mostra o placar parcial como final", async () => {

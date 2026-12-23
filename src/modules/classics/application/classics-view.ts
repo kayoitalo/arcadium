@@ -49,6 +49,8 @@ export interface ClassicsView {
     depois: { faixas: number[]; hoje: number[]; fechouEm: string | null } | null;
     /** A nota do leitor pro disco de hoje, se já deu. */
     review: ClassicReview | null;
+    /** O que a matéria deste disco diz de outro que já saiu, ou a de outro diz dele, com onde reler. */
+    ganchos: Array<{ frase: string; /** De qual matéria é a frase, quando não é a deste disco. */ de: string | null; discos: Array<{ title: string; dayKey: string; slot: number }> }>;
     /** As faixas que o leitor marcou como favoritas, com a anotação a lápis. */
     favoritas: Favorita[];
     /** As imagens da edição original no Cover Art Archive: verso, selo e a parte de dentro da capa dupla. */

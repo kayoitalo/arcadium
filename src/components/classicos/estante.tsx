@@ -65,6 +65,12 @@ function ordena(lista: Disco[], modo: Modo, cores: Record<string, Tint>): Item[]
   return out;
 }
 
+/** Em que pé o disco está: inteiro, pela metade, na banca (o dia passou e ninguém ouviu), o de hoje, que ainda corre, ou o de amanhã. */
+type Estado = "" | "inteiro" | "metade" | "banca" | "hoje" | "amanha";
+const ESTADOS: Array<[Estado, string]> = [["", "em qualquer estado"], ["inteiro", "ouvido inteiro"], ["metade", "pela metade"], ["banca", "na banca"], ["hoje", "o de hoje"], ["amanha", "o de amanhã"]];
+const estadoDe = (d: Disco): Estado => (d.lugar === "fila" ? "amanha" : discoFechado(d.state) ? "inteiro" : d.state ? "metade" : d.lugar === "hoje" ? "hoje" : "banca");
+const semAcento = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 const salaDe = (d: Disco) =>
   d.lugar === "hoje" ? `/classicos/sala${d.dia && d.dia.slot > 0 ? `?slot=${d.dia.slot}` : ""}` : d.dia ? `/classicos/sala?dia=${d.dia.dayKey}&slot=${d.dia.slot}` : null;
 /** As voltas, numa frase: o disco que ficou, contado sem placar. */
@@ -129,11 +135,19 @@ export function Estante() {
 
   const [modo, setModo] = useState<Modo>("ano");
   const [aberto, setAberto] = useState<{ d: Disco; rect: DOMRect } | null>(null);
-  const itens = useMemo(() => (discos ? ordena(discos, modo, cores) : []), [discos, modo, cores]);
+  // a busca e os filtros: a estante cresce um disco por dia, e achar um não pode depender da prateleira
+  const [busca, setBusca] = useState(""), [caderno, setCaderno] = useState(""), [estado, setEstado] = useState<Estado>("");
+  const cadernos = useMemo(() => [...new Set((discos ?? []).map((d) => d.genre))].sort((a, b) => a.localeCompare(b)), [discos]);
+  const achados = useMemo(() => {
+    const termo = semAcento(busca.trim());
+    return (discos ?? []).filter((d) => (!termo || semAcento(`${d.title} ${d.artist} ${d.year}`).includes(termo)) && (!caderno || d.genre === caderno) && (!estado || estadoDe(d) === estado));
+  }, [discos, busca, caderno, estado]);
+  const itens = useMemo(() => ordena(achados, modo, cores), [achados, modo, cores]);
+  const filtrando = Boolean(busca.trim() || caderno || estado);
   const conta = useMemo(() => {
     const l = discos ?? [];
     const minutos = l.reduce((s, d) => s + d.minutes * albumFraction(d.state), 0);
-    return { fechados: l.filter((d) => discoFechado(d.state)).length, fila: l.filter((d) => d.lugar === "fila" || !d.state).length, horas: Math.round(minutos / 60) };
+    return { fechados: l.filter((d) => discoFechado(d.state)).length, banca: l.filter((d) => estadoDe(d) === "banca").length, amanha: l.some((d) => d.lugar === "fila"), horas: Math.round(minutos / 60) };
   }, [discos]);
 
   // a sala escura: um foco de luz que acompanha a mão pela parede, e a cor do disco que ela aponta
@@ -157,7 +171,7 @@ export function Estante() {
           <div>
             <Link href="/classicos" className={styles.fio}>← o jornal</Link>
             <h1>Tua estante</h1>
-            {discos && <p>{conta.fechados} {conta.fechados === 1 ? "disco fechado" : "discos fechados"} · {conta.fila} no celofane · {conta.horas} {conta.horas === 1 ? "hora" : "horas"} de escuta</p>}
+            {discos && <p>{conta.fechados} {conta.fechados === 1 ? "disco fechado" : "discos fechados"} · {conta.banca} na banca · {conta.horas} {conta.horas === 1 ? "hora" : "horas"} de escuta{conta.amanha ? " · e o de amanhã, lacrado" : ""}</p>}
           </div>
           <div className={styles.fichario} role="tablist" aria-label="Organizar a estante">
             {MODOS.map(([k, r]) => (
@@ -169,10 +183,18 @@ export function Estante() {
             ))}
           </div>
         </header>
+        {discos && discos.length > 1 && <search className={styles.filtros}>
+          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="disco, artista ou ano" aria-label="Procurar na estante" />
+          <select value={caderno} onChange={(e) => setCaderno(e.target.value)} aria-label="Caderno"><option value="">todos os cadernos</option>{cadernos.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <select value={estado} onChange={(e) => setEstado(e.target.value as Estado)} aria-label="Estado">{ESTADOS.map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select>
+          {filtrando && <><span role="status">{achados.length} de {discos.length}</span><button type="button" className={styles.fio} onClick={() => { setBusca(""); setCaderno(""); setEstado(""); }}>limpar</button></>}
+        </search>}
         {!discos ? (
           <div className={styles.vazia}>{erro ? <><p>{erro}</p><button type="button" className={styles.fio} onClick={() => void carregar()}>tentar de novo</button></> : <p className={styles.acende}>acendendo a estante…</p>}</div>
         ) : !discos.length ? (
           <div className={styles.vazia}><p>A estante ainda está vazia. O primeiro disco chega com o jornal de hoje.</p><Link className={styles.fio} href="/classicos">abrir o jornal</Link></div>
+        ) : !itens.length ? (
+          <div className={styles.vazia}><p>Nenhum disco da tua estante bate com isso.</p></div>
         ) : (
           <LayoutGroup>
             <div className={styles.prateleiras}>

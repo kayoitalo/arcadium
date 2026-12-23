@@ -42,6 +42,14 @@
 .ficha[aria-selected="true"] { color: #2a2016; }
 .ficha > span:last-child { position: relative; z-index: 2; }
 
+/* ── a busca e os filtros ── */
+.filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; max-width: 1400px; margin: 0 auto; padding: 0 max(4vw, 16px) 22px; color: #a89c88; font-size: 13.5px; }
+.filtros input, .filtros select { font: inherit; font-size: 16px; min-height: 44px; color: #efe6d6; background: #1c1611; border: 1px solid #4a3d2f; border-radius: 3px; padding: 6px 12px; min-width: 0; }
+.filtros input { flex: 1 1 220px; max-width: 340px; }
+.filtros input::placeholder { color: #9a8e7b; }
+@media (max-width: 640px) { .filtros input { flex-basis: 100%; max-width: none; } .filtros select { flex: 1 1 40%; } }
+.filtros input:focus-visible, .filtros select:focus-visible { outline: 2px solid #f3d31b; outline-offset: 1px; }
+
 /* ── as prateleiras ── */
 .prateleiras { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; max-width: 1400px; margin: 0 auto; padding: 0 max(4vw, 16px); }
 .prateleiras::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, .7) 0, rgba(0, 0, 0, .3) 12px, transparent 40px, transparent 300px); }
@@ -119,7 +127,9 @@
 .brilho { position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255, 255, 255, .14), transparent 40%, transparent 70%, rgba(0, 0, 0, .2)); }
 .grande { background: linear-gradient(118deg, transparent 30%, rgba(255, 255, 255, .22) 40%, rgba(255, 255, 255, .04) 48%, transparent 54%); }
 .tras { transform: rotateY(180deg) translateZ(calc(var(--T) / 2)); background-color: #ece4d2; color: #1d1915; background-size: cover; background-position: center; overflow: hidden; }
-.ficha2 { position: absolute; inset: 0; padding: 7%; display: flex; flex-direction: column; gap: 10px; }
+.ficha2 { position: absolute; inset: 0; padding: 7%; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+/* a crítica comprida rola dentro da ficha, em vez de espremer o resto */
+.ficha2 > * { flex-shrink: 0; }
 .tras[data-verso] .ficha2 {
   inset: auto 6% 6% 10%; max-height: 82%; overflow: auto; background-color: #ece4d2; padding: 5% 6%; transform: rotate(-1.6deg);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 16px 28px -12px rgba(0, 0, 0, .7);

@@ -302,6 +302,25 @@
 .comentario { font: inherit; font-family: var(--texto); font-size: 18px; line-height: 1.45; color: var(--preto); background: repeating-linear-gradient(transparent 0 calc(1.45em - 1px), color-mix(in srgb, var(--preto) 18%, transparent) calc(1.45em - 1px) 1.45em); border: 0; border-left: 3px solid var(--preto); padding: 0 0 0 12px; resize: vertical; min-height: calc(1.45em * 3); }
 .comentario::placeholder { color: var(--cinza); font-style: italic; }
 .comentario:focus-visible { outline: none; border-left-color: #f3d31b; }
+.criticaDetalhe { margin: 0; font-size: 13.5px; color: var(--cinza); }
+.criticaVolta { justify-self: start; }
+.criticaAntes { font-size: 14px; color: var(--cinza); }
+.criticaAntes summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.criticaAntes > div { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--preto) 24%, transparent); }
+.criticaAntes .citacao { font-size: 17px; }
+.criticaAntes .estrelas > span:not(.notaRotulo) { font-size: 20px; min-width: 24px; min-height: 28px; }
+.criticaSobre { display: grid; gap: 8px; }
+.criticaSobre > div { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.criticaSobre .edicao2 { min-height: 32px; border-bottom-color: color-mix(in srgb, var(--preto) 30%, transparent); }
+.criticaSobre .edicao2[aria-pressed="true"] { background: var(--preto); color: var(--papel); border-color: var(--preto); padding: 0 8px; }
+.criticaSobre input { font: inherit; font-family: var(--texto); font-size: 17px; min-height: 40px; color: var(--preto); background: none; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--preto) 30%, transparent); padding: 4px 0; min-width: 0; }
+.criticaSobre input::placeholder { color: var(--cinza); font-style: italic; }
+.criticaSobre input:focus-visible { outline: none; border-bottom: 2px solid var(--preto); }
+/* puxando o fio: a frase da matéria e o disco pra reler */
+.ganchos { display: grid; gap: 10px; }
+.ganchos ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.ganchos li { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ganchos p { flex-basis: 100%; margin: 0; font-family: var(--texto); font-size: 17px; line-height: 1.45; color: var(--preto); }
 .criticaPe { display: flex; justify-content: flex-end; align-items: center; gap: 16px; font-size: 13px; color: var(--cinza); }
 .criticaPe .fb:disabled { opacity: .4; cursor: default; }
 /* "ouvi distraído": discreto, depois da matéria, sem parecer cobrança */

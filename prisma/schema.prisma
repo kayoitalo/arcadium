@@ -31,6 +31,7 @@ model User {
   weeklyJourneys   WeeklyJourney[]
   classicDays      ClassicDay[]
   classicReviews   ClassicReview[]
+  classicRevisitas ClassicRevisita[]
   classicVoltas    ClassicVolta[]
   classicFavoritas ClassicFavorita[]
   visitorInvites   VisitorInvite[] @relation("InviteOwner")
@@ -129,20 +130,42 @@ model ClassicFavorita {
   @@unique([userId, albumKey, faixa])
 }
 
-/// A crítica do leitor: uma nota por disco, editável, com comentário opcional
+/// A crítica do leitor que vale pro disco, editável: nota, texto, o quanto já conhecia e onde ouviu, tudo opcional
 model ClassicReview {
   id        String   @id @default(uuid())
   userId    String
   albumKey  String
-  /// De 1 a 5 estrelas
-  rating    Int
+  /// De 1 a 5 estrelas; sem estrela, nulo
+  rating    Int?
   comment   String?
+  /// primeira, algumas ou conhecido
+  familiaridade String?
+  /// Onde e como ouviu, numa linha
+  contexto  String?
+  /// O dia em que esta crítica foi escrita: a de uma volta recomeça a data
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, albumKey])
+}
+
+/// As críticas de antes de um disco: a que valia vem pra cá quando o leitor escreve a de uma volta. Corrigir o texto não cria nada aqui.
+model ClassicRevisita {
+  id            String   @id @default(uuid())
+  userId        String
+  albumKey      String
+  rating        Int?
+  comment       String?
+  familiaridade String?
+  contexto      String?
+  escritaEm     DateTime
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, albumKey])
 }
 
 model WeeklyJourney {

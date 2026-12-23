@@ -10,7 +10,8 @@ import { privateFetch } from "@/lib/http/private-fetch";
 import type { ClassicsView, SpotifyConta } from "@/modules/classics/application/classics-view";
 import type { ClassicTrack } from "@/modules/classics/domain/progress";
 import { seloDoLado } from "@/modules/classics/domain/edicoes-originais";
-import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
+import { CONTEXTO_MAX_CHARS, FAMILIARIDADES, FAMILIARIDADE_LABEL, REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
+import { useRascunho, type SalvaCritica } from "./critica";
 import { FAVORITA_NOTA_MAX, type Favorita } from "@/modules/classics/domain/favoritas";
 import { carrega, tintaDe } from "./foto";
 import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, mmss, molaPesada, reduzido as menosMovimento } from "./kit";
@@ -72,19 +73,16 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
   }, [dia, slot]);
   useEffect(() => { void carregar(); }, [carregar]);
   const recarregar = useCallback(() => { void carregar(); }, [carregar]);
-  const avaliar = useCallback(async (albumKey: string, rating: number, comment: string) => {
-    const response = await privateFetch("/api/classics", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "REVIEW", albumKey, rating, comment: comment.trim() || null }) }).catch(() => null);
+  const avaliar = useCallback<SalvaCritica>(async (albumKey, critica, volta) => {
+    const response = await privateFetch("/api/classics", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "REVIEW", albumKey, ...critica, volta }) }).catch(() => null);
     const payload = response ? await response.json().catch(() => null) : null;
     if (!response?.ok || !payload) return false;
+    // a resposta é a folha de hoje; num disco que já passou, a edição dele é lida de novo, com a crítica guardada
+    if (dia) { await carregar(); return true; }
     const view = payload as ClassicsView;
-    setDados((atual) => {
-      if (!atual) return atual;
-      const review = { rating, comment: comment.trim() || null };
-      const ed = !atual.passado ? ([view.today, view.outra].find((e) => e?.dayKey === atual.ed.dayKey && e.slot === atual.ed.slot) ?? atual.ed) : atual.ed;
-      return { ...atual, ed: { ...ed, review } };
-    });
+    setDados((atual) => (atual ? { ...atual, ed: [view.today, view.outra].find((e) => e?.dayKey === atual.ed.dayKey && e.slot === atual.ed.slot) ?? atual.ed } : atual));
     return true;
-  }, []);
+  }, [dia, carregar]);
 
   // o "ouvi" do amigo daqui da sala: hoje, conta no disco do dia; num disco que já passou, é uma volta
   const ouvir = useCallback(async (albumKey: string, faixas: number[], marcada: boolean) => {
@@ -123,7 +121,7 @@ export function Sala({ dia, slot }: { dia: string | null; slot: number | null })
 
 /** A câmara: a capa no centro, a nuvem de luz por trás, a legenda, a linha fina e o caderno. */
 function Camara({ ed, conta, passado, marcavel, tracks, onRecarregar, onAvaliar, onOuvir }: Dados & {
-  tracks: ClassicTrack[]; onRecarregar: () => void; onOuvir: (albumKey: string, faixas: number[], marcada: boolean) => Promise<boolean>; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>;
+  tracks: ClassicTrack[]; onRecarregar: () => void; onOuvir: (albumKey: string, faixas: number[], marcada: boolean) => Promise<boolean>; onAvaliar: SalvaCritica;
 }) {
   const reduzido = useReducedMotion();
   const total = useMemo(() => tracks.reduce((s, t) => s + t.durationSec, 0), [tracks]);
@@ -584,35 +582,35 @@ function Bilhete({ n, nome, marcada, nota, onGuardar, onTirar, onFechar }: {
 
 /** O caderno: a nota em estrelas e a crítica, que vão pro jornal; com o disco fechado, o carimbo. */
 /** `soVer`: na visita, a crítica do dono aparece, mas estrelas e texto não mudam. */
-function Caderno({ ed, fechou, onAvaliar, soVer = false }: { ed: Edicao; fechou: boolean; onAvaliar: (albumKey: string, rating: number, comment: string) => Promise<boolean>; soVer?: boolean }) {
-  const [nota, setNota] = useState(ed.review?.rating ?? 0), [mira, setMira] = useState(0);
-  const [texto, setTexto] = useState(ed.review?.comment ?? "");
-  const [estado, setEstado] = useState<"" | "salvando" | "salvo" | "falhou">("");
-  const ver = mira || nota;
-  const mudou = nota !== (ed.review?.rating ?? 0) || texto.trim() !== (ed.review?.comment ?? "");
-  const salvar = async () => {
-    if (!nota) return;
-    setEstado("salvando");
-    setEstado((await onAvaliar(ed.album.key, nota, texto)) ? "salvo" : "falhou");
-  };
+function Caderno({ ed, fechou, onAvaliar, soVer = false }: { ed: Edicao; fechou: boolean; onAvaliar: SalvaCritica; soVer?: boolean }) {
+  const r = useRascunho(ed.album.key, ed.review, onAvaliar), [mira, setMira] = useState(0);
+  const ver = mira || r.nota || 0, favoritas = ed.favoritas.flatMap((f) => ed.edition?.tracks[f.i]?.name ?? []);
   return (
     <section className={styles.caderno} style={{ backgroundImage: grao(0.9, 0.22) }} aria-label="Caderno de anotações">
       <div className={styles.cadernoCab}>
-        <b>Crítica do leitor</b>
+        <b>{r.volta ? "Crítica desta volta" : "Crítica do leitor"}</b>
         <div className={styles.estrelas} onPointerLeave={() => setMira(0)}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <motion.button key={n} type="button" disabled={soVer} data-on={n <= ver || undefined} aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`} aria-pressed={nota === n}
-              onPointerEnter={() => setMira(n)} onClick={() => { setNota(n); setEstado(""); }} whileHover={{ y: -3, rotate: -10 }} whileTap={{ scale: 0.8 }} transition={MOLA}>★</motion.button>
+            <motion.button key={n} type="button" disabled={soVer} data-on={n <= ver || undefined} aria-label={`${n} ${n === 1 ? "estrela" : "estrelas"}`} aria-pressed={r.nota === n}
+              onPointerEnter={() => setMira(n)} onClick={() => { r.setNota(r.nota === n ? null : n); setMira(0); }} whileHover={{ y: -3, rotate: -10 }} whileTap={{ scale: 0.8 }} transition={MOLA}>★</motion.button>
           ))}
-          <span>{ver ? NOTAS[ver - 1] : "quantas estrelas?"}</span>
+          <span>{ver ? NOTAS[ver - 1] : soVer ? "sem estrela" : "estrela, só se quiser"}</span>
         </div>
       </div>
-      <textarea className={styles.pautado} rows={3} value={texto} maxLength={REVIEW_MAX_CHARS} onChange={(e) => { setTexto(e.target.value); setEstado(""); }} placeholder="o que ficou do disco" aria-label={soVer ? "A crítica" : "Tua crítica"} readOnly={soVer} />
+      <textarea className={styles.pautado} rows={3} value={r.texto} maxLength={REVIEW_MAX_CHARS} onChange={(e) => r.setTexto(e.target.value)} placeholder={soVer ? "" : "o que o disco te disse até aqui"} aria-label={soVer ? "A crítica" : "Tua crítica"} readOnly={soVer} />
+      {favoritas.length > 0 && <p className={styles.cadernoFavs}>★ {favoritas.join(" · ")}</p>}
+      {!soVer && <div className={styles.cadernoSobre}>
+        <div role="group" aria-label="Tu já conhecia o disco?">{FAMILIARIDADES.map((f) => <button key={f} type="button" className={styles.fioTinta} aria-pressed={r.familiaridade === f} onClick={() => r.setFamiliaridade(r.familiaridade === f ? null : f)}>{FAMILIARIDADE_LABEL[f]}</button>)}</div>
+        <input type="text" value={r.contexto} maxLength={CONTEXTO_MAX_CHARS} onChange={(e) => r.setContexto(e.target.value)} placeholder="onde e como ouviu" aria-label="Onde e como tu ouviu" />
+      </div>}
       {!soVer && <div className={styles.cadernoPe}>
-        <button type="button" className={styles.fioTinta} disabled={!nota || !mudou || estado === "salvando"} onClick={() => void salvar()}>
-          {estado === "salvando" ? "guardando…" : ed.review ? "reescrever a crítica" : "guardar no jornal"}
+        <button type="button" className={styles.fioTinta} disabled={r.vazia || !r.mudou || r.estado === "salvando"} onClick={() => void r.salvar()}>
+          {r.estado === "salvando" ? "guardando…" : ed.review && !r.volta ? "guardar a correção" : "guardar no jornal"}
         </button>
-        <span role="status">{estado === "salvo" ? "guardada na tua estante" : estado === "falhou" ? "não deu pra guardar agora" : !nota ? "a crítica pede pelo menos uma estrela" : ""}</span>
+        {ed.review?.revisavel && (r.volta
+          ? <button type="button" className={styles.fioTinta} onClick={r.restaurar}>deixar pra lá</button>
+          : <button type="button" className={styles.fioTinta} onClick={r.comecarVolta}>nova crítica desta volta</button>)}
+        <span role="status">{r.estado === "salvo" ? "guardada na tua estante" : r.estado === "falhou" ? "não deu pra guardar agora" : r.volta ? "a de antes fica guardada" : ""}</span>
       </div>}
       {fechou && (
         <div className={styles.cadernoFechou}>

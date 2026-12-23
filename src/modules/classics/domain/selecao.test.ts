@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLASSICS, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre } from "./catalog";
 import { ORDEM_DO_GUIA } from "./guia";
+import { temPonte } from "./pontes";
 import { DESCANSO_DIAS, discoLongo, pickAlbum, proximoDisco, repescagens, RESPIRO_ARTISTA, shiftDay, sortear, type PickHistory } from "./selecao";
 
 const inicio = "2026-01-01";
@@ -122,5 +123,15 @@ describe("o disco devolvido", () => {
   });
   it("vale a última vez que ele saiu: ouvido de novo sem devolver, fica na estante", () => {
     expect(repescagens([saiu({ devolvido: true }), saiu({ dayKey: "2026-12-09" })], "2026-12-20")).toEqual([]);
+  });
+});
+
+describe("o empurrão das pontes", () => {
+  it("aproxima discos que conversam, sem mexer na volta de abertura", () => {
+    const fila = jornada();
+    const ligados = fila.filter((album, i) => fila.slice(Math.max(0, i - 12), i).some((antes) => temPonte(antes.key, album.key)));
+    // sem o empurrão são 9 na jornada inteira
+    expect(ligados.length).toBeGreaterThanOrEqual(30);
+    expect(fila.slice(0, 10).map((album) => album.key)).toEqual(ORDEM_DO_GUIA.map((caderno) => CLASSICS.find((album) => album.genre === caderno)!.key));
   });
 });
