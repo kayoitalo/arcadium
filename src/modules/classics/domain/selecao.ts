@@ -1,6 +1,6 @@
 /*
  * Qual disco sai em cada dia: a fila dos cadernos, a repescagem, o sorteio,
- * a sequência de dias e o corte das faixas-bônus. Tudo puro, sem banco.
+ * a semana de escuta e o corte das faixas-bônus. Tudo puro, sem banco.
  */
 import { CLASSICS, CLASSIC_GENRES, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre } from "./catalog";
 import { daysBetween } from "./calendar";
@@ -32,8 +32,8 @@ function poolDe(genre: ClassicGenre, cadernos: readonly AlbumGenre[] = []): Clas
 /** Um disco longo pede um dia folgado: duplo, ou com faixa demais pra um simples. O catálogo não tem minutos. */
 export const discoLongo = (album: ClassicAlbum) => (album.discs ?? 1) > 1 || album.tracks >= 19;
 
-/** Uma edição da história do leitor, da mais antiga pra mais nova: o disco, quantas faixas foram ouvidas se o dia já fechou, e o disco que ele trocou por este. */
-export interface PickHistory { albumKey: string; dayKey: string; heard?: number | null; pulado?: string | null }
+/** Uma edição da história do leitor, da mais antiga pra mais nova: o disco, quantas faixas foram ouvidas se o dia já fechou, o disco que ele trocou por este, e se ele devolveu o disco pra fila. */
+export interface PickHistory { albumKey: string; dayKey: string; heard?: number | null; pulado?: string | null; devolvido?: boolean }
 
 /** Os discos trocados por "outro disco" há menos de um mês: ainda não voltam. */
 function descansando(history: PickHistory[], todayKey: string): Set<string> {
@@ -43,14 +43,16 @@ function descansando(history: PickHistory[], todayKey: string): Set<string> {
 /**
  * Os discos que ficaram na banca e merecem voltar: saíram uma vez só, ninguém
  * ouviu uma faixa sequer, e já faz uma semana. Uma chance só: se ficar na
- * banca de novo, vai pro fim da estante como qualquer outro.
+ * banca de novo, vai pro fim da estante como qualquer outro. O disco que o
+ * leitor devolveu, porque ouviu distraído, espera a mesma semana.
  */
 export function repescagens(history: PickHistory[], todayKey: string): string[] {
   const byAlbum = new Map<string, PickHistory[]>();
   for (const row of history) byAlbum.set(row.albumKey, [...(byAlbum.get(row.albumKey) ?? []), row]);
   const parados = descansando(history, todayKey);
-  return [...byAlbum].filter(([key, rows]) => rows.length === 1 && rows[0].heard === 0 && !parados.has(key) && daysBetween(rows[0].dayKey, todayKey) >= REPESCAGEM_DIAS)
-    .sort(([, x], [, y]) => x[0].dayKey.localeCompare(y[0].dayKey)).map(([key]) => key);
+  return [...byAlbum].map(([key, rows]) => ({ key, ultima: rows[rows.length - 1], voltaria: Boolean(rows[rows.length - 1].devolvido) || (rows.length === 1 && rows[0].heard === 0) }))
+    .filter(({ key, ultima, voltaria }) => voltaria && !parados.has(key) && daysBetween(ultima.dayKey, todayKey) >= REPESCAGEM_DIAS)
+    .sort((x, y) => x.ultima.dayKey.localeCompare(y.ultima.dayKey)).map(({ key }) => key);
 }
 
 /**
@@ -162,12 +164,25 @@ export function proximoDiscoAntigo(history: PickHistory[], nextGenre: ClassicGen
   return (genre === "mistura" && candidatos.find((album) => album.genre !== currentGenre)) || candidatos[0];
 }
 
-/** A sequência: dias seguidos com algum disco começado, contando a 2ª edição; hoje ainda sem nada não quebra. */
-export function sequencia(days: Array<{ dayKey: string; heard: number }>, todayKey: string): number {
-  const heardOn = new Set(days.filter((day) => day.heard > 0).map((day) => day.dayKey));
-  let streak = 0, cursor = heardOn.has(todayKey) ? todayKey : shiftDay(todayKey, -1);
-  while (heardOn.has(cursor)) { streak++; cursor = shiftDay(cursor, -1); }
-  return streak;
+/** Quantos discos inteiros fazem uma semana boa: quatro em sete dias deixam três de folga. */
+const META_DA_SEMANA = 4;
+/** A semana de escuta: os discos que fecharam nela, a meta, e quantas semanas boas seguidas vêm até aqui. */
+export interface Semana { inteiros: number; meta: number; boas: number }
+/** A segunda-feira da semana de um dia. */
+const segundaDe = (dayKey: string) => shiftDay(dayKey, -((new Date(`${dayKey}T12:00:00Z`).getUTCDay() + 6) % 7));
+
+/**
+ * A semana, de segunda a domingo, contada pelos dias em que os discos
+ * fecharam. A que ainda corre só soma: nunca aparece como quebrada, e entra
+ * na conta das boas assim que chega na meta.
+ */
+export function semanaDe(fechados: string[], todayKey: string): Semana {
+  const porSemana = new Map<string, number>();
+  for (const dia of fechados) porSemana.set(segundaDe(dia), (porSemana.get(segundaDe(dia)) ?? 0) + 1);
+  const atual = segundaDe(todayKey), boa = (segunda: string) => (porSemana.get(segunda) ?? 0) >= META_DA_SEMANA;
+  let boas = 0, cursor = boa(atual) ? atual : shiftDay(atual, -7);
+  while (boa(cursor)) { boas++; cursor = shiftDay(cursor, -7); }
+  return { inteiros: porSemana.get(atual) ?? 0, meta: META_DA_SEMANA, boas };
 }
 
 /**

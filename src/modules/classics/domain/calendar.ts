@@ -1,4 +1,12 @@
-/** O dia civil no fuso da conta: a chave AAAA-MM-DD e o intervalo UTC que ele ocupa. */
+/**
+ * O dia do Clássico no fuso da conta: a chave AAAA-MM-DD e o intervalo UTC
+ * que ele ocupa. Vira às 4 da manhã, porque o disco que começa às 23h30 é do
+ * dia em que começou. Antes do corte, virava à meia-noite: os dias daquela
+ * época continuam com o intervalo deles, e o placar guardado não muda. A
+ * véspera do corte emenda as duas regras e dura 28 horas.
+ */
+export const CORTE_DA_VIRADA = "2026-12-28";
+const VIRADA_MS = 4 * 3_600_000;
 const DAY_MS = 86_400_000;
 const DEFAULT_ZONE = "America/Sao_Paulo";
 
@@ -9,7 +17,10 @@ function formatterFor(preferred: string | null | undefined) {
 
 export interface DayWindow { timezone: string; dayKey: string; start: Date; end: Date; year: number; month: number; day: number }
 
-export function dayWindow(now: Date, preferred?: string | null): DayWindow {
+const CORTE = Date.parse(`${CORTE_DA_VIRADA}T00:00:00Z`);
+
+/** As contas do dia num fuso: de que dia é uma hora, e quando um dia começa. Datas como meia-noite UTC. */
+function relogio(preferred: string | null | undefined) {
   const { timezone, format } = formatterFor(preferred);
   const calendar = (value: number) => {
     const parts = Object.fromEntries(format.formatToParts(value).map((part) => [part.type, part.value]));
@@ -19,28 +30,32 @@ export function dayWindow(now: Date, preferred?: string | null): DayWindow {
   const boundary = (date: number) => {
     let lo = date - 2 * DAY_MS, hi = date + 2 * DAY_MS;
     while (lo < hi) { const middle = Math.floor((lo + hi) / 2); if (calendar(middle) < date) lo = middle + 1; else hi = middle; }
-    return new Date(lo);
+    return lo;
   };
-  const today = calendar(now.getTime()), date = new Date(today);
-  return { timezone, dayKey: date.toISOString().slice(0, 10), start: boundary(today), end: boundary(today + DAY_MS),
+  return {
+    timezone,
+    diaDe: (value: number) => { const civil = calendar(value); return civil >= CORTE ? calendar(value - VIRADA_MS) : civil; },
+    inicio: (date: number) => new Date(boundary(date) + (date >= CORTE ? VIRADA_MS : 0)),
+  };
+}
+
+export function dayWindow(now: Date, preferred?: string | null): DayWindow {
+  const { timezone, diaDe, inicio } = relogio(preferred);
+  const today = diaDe(now.getTime()), date = new Date(today);
+  return { timezone, dayKey: date.toISOString().slice(0, 10), start: inicio(today), end: inicio(today + DAY_MS),
     year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
-/** A chave AAAA-MM-DD de uma hora (segundos UTC) no fuso da conta, sem a busca da meia-noite: pra muitas horas de uma vez. */
+/** A chave AAAA-MM-DD de uma hora (segundos UTC) no fuso da conta, sem procurar onde o dia começa: pra muitas horas de uma vez. */
 export function chaveDoDia(preferred?: string | null): (at: number) => string {
-  const { format } = formatterFor(preferred);
-  return (at) => {
-    const parts = Object.fromEntries(format.formatToParts(at * 1000).map((part) => [part.type, part.value]));
-    return `${parts.year}-${parts.month}-${parts.day}`;
-  };
+  const { diaDe } = relogio(preferred);
+  return (at) => new Date(diaDe(at * 1000)).toISOString().slice(0, 10);
 }
 
 /** O intervalo UTC de qualquer dia já passado, pela chave. */
 export function windowOf(dayKey: string, timezone: string): { start: Date; end: Date } {
-  const [y, m, d] = dayKey.split("-").map(Number);
-  const noon = new Date(Date.UTC(y, m - 1, d, 12));
-  const { start, end } = dayWindow(noon, timezone);
-  return { start, end };
+  const date = Date.parse(`${dayKey}T00:00:00Z`), { inicio } = relogio(timezone);
+  return { start: inicio(date), end: inicio(date + DAY_MS) };
 }
 
 /** Quantos dias entre duas chaves (b - a). */

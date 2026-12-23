@@ -49,15 +49,18 @@ Nada novo no ambiente.
 
 ## Fase 2 · o Clássico dos amigos
 
-Decidido com o dono: o amigo não usa o resto do app, só o Clássico, com a mesma jornada (um disco por dia, na ordem
-prevista), individual.
+Decidido com o dono: o amigo não usa o resto do app, só o Clássico, com a mesma jornada (um disco por dia),
+individual. A ordem é a dele: sai dos cadernos que ele escolheu e do que ele já ouviu, e pode ser diferente da do dono.
 
 - **Quem é o amigo:** um leitor convidado, com `User` próprio criado pelo convite. O esquema já é por `userId`
   (`ClassicDay`, `ClassicReview`, `ClassicFavorita`, `ClassicVolta`), então o jornal dele não toca no do dono.
 - **Entrada com guia:** uma introdução ao Clássico e um guia por gênero. Nem todo mundo topa todos os estilos: o
   amigo escolhe os cadernos que quer (rock, soul, brasil…), e a mistura sorteia só entre eles.
 - **Sem histórico de escuta, ele marca o que ouviu:** faixa por faixa ou "ouvi inteiro". O progresso, a estante, as
-  coleções e a repescagem funcionam igual. É o que destrava a fase sem provedor nenhum.
+  coleções e a repescagem funcionam igual. É o que destrava a fase sem provedor nenhum. Marca no
+  jornal e na Sala; num disco que já passou, a marca vira uma volta de hoje, e o que faltava fecha o disco.
+- **O disco no Spotify sem conta nenhuma:** o link sai da busca com as credenciais do app, até 6 por hora por convite;
+  sem resultado (ou no teto), fica um link pra busca do próprio Spotify. Nada da conta do dono passa por ali.
 - **Depois, o Spotify conta por ele:** login com Spotify pros 4 amigos que cabem no modo de desenvolvimento
   (5 usuários contando o dono), cadastrados à mão no painel. O ListenBrainz é a alternativa aberta pra quem já faz
   scrobble lá.

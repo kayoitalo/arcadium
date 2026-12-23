@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
-import type { AlbumState, ClassicMonth } from "@/modules/classics/application/classics-view";
+import { albumFraction, discoFechado, discoNaOrdem, type AlbumState, type ClassicMonth } from "@/modules/classics/application/classics-view";
 import { MOLA, Roda, dois, grao } from "./kit";
 import { roda } from "./tracos";
 import styles from "./cartao-mes.module.css";
@@ -15,12 +15,12 @@ export const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho"
 /** A chave AAAA-MM de um mês do calendário. */
 export const chaveDoMes = (m: { year: number; month: number }) => `${m.year}-${dois(m.month)}`;
 const outroMes = (chave: string, delta: number) => { const [y, m] = chave.split("-").map(Number), t = y * 12 + (m - 1) + delta; return `${Math.floor(t / 12)}-${dois((t % 12) + 1)}`; };
-export const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma tacada" : s === "inteiro" ? "inteiro" : s ? `${s.heard} de ${s.total}` : total ? "ainda não" : "");
+export const estadoTexto = (s: AlbumState, total?: number) => (s === "tacada" ? "de uma tacada" : s === "ordem" ? "inteiro, na ordem" : s === "inteiro" ? "inteiro" : s ? `${s.heard} de ${s.total}` : total ? "ainda não" : "");
 
 /**
  * O cartão do mês: na frente, o mês em capas, onde cada dia com edição abre
  * aquela folha, só pra ler; virando, a tabela do mês, os discos em ordem
- * pela nota que o leitor deu, com a tacada marcada e os minutos.
+ * pela nota que o leitor deu, com os que fecharam na ordem marcados e os minutos.
  */
 export function CartaoMes({ month, papel, aberto, q, cal }: { month: ClassicMonth; papel: string; aberto: string; q: number; cal: Navega }) {
   const [virado, setVirado] = useState(false);
@@ -73,7 +73,7 @@ function Calendario({ month, papel, aberto, q, cal }: { month: ClassicMonth; pap
       {Array.from({ length: total }, (_, i) => {
         const d = i + 1, dayKey = `${chave}-${dois(d)}`, item = porDia.get(d), ehHoje = dayKey === hoje, ehAberto = dayKey === aberto;
         if (!item) return <div key={d} className={styles.dia} data-futuro={dayKey > hoje || undefined}><span className={styles.dn}>{d}</span></div>;
-        const capa = coverProxyUrl(item.artworkUrl), cheio = item.state === "tacada" || item.state === "inteiro";
+        const capa = coverProxyUrl(item.artworkUrl), cheio = discoFechado(item.state);
         if (item.outra) return <DiaLeque key={d} d={d} dayKey={dayKey} coluna={(primeiroDia + i) % 7} item={item} outra={item.outra} ehHoje={ehHoje} ehAberto={ehAberto} papel={papel} cal={cal} />;
         const titulo = `${d}: ${item.title}${item.state ? ` (${estadoTexto(item.state)})` : ""}`;
         return (
@@ -84,8 +84,8 @@ function Calendario({ month, papel, aberto, q, cal }: { month: ClassicMonth; pap
             title={titulo} onClick={() => (ehHoje ? cal.onHoje() : cal.onAbrir(dayKey))}>
             <span className={styles.dn}>{d}</span><b>{item.title}</b>
             {item.state && typeof item.state === "object" && <i className={styles.q}>{item.state.heard}/{item.state.total}</i>}
-            {item.state === "tacada" && !ehAberto && !ehHoje && <svg className={styles.tacada} viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true"><path d={roda(20, 20, 18.5, 18.5, d)} fill="none" stroke="#f3d31b" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}
-            {/* a caneta preta marca o dia que está na folha; o amarelo é só da tacada */}
+            {discoNaOrdem(item.state) && !ehAberto && !ehHoje && <svg className={styles.tacada} viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true"><path d={roda(20, 20, 18.5, 18.5, d)} fill="none" stroke="#f3d31b" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}
+            {/* a caneta preta marca o dia que está na folha; o amarelo é de quem fechou inteiro e na ordem */}
             <Roda semente={`cal:${dayKey}`} ativo={ehAberto} folga={5} espessura={2.4} atraso={0.9} cor="var(--preto)" />
           </motion.button>
         );
@@ -95,7 +95,6 @@ function Calendario({ month, papel, aberto, q, cal }: { month: ClassicMonth; pap
 }
 
 type DiaDoMes = ClassicMonth["days"][number];
-const fracao = (s: AlbumState) => (s === "tacada" || s === "inteiro" ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 const semHover = () => typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
 
 /**
@@ -126,14 +125,14 @@ function DiaLeque({ d, dayKey, coluna, item, outra, ehHoje, ehAberto, papel, cal
       onPointerEnter={toque ? undefined : () => setAberto(true)} onPointerLeave={toque ? undefined : () => setAberto(false)}
       onFocus={() => setAberto(true)} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setAberto(false); }}>
       {discos.map((e) => {
-        const capa = coverProxyUrl(e.artworkUrl), cheio = e.state === "tacada" || e.state === "inteiro", rotulo = e.slot ? "2ª" : "1ª";
+        const capa = coverProxyUrl(e.artworkUrl), cheio = discoFechado(e.state), rotulo = e.slot ? "2ª" : "1ª";
         const titulo = `${d}: ${rotulo} edição, ${e.title}${e.state ? ` (${estadoTexto(e.state)})` : ""}`;
         // a régua de hoje vai no disco que está tocando hoje, o da frente
         const deHoje = ehHoje && !e.tras;
         return (
           <motion.button key={e.slot} type="button" className={`${styles.dia} ${styles.capaLeque}`} data-c data-meio={!cheio && !deHoje && !ehAberto ? true : undefined} data-hoje={deHoje || undefined}
             aria-label={ehHoje ? `${titulo}, hoje` : `Abrir a edição de ${titulo}`} title={titulo}
-            style={{ backgroundImage: capa ? `url("${capa}")` : undefined, zIndex: e.tras ? 1 : 2, "--q": `${Math.round((deHoje ? fracao(e.state) : 0) * 100)}%`, "--folha": papel } as CSSProperties}
+            style={{ backgroundImage: capa ? `url("${capa}")` : undefined, zIndex: e.tras ? 1 : 2, "--q": `${Math.round((deHoje ? albumFraction(e.state) : 0) * 100)}%`, "--folha": papel } as CSSProperties}
             initial={false}
             animate={aberto
               ? { x: `${(e.tras ? -58 : 58) + desvio}%`, y: "-14%", rotate: e.tras ? -7 : 6, scale: 1.45 }
@@ -143,7 +142,7 @@ function DiaLeque({ d, dayKey, coluna, item, outra, ehHoje, ehAberto, papel, cal
             onClick={() => (toque && !aberto ? setAberto(true) : abrir(e.slot))}>
             {!e.tras && <><span className={styles.dn}>{d}</span><b>{e.title}</b></>}
             {e.state && typeof e.state === "object" && <i className={styles.q}>{e.state.heard}/{e.state.total}</i>}
-            {e.state === "tacada" && <svg className={styles.tacada} viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true"><path d={roda(20, 20, 18.5, 18.5, d + e.slot)} fill="none" stroke="#f3d31b" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}
+            {discoNaOrdem(e.state) && <svg className={styles.tacada} viewBox="0 0 40 40" preserveAspectRatio="none" aria-hidden="true"><path d={roda(20, 20, 18.5, 18.5, d + e.slot)} fill="none" stroke="#f3d31b" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>}
             <AnimatePresence>{aberto && <motion.span key="et" className={styles.etiqueta} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ ...MOLA, delay: 0.06 }}>{rotulo}</motion.span>}</AnimatePresence>
           </motion.button>
         );
@@ -155,15 +154,14 @@ function DiaLeque({ d, dayKey, coluna, item, outra, ehHoje, ehAberto, papel, cal
 
 const MOSTRA = 7;
 const ehTacada = (s: AlbumState) => s === "tacada";
-const fechado = (s: AlbumState) => s === "tacada" || s === "inteiro";
 
 /** O verso do cartão: a tabela do mês, pela nota que o leitor deu. Com um disco por dia, gênero vira uma linha só. */
 function TabelaDoMes({ month, nome }: { month: ClassicMonth; nome: string }) {
   const ouvidos = month.days.filter((d) => d.state);
-  const fechados = ouvidos.filter((d) => fechado(d.state));
+  const fechados = ouvidos.filter((d) => discoFechado(d.state));
   const notas = ouvidos.filter((d) => d.rating).map((d) => d.rating as number);
   const media = notas.length ? notas.reduce((s, n) => s + n, 0) / notas.length : null;
-  const tabela = [...ouvidos].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || Number(ehTacada(b.state)) - Number(ehTacada(a.state)) || Number(fechado(b.state)) - Number(fechado(a.state)) || a.day - b.day);
+  const tabela = [...ouvidos].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || Number(discoNaOrdem(b.state)) - Number(discoNaOrdem(a.state)) || Number(discoFechado(b.state)) - Number(discoFechado(a.state)) || a.day - b.day);
   const generos = new Map<string, number>();
   for (const d of month.days) if (d.genre) generos.set(d.genre, (generos.get(d.genre) ?? 0) + 1);
   const [gTop, gN] = [...generos].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
@@ -174,7 +172,7 @@ function TabelaDoMes({ month, nome }: { month: ClassicMonth; nome: string }) {
       <div className={styles.nums}>
         <div><b>{fechados.length}</b><span>{fechados.length === 1 ? "disco fechado" : "discos fechados"}</span></div>
         <div><b>{media === null ? "—" : media.toFixed(1).replace(".", ",")}</b><span>tua nota média</span></div>
-        <div><b>{ouvidos.filter((d) => ehTacada(d.state)).length}</b><span>de uma tacada</span></div>
+        <div><b>{ouvidos.filter((d) => discoNaOrdem(d.state)).length}</b><span>na ordem</span></div>
       </div>
       {tabela.length ? (
         <table className={styles.classif}>
@@ -182,7 +180,7 @@ function TabelaDoMes({ month, nome }: { month: ClassicMonth; nome: string }) {
           <tbody>{tabela.slice(0, MOSTRA).map((d, i) => (
             <tr key={d.dayKey}>
               <td>{i + 1}º</td>
-              <td><span className={styles.titulo}>{d.title}</span>{ehTacada(d.state) && <i className={styles.tac}>tacada</i>}{!fechado(d.state) && d.state && typeof d.state === "object" && <i className={styles.meio}>{d.state.heard}/{d.state.total}</i>}</td>
+              <td><span className={styles.titulo}>{d.title}</span>{ehTacada(d.state) && <i className={styles.tac}>tacada</i>}{!discoFechado(d.state) && d.state && typeof d.state === "object" && <i className={styles.meio}>{d.state.heard}/{d.state.total}</i>}</td>
               <td className={styles.est} aria-label={d.rating ? `${d.rating} de 5 estrelas` : "sem nota"}>{d.rating ? <>{"★".repeat(d.rating)}<i>{"★".repeat(5 - d.rating)}</i></> : <span className={styles.semNota}>sem nota</span>}</td>
               <td>{d.minutes || "—"}</td>
             </tr>

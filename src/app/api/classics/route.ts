@@ -7,7 +7,7 @@ import { CLASSIC_GENRES } from "@/modules/classics/domain/catalog";
 import { REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
 import { FAVORITA_NOTA_MAX } from "@/modules/classics/domain/favoritas";
 import { guia, PORTA } from "@/modules/classics/domain/guia";
-import { cadernosDe, catalogoDoAmigo, escolherCadernos } from "@/modules/classics/application/amigos";
+import { cadernosDe, catalogoDoAmigo, escolherCadernos, spotifyDoAmigo } from "@/modules/classics/application/amigos";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,17 +16,19 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("SHUFFLE") }).strict(),
   z.object({ action: z.literal("SEGUNDA") }).strict(),
   z.object({ action: z.literal("FAVORITA"), albumKey: z.string().min(1).max(80), faixa: z.number().int().min(0).max(200), marcada: z.boolean(), nota: z.string().max(FAVORITA_NOTA_MAX * 2).nullish() }).strict(),
+  // "ouvi distraído": devolve o disco pra fila, ou desfaz
+  z.object({ action: z.literal("DEVOLVER"), albumKey: z.string().min(1).max(80), devolvido: z.boolean() }).strict(),
   z.object({ action: z.literal("REVIEW"), albumKey: z.string().min(1).max(80), rating: z.number().int().min(1).max(5), comment: z.string().max(REVIEW_MAX_CHARS).nullish() }).strict(),
-  // só do amigo: o "ouvi" marcado à mão e os cadernos do guia de entrada
-  z.object({ action: z.literal("OUVI"), faixas: z.array(z.number().int().min(0).max(200)).min(1).max(60), marcada: z.boolean() }).strict(),
+  // só do amigo: o "ouvi" marcado à mão (com `albumKey`, também o "reouvi" num disco que já passou) e os cadernos do guia de entrada
+  z.object({ action: z.literal("OUVI"), faixas: z.array(z.number().int().min(0).max(200)).min(1).max(60), marcada: z.boolean(), albumKey: z.string().min(1).max(80).optional() }).strict(),
   z.object({ action: z.literal("CADERNOS"), cadernos: z.array(z.enum(CLASSIC_GENRES)).min(1).max(CLASSIC_GENRES.length) }).strict(),
 ]);
 
 type Autorizado = { userId: string; visitor: boolean; role: string; inviteId: string | null };
 
-/** A folha de quem chama: a visita sem o ao vivo do dono; o amigo na conta dele, com o "ouvi" no lugar do histórico e o catálogo com teto. */
+/** A folha de quem chama: a visita sem o ao vivo do dono; o amigo na conta dele, com o "ouvi" no lugar do histórico e o catálogo e a busca no Spotify com teto. */
 function servicoDe(access: Autorizado) {
-  if (access.role === "friend") return new ClassicsService(catalogoDoAmigo(access.inviteId!), undefined, false, true);
+  if (access.role === "friend") return new ClassicsService(catalogoDoAmigo(access.inviteId!), spotifyDoAmigo(access.inviteId!), false, true);
   return access.visitor ? new ClassicsService(undefined, undefined, false) : new ClassicsService();
 }
 
@@ -64,7 +66,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Escolher o caderno de amanhã, sortear outro disco pra hoje (uma vez, antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou), dar nota a um disco ou marcar uma faixa favorita. */
+/** Escolher o caderno de amanhã, sortear outro disco pra hoje (uma vez, antes de começar), puxar o disco de amanhã pra hoje (a 2ª edição, depois que o do dia fechou), devolver um disco ouvido distraído, dar nota a um disco ou marcar uma faixa favorita. */
 export async function POST(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
   const parsed = body.safeParse(await request.json().catch(() => null));
@@ -80,7 +82,7 @@ export async function POST(request: Request) {
     if (await semCadernos(access)) return guiaPrimeiro();
     const service = servicoDe(access);
     if (parsed.data.action === "OUVI") {
-      if (!await service.marcar(access.userId, parsed.data.faixas, parsed.data.marcada)) return fail("Essas faixas não estão no disco de hoje.", 400);
+      if (!await service.marcar(access.userId, parsed.data.faixas, parsed.data.marcada, new Date(), parsed.data.albumKey)) return fail("Essas faixas não estão num disco do teu jornal.", 400);
       return json(await service.view(access.userId));
     }
     // a favorita é leve: devolve só as marcas do disco, sem refazer a folha
@@ -88,7 +90,8 @@ export async function POST(request: Request) {
       const favoritas = await service.favorita(access.userId, parsed.data.albumKey, parsed.data.faixa, parsed.data.marcada, parsed.data.nota);
       return favoritas ? json({ favoritas }) : fail("Essa faixa não está num disco do teu jornal.", 400);
     }
-    if (parsed.data.action === "GENRE") { if (!await service.chooseGenre(access.userId, parsed.data.genre)) return fail("Esse caderno ficou de fora dos teus.", 400); }
+    if (parsed.data.action === "DEVOLVER") { if (!await service.devolver(access.userId, parsed.data.albumKey, parsed.data.devolvido)) return fail("Esse disco não dá pra devolver.", 400); }
+    else if (parsed.data.action === "GENRE") { if (!await service.chooseGenre(access.userId, parsed.data.genre)) return fail("Esse caderno ficou de fora dos teus.", 400); }
     else if (parsed.data.action === "SHUFFLE") await service.shuffle(access.userId);
     else if (parsed.data.action === "SEGUNDA") await service.segundaEdicao(access.userId);
     else if (!await service.review(access.userId, parsed.data.albumKey, parsed.data.rating, parsed.data.comment)) return fail("Esse disco ainda não saiu no teu jornal.", 400);

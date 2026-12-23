@@ -1,4 +1,5 @@
 import type { ClassicsView } from "@/modules/classics/application/classics-view";
+import { chaveDoDia } from "@/modules/classics/domain/calendar";
 
 /*
  * A passagem do jornal pra Sala: o jornal já tem a folha de hoje na mão e
@@ -27,9 +28,10 @@ export function esqueceNaPorta() {
  * ali. A Sala também lê, pra saber se a capa que volta pro jornal vai cair
  * no lugar dela (a folha que abre é a desta capa).
  */
-const FOLHA_KEY = "arcadium:classicos:folha";
-/** O dia de hoje neste aparelho, AAAA-MM-DD. */
-const hojeAqui = () => new Date().toLocaleDateString("en-CA");
+// o número muda quando a folha muda de forma: a guardada por uma versão antiga não abre na nova
+const FOLHA_KEY = "arcadium:classicos:folha:2";
+/** O dia do Clássico neste aparelho, AAAA-MM-DD, com a mesma virada do servidor. */
+const hojeAqui = () => chaveDoDia(Intl.DateTimeFormat().resolvedOptions().timeZone)(Date.now() / 1000);
 /** A folha do amigo guarda noutra gaveta: no mesmo aparelho, um não vê, nem por um instante, o jornal do outro. */
 const gaveta = (amigo: boolean) => (amigo ? `${FOLHA_KEY}:amigo` : FOLHA_KEY);
 

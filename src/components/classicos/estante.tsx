@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useAnimationControls, useMotionTemplate, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import { inkOn, readTint, type Tint } from "@/lib/cover-tint";
-import type { AlbumState, ClassicEstante } from "@/modules/classics/application/classics-view";
+import { albumFraction, discoFechado, type ClassicEstante } from "@/modules/classics/application/classics-view";
 import { carrega } from "./foto";
 import { useParteDeDentro } from "./parte-de-dentro";
 import { leEstante } from "./previa-estante";
@@ -23,8 +23,6 @@ const hash = (k: string) => { let h = 0; for (const c of k) h = (h * 31 + c.char
 const alturaDe = (k: string) => 196 + (hash(k) % 40);
 const largDe = (min: number) => Math.max(26, Math.min(64, Math.round(22 + min * 0.5)));
 const curta = (dayKey: string) => `${Number(dayKey.slice(8))} · ${MESES[Number(dayKey.slice(5, 7)) - 1]} · ${dayKey.slice(0, 4)}`;
-const fechado = (s: AlbumState) => s === "tacada" || s === "inteiro";
-const fracao = (s: AlbumState) => (fechado(s) ? 1 : s ? s.heard / Math.max(1, s.total) : 0);
 const rgb = (t: Tint) => t.split(" ").map(Number) as [number, number, number];
 
 /** A cor da lombada: a da capa, quando já deu pra ler; antes, um papelão tingido pelo nome do disco. */
@@ -53,7 +51,7 @@ function ordena(lista: Disco[], modo: Modo, cores: Record<string, Tint>): Item[]
   const fila = (d: Disco) => (d.lugar === "fila" ? 1 : 0);
   if (modo === "ano") l.sort((a, b) => a.year - b.year || a.title.localeCompare(b.title));
   if (modo === "cor") l.sort((a, b) => matiz(cores[a.key]) - matiz(cores[b.key]) || a.title.localeCompare(b.title));
-  if (modo === "nota") l.sort((a, b) => fila(a) - fila(b) || (b.rating ?? 0) - (a.rating ?? 0) || fracao(b.state) - fracao(a.state) || a.title.localeCompare(b.title));
+  if (modo === "nota") l.sort((a, b) => fila(a) - fila(b) || (b.rating ?? 0) - (a.rating ?? 0) || albumFraction(b.state) - albumFraction(a.state) || a.title.localeCompare(b.title));
   if (modo === "colecao") l.sort((a, b) => Number(!a.collection) - Number(!b.collection) || (a.collection ?? "").localeCompare(b.collection ?? "") || a.year - b.year);
   const grupo = (d: Disco) => {
     if (modo === "ano") { const dec = Math.floor(d.year / 10) * 10; return dec < 2000 ? `anos ${String(dec).slice(2)}` : `anos ${dec}`; }
@@ -79,10 +77,11 @@ function voltasTexto(d: Disco): string | null {
 
 function etiqueta(d: Disco) {
   if (d.lugar === "fila") return "lacrado, amanhã nas bancas";
-  if (d.lugar === "hoje") return fechado(d.state) ? "fechado hoje" : "tocando hoje";
+  if (d.lugar === "hoje") return discoFechado(d.state) ? "fechado hoje" : "tocando hoje";
   const quando = d.dia ? curta(d.dia.dayKey) : "";
   if (d.state === "tacada") return `de uma tacada, ${quando}`;
-  if (d.state === "inteiro") return `fechado em ${quando}`;
+  if (d.state === "ordem") return `inteiro e na ordem, ${quando}`;
+  if (d.state === "inteiro") return d.fechouEm ? `inteiro, fechado em ${curta(d.fechouEm)}` : `fechado em ${quando}`;
   if (d.state) return `${d.state.heard} de ${d.state.total} faixas, ${quando}`;
   return `saiu em ${quando}, ainda lacrado`;
 }
@@ -133,8 +132,8 @@ export function Estante() {
   const itens = useMemo(() => (discos ? ordena(discos, modo, cores) : []), [discos, modo, cores]);
   const conta = useMemo(() => {
     const l = discos ?? [];
-    const minutos = l.reduce((s, d) => s + d.minutes * fracao(d.state), 0);
-    return { fechados: l.filter((d) => fechado(d.state)).length, fila: l.filter((d) => d.lugar === "fila" || !d.state).length, horas: Math.round(minutos / 60) };
+    const minutos = l.reduce((s, d) => s + d.minutes * albumFraction(d.state), 0);
+    return { fechados: l.filter((d) => discoFechado(d.state)).length, fila: l.filter((d) => d.lugar === "fila" || !d.state).length, horas: Math.round(minutos / 60) };
   }, [discos]);
 
   // a sala escura: um foco de luz que acompanha a mão pela parede, e a cor do disco que ela aponta
@@ -323,12 +322,12 @@ function DiscoNaMao({ d, cor, rect, onFechar }: { d: Disco; cor: ReturnType<type
               <h2>{d.title}</h2>
               {d.rating ? <p className={styles.trasEst}>{"★".repeat(d.rating)}<i>{"★".repeat(5 - d.rating)}</i><span>{NOTAS[d.rating - 1]}</span></p> : null}
               {d.comment ? <blockquote>{d.comment}</blockquote> : d.state ? <p className={styles.semCritica}>Sem crítica ainda. Dá pra escrever no caderno da sala.</p> : null}
-              <p className={styles.trasData}>{etiqueta(d)}{d.collection ? ` · ${d.collection}` : ""}</p>
+              <p className={styles.trasData}>{etiqueta(d)}{d.collection ? ` · ${d.collection}` : ""}{d.devolvido ? " · devolvido pra fila" : ""}</p>
               {d.voltas && <p className={styles.trasVoltas}>{voltasTexto(d)}</p>}
               {d.favoritas?.length ? <p className={styles.trasFavs}><span>★</span> {d.favoritas.map((f) => f.nome).join(" · ")}</p> : null}
               {sala
-                ? <button type="button" className={styles.reouvir} onClick={() => router.push(sala)}>{fechado(d.state) ? "reouvir na sala" : "ouvir na sala"}</button>
-                : <p className={styles.trasData}>Chega no jornal num dos próximos dias.</p>}
+                ? <button type="button" className={styles.reouvir} onClick={() => router.push(sala)}>{discoFechado(d.state) ? "reouvir na sala" : "ouvir na sala"}</button>
+                : <p className={styles.trasData}>Chega no jornal amanhã.</p>}
             </div>
           </div>
           {podeAbrir && (

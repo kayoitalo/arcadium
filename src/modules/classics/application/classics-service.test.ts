@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
 const { ClassicsService } = await import("./classics-service");
 const { isDayKey } = await import("../domain/calendar");
-const { originalTracks, partirAudicoes, pickAlbum, proximoDiscoAntigo, sequencia, repescagens, REPESCAGEM_DIAS } = await import("../domain/selecao");
+const { originalTracks, partirAudicoes, pickAlbum, proximoDiscoAntigo, semanaDe, repescagens, REPESCAGEM_DIAS } = await import("../domain/selecao");
 const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
 const { manchetesDoDisco } = await import("../domain/materias");
 
@@ -153,17 +153,16 @@ describe("a crítica do leitor", () => {
   });
 });
 
-describe("a sequência", () => {
-  it("conta dias seguidos com algum disco começado, e a 2ª edição no mesmo dia não vale dois", () => {
-    const dias = [
-      { dayKey: "2026-12-07", heard: 3 },
-      { dayKey: "2026-12-08", heard: 10 }, { dayKey: "2026-12-08", heard: 2 },
-      { dayKey: "2026-12-09", heard: 0 }, { dayKey: "2026-12-09", heard: 4 },
-    ];
-    expect(sequencia(dias, "2026-12-09")).toBe(3);
-    // hoje ainda sem nada não quebra
-    expect(sequencia([...dias, { dayKey: "2026-12-10", heard: 0 }], "2026-12-10")).toBe(3);
-    expect(sequencia([{ dayKey: "2026-12-08", heard: 1 }], "2026-12-10")).toBe(0);
+describe("a semana", () => {
+  // 7 de dezembro de 2026 é segunda
+  it("conta os discos que fecharam de segunda a domingo; dois no mesmo dia valem dois", () => {
+    expect(semanaDe(["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-08", "2026-12-13", "2026-12-14"], "2026-12-13")).toEqual({ inteiros: 4, meta: 4, boas: 1 });
+  });
+  it("a semana que ainda corre não quebra as boas de antes, e uma semana fraca que passou recomeça a conta", () => {
+    const boa = (segunda: number) => [0, 1, 2, 3].map((d) => `2026-12-${String(segunda + d).padStart(2, "0")}`);
+    expect(semanaDe([...boa(7), ...boa(14)], "2026-12-21")).toEqual({ inteiros: 0, meta: 4, boas: 2 });
+    expect(semanaDe([...boa(7), ...boa(14), ...boa(21)], "2026-12-25").boas).toBe(3);
+    expect(semanaDe([...boa(7), "2026-12-14"], "2026-12-22").boas).toBe(0);
   });
 });
 
@@ -287,6 +286,7 @@ describe("voltar numa edição que passou", () => {
     };
     prisma.classicReview = { findMany: async () => [{ albumKey: album.key, rating: 4, comment: "voltaria" }] };
     prisma.listeningEvent = { findMany: async () => ouvidas.map((o) => ({ rawArtistName: o.artist, rawTrackName: o.track, playedAt: new Date(o.at) })) };
+    prisma.classicVolta = { findMany: async () => [] };
     prisma.providerConnection = { findUnique: async () => null };
     return new ClassicsService({} as never);
   };
@@ -324,9 +324,25 @@ describe("voltar numa edição que passou", () => {
     const gravado = (id: string) => (updateMany.mock.calls as unknown as Array<[{ where: { id: string; updatedAt?: Date }; data: { result: Record<string, unknown> } }]>)
       // só a gravação da recontagem (o banco de mentira não filtra o resultado vazio do fechamento)
       .find(([arg]) => arg.where.id === id && arg.where.updatedAt)?.[0].data.result;
-    expect(gravado("d0")).toMatchObject({ heard: 3, complete: true, tacada: true, contagem: 2 });
+    expect(gravado("d0")).toMatchObject({ heard: 3, complete: true, tacada: true, ouvidas: [0, 1, 2], contagem: 3 });
     // o disco do dia 8 é de outro artista: no banco não sobrou audição dele, e o placar guardado não se perde
-    expect(gravado("d9")).toEqual({ ...semTacada, contagem: 2 });
+    expect(gravado("d9")).toEqual({ ...semTacada, contagem: 3 });
+    vi.unstubAllEnvs();
+  });
+  it("o dia que ficou pela metade ganha quais faixas foram, com o placar igual; sem audição guardada, fica como estava", async () => {
+    vi.stubEnv("LISTENBRAINZ_USERNAME", "");
+    const metade = { heard: 2, total: 3, last: 2, breaks: 1, intervalos: 0, complete: false, tacada: false, contagem: 2 };
+    const service = await monta([linha({ result: metade }), linha({ id: "d9", dayKey: "2026-12-08", albumKey: outro.key, edition: edicao(outro), result: metade })], [
+      { artist: album.artist, track: "Faixa A", at: `${ontem}T10:00:00Z` }, { artist: album.artist, track: "Faixa C", at: `${ontem}T10:04:00Z` },
+    ]);
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: { classicDay: Record<string, unknown> } };
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    prisma.classicDay.updateMany = updateMany;
+    await service.day("u1", ontem, agora);
+    const gravado = (id: string) => (updateMany.mock.calls as unknown as Array<[{ where: { id: string; updatedAt?: Date }; data: { result: Record<string, unknown> } }]>)
+      .find(([arg]) => arg.where.id === id && arg.where.updatedAt)?.[0].data.result;
+    expect(gravado("d0")).toEqual({ ...metade, ouvidas: [0, 2], contagem: 3 });
+    expect(gravado("d9")).toEqual({ ...metade, contagem: 3 });
     vi.unstubAllEnvs();
   });
   it("um dia que ainda não fechou a conta não mostra o placar parcial como final", async () => {

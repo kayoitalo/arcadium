@@ -16,10 +16,12 @@ type Disco = NonNullable<ClassicsView["today"]["spotify"]>;
  * quanto falta, e com o Spotify ligado toca, para e pula daqui mesmo. O
  * player oficial só abre quando a pessoa pede.
  */
-export function Visor({ tracks, index, tocando, pos, disco, conta, slot, leitura, peloSpotify, onCutuca }: {
+export function Visor({ tracks, index, tocando, pos, disco, conta, slot, leitura, peloSpotify, busca, onCutuca }: {
   tracks: ClassicTrack[]; index: number; tocando: boolean; pos: MotionValue<number>; disco: Disco | null; conta: SpotifyConta; slot: number; leitura: boolean;
   /** O que está no ar veio do Spotify (com a posição exata), e não do histórico. */
   peloSpotify: boolean;
+  /** O endereço da busca no Spotify, pra quando o disco não foi achado no catálogo. */
+  busca: string;
   onCutuca: () => void;
 }) {
   const [embed, setEmbed] = useState(false);
@@ -92,11 +94,12 @@ export function Visor({ tracks, index, tocando, pos, disco, conta, slot, leitura
         <span className={styles.t}>{noAr && !pedido ? <Relogio valor={pos} /> : "0:00"} <i>de {mmss(f.durationSec)}</i></span>
       </div>
       <div className={styles.barra} data-ao={noAr || undefined}><motion.i style={{ scaleX: escala }} /></div>
-      {(disco || aviso) && (
+      {(disco || !leitura || aviso) && (
         <div className={styles.pe}>
           {disco && id && controla && <button type="button" className={styles.fio} aria-expanded={embed} onClick={() => setEmbed((e) => !e)}>{embed ? "recolher o player do Spotify" : "trocar de faixa no player do Spotify"}</button>}
           {disco && controla && (guardado ? <span className={styles.feito}>✓ na tua biblioteca</span> : <button type="button" className={styles.fio} disabled={ocupado} onClick={() => void guardar()}>guardar no Spotify</button>)}
           {disco && <a className={styles.fio} href={disco.url} target="_blank" rel="noreferrer">abrir no Spotify</a>}
+          {!disco && !leitura && <a className={styles.fio} href={busca} target="_blank" rel="noreferrer">procurar no Spotify</a>}
           {aviso && <span className={styles.aviso} role="status">{aviso}</span>}
         </div>
       )}

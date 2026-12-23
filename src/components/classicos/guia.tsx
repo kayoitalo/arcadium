@@ -69,7 +69,7 @@ export function Guia({ primeiraVez, onPronto, onFechar }: { primeiraVez: boolean
             <ol>
               <li><b>Um disco por dia.</b> Todo dia sai um disco que mudou alguma coisa, com a ordem das faixas e uma matéria sobre ele. A ordem é tua, montada com os cadernos que tu escolher. O disco de amanhã aparece no pé do jornal; o resto é surpresa.</li>
               <li><b>Tu marca o que ouviu.</b> Ouviu uma faixa, aperta &quot;ouvi&quot; no boletim. Ouviu o disco de uma vez, tem um botão pra isso. O jornal conta: faixas, minutos, se foi na ordem.</li>
-              <li><b>O placar é só teu.</b> A estante, as coleções e a sequência de dias são da tua conta. Ninguém vê tuas notas nem tuas críticas; quem te convidou só sabe quantos discos tu já ouviu.</li>
+              <li><b>O placar é só teu.</b> A estante, as coleções e o placar da semana são da tua conta. Ninguém vê tuas notas nem tuas críticas; quem te convidou só sabe quantos discos tu já ouviu.</li>
             </ol>
           </section>
         )}

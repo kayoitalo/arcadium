@@ -50,6 +50,9 @@ export function useNoAr(ativo: boolean, dayKey: string, slot: number, onFaixaTer
   return noAr;
 }
 
+/** A busca do Spotify já com o disco escrito: pra quando ele não foi achado no catálogo. */
+export const buscaNoSpotify = (titulo: string, artista: string) => `https://open.spotify.com/search/${encodeURIComponent(`${titulo} ${artista}`)}`;
+
 export const PLAY_TEXTO: Record<string, string> = {
   tocando: "tocando no teu Spotify",
   pausado: "parou no teu Spotify",

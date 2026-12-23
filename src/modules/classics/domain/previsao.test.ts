@@ -13,12 +13,12 @@ describe("a previsão do tempo", () => {
   it("o rock puxa pra chuva e tempestade", () => {
     expect(PREVISAO.rock.map((f) => f.c)).toEqual(expect.arrayContaining(["chuva", "tempestade"]));
   });
-  it("a tacada abre o céu, as quebras trazem nuvem, e o dia muda a primeira frase", () => {
-    const tacada = previsaoDoDia("metal", "2026-12-09", { tacada: true, quebras: 0 })[0];
-    expect([tacada.t, tacada.c]).toEqual(["Céu de brigadeiro", "sol"]);
-    const nublado = previsaoDoDia("metal", "2026-12-09", { tacada: false, quebras: 2 })[0];
+  it("o disco inteiro na ordem abre o céu, as quebras trazem nuvem, e o dia muda a primeira frase", () => {
+    const naOrdem = previsaoDoDia("metal", "2026-12-09", { naOrdem: true, quebras: 0 })[0];
+    expect([naOrdem.t, naOrdem.c]).toEqual(["Céu de brigadeiro", "sol"]);
+    const nublado = previsaoDoDia("metal", "2026-12-09", { naOrdem: false, quebras: 2 })[0];
     expect([nublado.d, nublado.c]).toEqual(["2 quebras no caminho", "nuvem"]);
-    const dias = new Set(["2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"].map((d) => previsaoDoDia("rock", d, { tacada: false, quebras: 0 })[0].t));
+    const dias = new Set(["2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"].map((d) => previsaoDoDia("rock", d, { naOrdem: false, quebras: 0 })[0].t));
     expect(dias.size).toBeGreaterThan(1);
   });
 });

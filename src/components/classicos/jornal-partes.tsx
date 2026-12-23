@@ -6,7 +6,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { motion } from "framer-motion";
 import { coverProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
-import { albumFraction, type AlbumState, type ClassicsView } from "@/modules/classics/application/classics-view";
+import { albumFraction, discoNaOrdem, type AlbumState, type ClassicsView } from "@/modules/classics/application/classics-view";
+import { fechouNaOrdem } from "@/modules/classics/domain/progress";
 import { COLLECTION_SHELVES, SHELF_LABEL, type CollectionShelf } from "@/modules/classics/domain/catalog";
 import { capaTipografica, carrega, cenaParada, folhaDe, imprime, tintaDe, type Fonte } from "./foto";
 import { estadoTexto } from "./cartao-mes";
@@ -47,11 +48,11 @@ export function Citado({ texto, tracks, onCita }: { texto: string; tracks: Array
   return <>{out}</>;
 }
 
-/** Os risquinhos da sequência: quatro em pé e um atravessado; o de hoje é da caneta. */
-export function Risquinhos({ dias, hoje }: { dias: number; hoje: boolean }) {
-  const antes = useRef(dias);
-  const novo = dias > antes.current; antes.current = dias;
-  const mostrados = Math.min(dias, 10);
+/** Os risquinhos da semana, um por disco inteiro: quatro em pé e um atravessado; o de hoje é da caneta. */
+export function Risquinhos({ discos, hoje }: { discos: number; hoje: boolean }) {
+  const antes = useRef(discos);
+  const novo = discos > antes.current; antes.current = discos;
+  const mostrados = Math.min(discos, 10);
   return <svg className={styles.risq} viewBox="0 0 130 34" aria-hidden="true">{Array.from({ length: mostrados }, (_, k) => {
     const g = Math.floor(k / 5), p = k % 5, x0 = 4 + g * 44, ehHoje = hoje && k === mostrados - 1;
     const d = p < 4 ? `M${x0 + p * 9 + 1} 4 L${x0 + p * 9 - 1} 30` : `M${x0 - 5} 26 L${x0 + 33} 8`;
@@ -96,7 +97,7 @@ export function Tabela({ view, fechouHoje, onTroca }: { view: ClassicsView; fech
         <tr key={c.key} data-n={c.key} className={sobe > 0 ? styles.mexeu : undefined}>
           <td className={styles.pos}>{i + 1}º</td><td className={styles.nome}>{c.name}{fechada && <span className={styles.selo}>fechada</span>}{sobe > 0 && <span className={styles.sobe}>▲ {sobe}</span>}</td>
           <td className={`${styles.num} ${styles.ouvidos}`}>{c.complete} de {c.albums.length}</td><td className={`${styles.num} ${styles.opc}`}>{c.pct}</td>
-          <td><span className={styles.estante}>{c.albums.map((a) => <Lombada key={a.key} albumKey={a.key} titulo={a.title} capa={a.artworkUrl} state={a.state} tique={a.state === "tacada" ? tique : null} fechouHoje={a.key === fechouHoje} />)}</span></td>
+          <td><span className={styles.estante}>{c.albums.map((a) => <Lombada key={a.key} albumKey={a.key} titulo={a.title} capa={a.artworkUrl} state={a.state} tique={discoNaOrdem(a.state) ? tique : null} fechouHoje={a.key === fechouHoje} />)}</span></td>
         </tr>); })}</tbody></table></div>
   </section>;
 }
@@ -150,10 +151,21 @@ export function Critica({ albumKey, title, review, onSalvar, soLer }: { albumKey
   </form>;
 }
 
+/** "Ouvi distraído": devolve o disco pra fila, sem mexer no placar do dia; devolvido, dá pra desfazer. */
+export function Devolver({ devolvido, onDevolver }: { devolvido: boolean; onDevolver: (devolvido: boolean) => Promise<boolean> }) {
+  const [indo, setIndo] = useState(false), [falhou, setFalhou] = useState(false);
+  const manda = async () => { setIndo(true); setFalhou(false); const ok = await onDevolver(!devolvido); setIndo(false); setFalhou(!ok); };
+  return <p className={styles.devolver}>
+    {devolvido && <span>Devolvido pra fila: ele volta ao jornal daqui a uma semana ou mais.</span>}
+    <button type="button" className={styles.edicao2} disabled={indo} onClick={() => void manda()} title={devolvido ? undefined : "O placar de hoje fica como está, e o disco volta outro dia"}>{indo ? "anotando…" : devolvido ? "desfazer" : "ouvi distraído, devolver pra fila"}</button>
+    {falhou && <span role="alert">não deu agora, tenta de novo</span>}
+  </p>;
+}
+
 /** O estado de uma edição de hoje, do jeito que a pilha e as abas contam. */
 const estadoHoje = (e: ClassicsView["today"]): AlbumState => {
   const n = e.edition?.tracks.length ?? 0, heard = e.progress.heard.length;
-  return e.progress.tacada ? "tacada" : e.progress.complete ? "inteiro" : heard ? { heard, total: n } : null;
+  return e.progress.tacada ? "tacada" : fechouNaOrdem(e.progress) ? "ordem" : e.progress.complete ? "inteiro" : heard ? { heard, total: n } : null;
 };
 
 /** As duas edições de hoje, lado a lado: a aberta fica impressa em negativo; a outra, um clique. */
@@ -169,14 +181,14 @@ export function Edicoes({ view, onVer, rotulo }: { view: ClassicsView; onVer: (s
   </nav>;
 }
 
-/** De volta à vitrola: os discos que já passaram e tocaram de novo hoje. Uma nota de rodapé, sem placar. */
+/** De volta à vitrola: os discos que já passaram e tocaram de novo hoje. Uma nota de rodapé, sem placar; o que terminou hoje um disco pela metade diz isso. */
 export function Vitrola({ voltas }: { voltas: ClassicsView["voltas"] }) {
   return <section className={styles.vitrola} aria-label="De volta à vitrola">
     <h3>De volta à vitrola</h3>
     <ul>{voltas.map((v, i) => (
       <motion.li key={v.albumKey} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...MOLA, delay: i * 0.06 }}>
         <i style={{ backgroundImage: v.artworkUrl ? `url("${coverProxyUrl(v.artworkUrl)}")` : undefined }} aria-hidden="true" />
-        <span><b>{v.title}</b> {v.inteiro ? "inteiro de novo" : v.faixas === 1 ? "uma faixa, hoje" : `${v.faixas} faixas, hoje`}</span>
+        <span><b>{v.title}</b> {v.fechou ? `fechou hoje, ${v.fechou.comecado ? "começado" : "saiu"} em ${dois(Number(v.fechou.dia.slice(8)))}/${v.fechou.dia.slice(5, 7)}` : v.inteiro ? "inteiro de novo" : v.faixas === 1 ? "uma faixa, hoje" : `${v.faixas} faixas, hoje`}</span>
       </motion.li>
     ))}</ul>
   </section>;
@@ -223,7 +235,7 @@ function Edicao({ item, rotulo, r, noite, onAbrir }: { noite: boolean; rotulo: s
     <div className={styles.hd}>{item.headline}</div>
     <canvas ref={cv} role="img" aria-label={`Foto de ${item.title}`} />
     <div className={styles.ln} /><div className={styles.ln} /><div className={styles.ln} />
-    {item.state === "tacada" && <span className={styles.ex}>extra</span>}
+    {discoNaOrdem(item.state) && <span className={styles.ex}>extra</span>}
     {item.rating && <div className={styles.nota} role="img" aria-label={`${item.rating} de 5 estrelas`}>{"★".repeat(item.rating)}<span>{"★".repeat(5 - item.rating)}</span></div>}
     {onAbrir && <button type="button" className={styles.abreEd} onClick={onAbrir} aria-label={`Ler a edição de ${rotulo}, nº ${item.editionNo}: ${item.headline}`} />}
   </article>;

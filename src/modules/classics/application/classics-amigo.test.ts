@@ -48,7 +48,11 @@ function tabela(nome: string) {
     update: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => { const row = rows().find((r) => bate(r, where))!; Object.assign(row, doBanco(data), { updatedAt: new Date() }); return row; },
     updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => { const hit = rows().filter((r) => bate(r, where)); for (const row of hit) Object.assign(row, doBanco(data), { updatedAt: new Date(Date.now() + 1) }); return { count: hit.length }; },
     deleteMany: async ({ where }: { where: Record<string, unknown> }) => { const antes = rows().length; db.tabelas[nome] = rows().filter((r) => !bate(r, where)); return { count: antes - db.tabelas[nome].length }; },
-    upsert: async () => ({}),
+    upsert: async ({ where, create, update }: { where: Record<string, unknown>; create: Record<string, unknown>; update: Record<string, unknown> }) => {
+      const row = rows().find((r) => bate(r, where));
+      if (row) return Object.assign(row, nome === "authRateLimit" ? { attempts: (row.attempts as number) + 1 } : doBanco(update));
+      const nova = { id: `${nome}-${++seq}`, attempts: 1, ...create } as Linha; rows().push(nova); return nova;
+    },
   };
 }
 
@@ -69,6 +73,7 @@ vi.mock("@/modules/listening/application/history-source", () => ({
 vi.mock("@/modules/listening/application/now-playing", () => ({ loadNowPlaying: provedores.agora }));
 
 const { ClassicsService, horariosDasMarcas } = await import("./classics-service");
+const { spotifyDoAmigo } = await import("./amigos");
 const { noCaderno, pickAlbum, sortear } = await import("../domain/selecao");
 const { CLASSICS } = await import("../domain/catalog");
 const { cadernosValidos, guia, ORDEM_DO_GUIA } = await import("../domain/guia");
@@ -76,7 +81,7 @@ const { cadernosValidos, guia, ORDEM_DO_GUIA } = await import("../domain/guia");
 const dia = "2026-12-10", agora = new Date(`${dia}T15:00:00Z`);
 const amigo = "guest", dono = "owner";
 const naoChama = () => { throw new Error("o amigo chamou um provedor"); };
-const spotifyPort = { catalogo: vi.fn(() => true), conta: vi.fn(async () => "conta" as const), recentes: vi.fn(naoChama), agora: vi.fn(naoChama), procurar: vi.fn(naoChama), guardado: vi.fn(naoChama) };
+const spotifyPort = { catalogo: vi.fn(() => false), conta: vi.fn(async () => "conta" as const), recentes: vi.fn(naoChama), agora: vi.fn(naoChama), procurar: vi.fn(naoChama), guardado: vi.fn(naoChama) };
 const catalogo = { searchEditions: vi.fn(async () => []), artistEditions: vi.fn(async () => []), lookupEdition: vi.fn(async () => null) };
 const servicoDoAmigo = () => new ClassicsService(catalogo as never, spotifyPort as never, false, true);
 
@@ -291,5 +296,72 @@ describe("o disco anunciado é o que sai", () => {
     const folha = await abre("2026-12-10");
     const fila = (await servicoDoAmigo().estante(amigo, as("2026-12-10"))).discos.filter((disco) => disco.lugar === "fila");
     expect(fila.map((disco) => disco.title)).toEqual([folha.tomorrow.title]);
+  });
+});
+
+describe("o disco que já passou, na mão do amigo", () => {
+  const segunda = "2026-12-14", as = (dayKey: string, h = 15) => new Date(`${dayKey}T${String(h).padStart(2, "0")}:00:00Z`);
+  const outroRock = CLASSICS.filter((album) => album.genre === "rock")[1];
+  const linha = (over: Record<string, unknown>) => ({ userId: amigo, slot: 0, timezone: "UTC", genre: "rock", nextGenre: null, anunciado: null, pulado: null, devolvido: false, edition: edicao(), result: null, spotify: null, createdAt: agora, updatedAt: agora, ...over }) as unknown as Linha;
+  const metade = { heard: 1, total: 3, last: 0, breaks: 0, intervalos: 0, complete: false, tacada: false, ouvidas: [0], contagem: 3 };
+  beforeEach(() => {
+    vi.useFakeTimers({ now: as(segunda), toFake: ["Date"] });
+    db.tabelas.classicDay = [linha({ id: "domingo", dayKey: "2026-12-13", albumKey: primeiroRock.key, result: metade }), linha({ id: "hoje", dayKey: segunda, albumKey: outroRock.key, edition: edicao(outroRock) })];
+  });
+
+  it("terminar hoje o disco de ontem fecha ele na semana de hoje, com aviso discreto e o placar de ontem igual", async () => {
+    const servico = servicoDoAmigo();
+    expect((await servico.view(amigo, as(segunda))).season.semana.inteiros).toBe(0);
+    expect(await servico.marcar(amigo, [1, 2], true, as(segunda), primeiroRock.key)).toBe(true);
+    const folha = await servico.view(amigo, as(segunda));
+    expect(folha.season).toMatchObject({ semana: { inteiros: 1 }, complete: 1 });
+    expect(folha.voltas).toEqual([expect.objectContaining({ albumKey: primeiroRock.key, faixas: 2, fechou: { dia: "2026-12-13", comecado: true } })]);
+    // o disco de hoje tem faixas com o mesmo nome: a volta não conta nele
+    expect(folha.today.progress.heard).toEqual([]);
+    expect(folha.today.headline.extra).toBe(false);
+    expect(db.tabelas.classicDay.find((row) => row.id === "domingo")!.result).toEqual(metade);
+    const [domingo] = await servico.day(amigo, "2026-12-13", as(segunda));
+    expect(domingo).toMatchObject({ headline: { chapeu: "pela metade" }, depois: { faixas: [1, 2], hoje: [1, 2], fechouEm: segunda } });
+    const naEstante = (await servico.estante(amigo, as(segunda))).discos.find((disco) => disco.key === primeiroRock.key);
+    expect(naEstante).toMatchObject({ state: "inteiro", fechouEm: segunda });
+  });
+  it("desmarcar tira a volta de hoje, e o disco volta a faltar", async () => {
+    const servico = servicoDoAmigo();
+    await servico.marcar(amigo, [1, 2], true, as(segunda), primeiroRock.key);
+    await servico.view(amigo, as(segunda));
+    expect(await servico.marcar(amigo, [2], false, as(segunda), primeiroRock.key)).toBe(true);
+    const folha = await servico.view(amigo, as(segunda));
+    expect(folha.season.semana.inteiros).toBe(0);
+    expect((await servico.day(amigo, "2026-12-13", as(segunda)))[0].depois).toEqual({ faixas: [1], hoje: [1], fechouEm: null });
+  });
+  it("não marca disco que nunca saiu pra ele", async () => {
+    expect(await servicoDoAmigo().marcar(amigo, [0], true, as(segunda), "kind-of-blue")).toBe(false);
+    expect(db.tabelas.classicMarca ?? []).toEqual([]);
+  });
+  it("devolver marca a última vez que o disco saiu, sem mexer no placar, e dá pra desfazer", async () => {
+    const servico = servicoDoAmigo(), domingo = () => db.tabelas.classicDay.find((row) => row.id === "domingo")!;
+    expect(await servico.devolver(amigo, primeiroRock.key, true)).toBe(true);
+    expect(domingo()).toMatchObject({ devolvido: true, result: metade });
+    expect(await servico.devolver(amigo, primeiroRock.key, false)).toBe(true);
+    expect(domingo().devolvido).toBe(false);
+    expect(await servico.devolver(amigo, "kind-of-blue", true)).toBe(false);
+  });
+  it("o disco de hoje no Spotify é procurado com teto por convite, e o achado não é procurado de novo", async () => {
+    vi.stubEnv("SPOTIFY_CLIENT_ID", "id"); vi.stubEnv("SPOTIFY_CLIENT_SECRET", "segredo");
+    const procurar = vi.fn(async () => []);
+    const porta = spotifyDoAmigo("convite", procurar);
+    expect(await porta.conta(amigo)).toBeNull();
+    for (let i = 0; i < 6; i++) await porta.procurar("Disco", "Artista");
+    await expect(porta.procurar("Disco", "Artista")).rejects.toThrow();
+    expect(procurar).toHaveBeenCalledTimes(6);
+    await expect(spotifyDoAmigo("outro convite", procurar).procurar("Disco", "Artista")).resolves.toEqual([]);
+
+    const achado = { id: "x", uri: "spotify:album:x", url: "https://open.spotify.com/album/x", name: outroRock.title, artists: [outroRock.artist], year: outroRock.year, totalTracks: outroRock.tracks, albumType: "album" };
+    const busca = vi.fn(async () => [achado]);
+    const servico = new ClassicsService(catalogo as never, { ...spotifyDoAmigo("terceiro", busca as never), catalogo: () => true }, false, true);
+    expect((await servico.view(amigo, as(segunda))).today.spotify).toMatchObject({ url: achado.url, saved: null });
+    await servico.view(amigo, as(segunda));
+    expect(busca).toHaveBeenCalledTimes(1);
+    vi.unstubAllEnvs();
   });
 });
