@@ -45,9 +45,13 @@ interface DecadeBar {
   plays: number;
 }
 
+/** O instante (ISO) da última audição que a prova data: a visita só vê a prova horas depois dele. */
+type LastAt = string;
+
 export type Evidence =
   | {
       kind: "transition";
+      lastAt: LastAt;
       from: TransitionSide;
       to: TransitionSide;
       /** Minutos entre o início de uma e o da outra. */
@@ -81,6 +85,7 @@ export type Evidence =
     }
   | {
       kind: "loop";
+      lastAt: LastAt;
       artist: string;
       track: string;
       /** Quantas vezes seguidas. */
@@ -92,6 +97,7 @@ export type Evidence =
     }
   | {
       kind: "comeback";
+      lastAt: LastAt;
       artist: string;
       /** O sumiço em palavras: "9 meses", "mais de 2 anos". */
       awayFor: string;
@@ -106,6 +112,7 @@ export type Evidence =
     }
   | {
       kind: "debut";
+      lastAt: LastAt;
       artist: string;
       /** Audições do artista na janela, desde a primeira. */
       plays: number;
@@ -118,6 +125,7 @@ export type Evidence =
     }
   | {
       kind: "night";
+      lastAt: LastAt;
       /** De que hora a que hora, no relógio de quem ouviu: "01:12", "03:40". */
       from: string;
       to: string;
@@ -132,6 +140,7 @@ export type Evidence =
     }
   | {
       kind: "binge";
+      lastAt: LastAt;
       artist: string;
       plays: number;
       /** Tudo que tocou naquele dia, de qualquer artista. */

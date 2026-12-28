@@ -1,11 +1,13 @@
 import { after } from "next/server";
 import { authorizeApi } from "@/lib/security/api-auth";
+import { readingNow } from "@/lib/security/visitor-policy";
 import { json, fail } from "@/lib/http/api";
 import { AIAnalysisService } from "@/modules/ai-analysis/application/ai-analysis-service";
 import { logAi } from "@/modules/ai-analysis/application/ai-log";
 import { ConversationService } from "@/modules/conversation/application/conversation-service";
 import { automaticAiAllowed } from "@/lib/runtime/deployment-policy.mjs";
 import { EditorialService } from "@/modules/conversation/application/editorial-service";
+import { momentsUntil } from "@/modules/conversation/domain/visitor-moments";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +35,8 @@ export async function GET(request: Request) {
       after(() => new AIAnalysisService().refreshPack(userId, refresh).catch((error) =>
         logAi("ai.background_failed", { kind: `PACK:${refresh}`, message: String(error).slice(0, 200) }, "error")));
     }
-    // "o dia" conta as últimas 24 horas do dono, com hora e tudo: na visita, fica de fora
-    const aberta = access.visitor ? { ...view, moments: view.moments.filter((moment) => moment.period !== "1d") } : view;
+    // na visita, o que tocou nas últimas horas fica de fora
+    const aberta = access.visitor ? { ...view, moments: momentsUntil(view.moments, readingNow(true)) } : view;
     const presented = await new EditorialService().present(userId, aberta, params.get("revisit") === "1", !access.visitor);
     return json(writing ? presented : { ...presented, writing: false });
   } catch (error) {

@@ -31,13 +31,13 @@ describe("a conversa", () => {
     expect((await response.json()).writing).toBe(false);
   });
   it("na visita, o último dia fica de fora e nenhum assunto é registrado", async () => {
-    mocks.load.mockResolvedValue({ view: { moments: [{ period: "1d" }, { period: "7d" }], writing: false }, refresh: null });
+    mocks.load.mockResolvedValue({ view: { moments: [{ period: "1d", evidence: {} }, { period: "7d", evidence: {} }, { period: "7d", evidence: { lastAt: new Date().toISOString() } }], writing: false }, refresh: null });
     mocks.authorize.mockResolvedValue({ userId: "owner", visitor: true });
     await GET(new Request("https://app.test/api/conversation"));
-    expect(mocks.present).toHaveBeenLastCalledWith("owner", expect.objectContaining({ moments: [{ period: "7d" }] }), false, false);
+    expect(mocks.present).toHaveBeenLastCalledWith("owner", expect.objectContaining({ moments: [{ period: "7d", evidence: {} }] }), false, false);
     mocks.authorize.mockResolvedValue({ userId: "owner", visitor: false });
     await GET(new Request("https://app.test/api/conversation"));
-    expect(mocks.present.mock.lastCall![1].moments).toHaveLength(2);
+    expect(mocks.present.mock.lastCall![1].moments).toHaveLength(3);
     expect(mocks.present.mock.lastCall![3]).toBe(true);
   });
 });

@@ -267,6 +267,7 @@ async function loopEvidence(data: PeriodData, reading: ProfileNarrative, timeZon
   const media = await mediaFor(data, artist, track);
   return {
     kind: "loop",
+    lastAt: events[run.start + run.times - 1].playedAt.toISOString(),
     artist,
     track,
     times: run.times,
@@ -310,6 +311,7 @@ async function comebackEvidence(
     const media = await mediaFor(data, artist.name, null);
     return {
       kind: "comeback",
+      lastAt: first.playedAt.toISOString(),
       artist: artist.name,
       awayFor: describeGap(daysAway),
       lastBefore: formatDay(last.playedAt, timeZone),
@@ -341,6 +343,7 @@ async function debutEvidence(data: PeriodData, reading: ProfileNarrative, timeZo
     const media = await mediaFor(data, artist.name, null);
     return {
       kind: "debut",
+      lastAt: first.playedAt.toISOString(),
       artist: artist.name,
       plays: artist.plays,
       firstAt: formatWhen(first.playedAt, timeZone),
@@ -368,6 +371,7 @@ async function nightEvidence(data: PeriodData, reading: ProfileNarrative, timeZo
   const media = await mediaFor(data, lead.artist, lead.track);
   return {
     kind: "night",
+    lastAt: run[run.length - 1].playedAt.toISOString(),
     from: session.from,
     to: session.to,
     plays: session.plays,
@@ -398,6 +402,7 @@ async function bingeEvidence(data: PeriodData, reading: ProfileNarrative, timeZo
   const media = await mediaFor(data, binge.artist, tracks[0]?.track ?? null);
   return {
     kind: "binge",
+    lastAt: ofTheDay[ofTheDay.length - 1].playedAt.toISOString(),
     artist: binge.artist,
     plays: binge.plays,
     dayTotal: binge.dayTotal,
@@ -472,6 +477,7 @@ async function transitionEvidence(data: PeriodData, reading: ProfileNarrative, t
   });
   return {
     kind: "transition",
+    lastAt: events[Math.min(at + 3, events.length - 1)].playedAt.toISOString(),
     from,
     to,
     // pelo minuto do relógio, como a tela mostra: de 22:38 para 22:43 são 5 min, não 4 e meio arredondados
