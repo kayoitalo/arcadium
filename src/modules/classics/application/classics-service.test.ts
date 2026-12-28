@@ -5,7 +5,9 @@ const { ClassicsService } = await import("./classics-service");
 const { isDayKey } = await import("../domain/calendar");
 const { originalTracks, partirAudicoes, pickAlbum, proximoDiscoAntigo, semanaDe, repescagens, REPESCAGEM_DIAS } = await import("../domain/selecao");
 const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
+const { trackIndex } = await import("../domain/progress");
 const { manchetesDoDisco } = await import("../domain/materias");
+const { EDICOES_APPLE, edicaoApple } = await import("../domain/edicoes-apple");
 
 const t = (trackName: string, disc = 1) => ({ trackName, disc, durationMs: 200_000 });
 
@@ -25,9 +27,9 @@ describe("a edição do disco", () => {
     const summary = (collectionId: string, albumName: string, trackCount: number) => ({ provider: "itunes", collectionId, storefront: "BR", artistName: "Pink Floyd", albumName, trackCount, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness: null });
     const lookupEdition = vi.fn(async (id: string) => ({ album: summary(id, "x", 10), tracks: Array.from({ length: 10 }, (_, i) => ({ ...t(`F${i}`), trackId: String(i), artistName: "Pink Floyd", number: i + 1, previewUrl: null, sourceUrl: null })) }));
     const catalog = { searchEditions: vi.fn(async () => []), artistEditions: vi.fn(async () => [summary("11", "The Dark Side of the Moon", 11), summary("10", "The Dark Side of the Moon (50th Anniversary) [Remastered]", 10)]), lookupEdition };
-    const edition = await new ClassicsService(catalog as never).resolveEdition(classicByKey("dark-side")!);
+    const edition = await new ClassicsService(catalog as never).resolveEdition({ ...classicByKey("dark-side")!, key: "sem-numero-fixo" });
     expect(catalog.artistEditions).toHaveBeenCalled();
-    expect(lookupEdition).toHaveBeenCalledWith("10");
+    expect(lookupEdition).toHaveBeenCalledWith("10", { soMusicas: true });
     expect(edition?.tracks).toHaveLength(10);
   });
   it("não aceita o disco de remixes nem o ao vivo com o mesmo nome", async () => {
@@ -35,9 +37,61 @@ describe("a edição do disco", () => {
     const faixas = (sufixo: string) => Array.from({ length: 11 }, (_, i) => ({ ...t(`F${i}${sufixo}`), trackId: String(i), artistName: "Emicida", number: i + 1, previewUrl: null, sourceUrl: null }));
     const lookupEdition = vi.fn(async (id: string) => ({ album: summary(id, "AmarElo", 11), tracks: faixas(id === "vivo" ? " (Ao Vivo)" : "") }));
     const catalog = { searchEditions: vi.fn(async () => [summary("remix", "AmarElo (Remixes)", 11), summary("vivo", "AmarElo", 11), summary("estudio", "AmarElo", 11)]), lookupEdition };
-    const edition = await new ClassicsService(catalog as never).resolveEdition(classicByKey("amarelo")!);
-    expect(lookupEdition).not.toHaveBeenCalledWith("remix");
+    const edition = await new ClassicsService(catalog as never).resolveEdition({ ...classicByKey("amarelo")!, key: "sem-numero-fixo" });
+    expect(lookupEdition).not.toHaveBeenCalledWith("remix", expect.anything());
     expect(edition?.collectionId).toBe("estudio");
+  });
+  it("a edição conferida à mão vai direto pelo número; se a Apple tirar do ar, a busca volta a valer", async () => {
+    const album = classicByKey("leandro-leonardo-4")!, id = edicaoApple(album.key)!;
+    const summary = (collectionId: string, trackCount = album.tracks) => ({ provider: "itunes", collectionId, storefront: "BR", artistName: album.artist, albumName: "Volume 4", trackCount, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness: null });
+    const faixas = (n: number) => Array.from({ length: n }, (_, i) => ({ ...t(`F${i}`), trackId: String(i), artistName: album.artist, number: i + 1, previewUrl: null, sourceUrl: null }));
+    const catalog = { searchEditions: vi.fn(async () => [summary("busca")]), lookupEdition: vi.fn(async (pedido: string) => ({ album: summary(pedido), tracks: faixas(album.tracks) }) as unknown) };
+    expect((await new ClassicsService(catalog as never).resolveEdition(album))?.collectionId).toBe(id);
+    expect(catalog.searchEditions).not.toHaveBeenCalled();
+    catalog.lookupEdition.mockImplementation(async (pedido: string) => (pedido === id ? null : { album: summary(pedido), tracks: faixas(album.tracks) }));
+    expect((await new ClassicsService(catalog as never).resolveEdition(album))?.collectionId).toBe("busca");
+    // faltou música, e não só um vídeo: não serve
+    catalog.lookupEdition.mockImplementation(async (pedido: string) => ({ album: summary(pedido), tracks: faixas(album.tracks - 1) }));
+    expect(await new ClassicsService(catalog as never).resolveEdition(album)).toBeNull();
+  });
+  it("numa coletânea, a faixa guarda o artista dela, e a audição dele conta só nela", () => {
+    const tracks = originalTracks([{ ...t("Baby (Remastered)"), artistName: "Gal Costa & Caetano Veloso" }, { ...t("Bat Macumba"), artistName: "Gilberto Gil" }, { ...t("Hino"), artistName: "Vários intérpretes" }], 3, false, 1, ["Vários Artistas", "Vários intérpretes"]);
+    expect(tracks.map((x) => x.artist)).toEqual(["Gal Costa & Caetano Veloso", "Gilberto Gil", undefined]);
+    const ouve = (artist: string, track: string) => trackIndex(tracks, ["Vários Artistas", "Vários intérpretes"], { artist, track });
+    expect(ouve("Gal Costa", "Baby")).toBe(0);
+    expect(ouve("Gilberto Gil", "Bat Macumba")).toBe(1);
+    expect(ouve("Gilberto Gil", "Baby")).toBe(-1);
+    expect(ouve("Os Mutantes", "Baby")).toBe(-1);
+  });
+  it("a reedição remixada conta como o disco, e o disco como ela; um club mix, não", () => {
+    const conta = (daEdicao: string, ouvida: string) => trackIndex([{ name: daEdicao, durationSec: 160 }], ["The Beatles"], { artist: "The Beatles", track: ouvida }) === 0;
+    expect(conta("Taxman (2022 Mix)", "Taxman - Remastered 2009")).toBe(true);
+    expect(conta("Taxman (Remastered 2009)", "Taxman - 2022 Mix")).toBe(true);
+    expect(conta("Taxman (Remastered 2009)", "Taxman (Club Mix)")).toBe(false);
+    expect(conta("Taxman (Remastered 2009)", "Taxman (Live 2022)")).toBe(false);
+  });
+  it("fica com o original antes do censurado, do remixado e do acústico, mesmo que a busca só traga esses", async () => {
+    const album = classicByKey("revolver")!;
+    const summary = (collectionId: string, albumName: string, trackCount: number, explicitness = "notExplicit") => ({ provider: "itunes", collectionId, storefront: "BR", artistName: album.artist, albumName, trackCount, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness });
+    const busca = [summary("acustico", "Revolver (Acoustic)", 14), summary("mix", "Revolver (2022 Mix)", 14), summary("limpo", "Revolver", 14, "cleaned")];
+    const catalog = { searchEditions: vi.fn(async () => busca), artistEditions: vi.fn(async () => [summary("original", "Revolver (Remastered)", 16)]),
+      lookupEdition: vi.fn(async (id: string) => ({ album: summary(id, "Revolver", 14), tracks: Array.from({ length: 14 }, (_, i) => ({ ...t(`F${i}`), trackId: String(i), artistName: album.artist, number: i + 1, previewUrl: null, sourceUrl: null })) })) };
+    const escolhida = async () => { catalog.lookupEdition.mockClear(); await new ClassicsService(catalog as never).resolveEdition({ ...album, key: "sem-numero-fixo" }); return catalog.lookupEdition.mock.calls[0]?.[0]; };
+    expect(await escolhida()).toBe("original");
+    catalog.artistEditions.mockResolvedValue([]);
+    expect(await escolhida()).toBe("mix");
+    busca.splice(1, 1);
+    expect(await escolhida()).toBe("limpo");
+    busca.splice(1, 1);
+    expect(await escolhida()).toBeUndefined();
+  });
+  it("todo disco da estante tem o número dele na Apple, menos os quatro que a loja do Brasil não tem", () => {
+    expect(CLASSICS.filter((album) => !edicaoApple(album.key)).map((album) => album.key).sort()).toEqual(["aclame", "coisas", "hip-hop-tuning", "lado-b"]);
+  });
+  it("cada edição conferida é de um disco da estante, uma pra cada", () => {
+    for (const key of Object.keys(EDICOES_APPLE)) expect(classicByKey(key), key).not.toBeNull();
+    expect(new Set(Object.values(EDICOES_APPLE)).size).toBe(Object.keys(EDICOES_APPLE).length);
+    for (const id of Object.values(EDICOES_APPLE)) expect(id).toMatch(/^\d+$/);
   });
   it("num disco ao vivo, as faixas marcadas (Ao Vivo) são o próprio disco", async () => {
     const album = classicByKey("legiao-acustico")!;

@@ -191,6 +191,19 @@ describe("a folha do amigo", () => {
     await servicoDoAmigo().view(amigo, agora);
     expect(db.tabelas.classicDay.find((row) => row.id === "ontem")!.result).toMatchObject({ heard: 1, total: 3 });
   });
+  it("um dia que passou sem as faixas ganha a edição e volta pra conta com o que foi marcado", async () => {
+    const ontem = "2026-12-09";
+    db.tabelas.classicDay = [{ id: "ontem", userId: amigo, dayKey: ontem, slot: 0, timezone: "UTC", albumKey: primeiroRock.key, genre: "rock", nextGenre: null, anunciado: null, pulado: null, spotify: null, createdAt: new Date(`${ontem}T10:00:00Z`), updatedAt: new Date(), edition: null,
+      result: { heard: 0, total: 0, last: -1, breaks: 0, complete: false, tacada: false } }];
+    db.tabelas.classicMarca = [{ id: "m1", userId: amigo, albumKey: primeiroRock.key, faixa: 0, nome: "Faixa A", artista: primeiroRock.artist, at: new Date(`${ontem}T12:00:00Z`), createdAt: new Date() }];
+    // a Apple ainda não acha: o dia fica como estava
+    await servicoDoAmigo().view(amigo, agora);
+    expect(db.tabelas.classicDay[0]).toMatchObject({ edition: null, result: { total: 0 } });
+    // achou (aqui, a guardada de outra jornada): ganha as faixas e é contado de novo
+    db.tabelas.classicDay.push({ id: "do-dono", userId: dono, dayKey: "2026-12-01", slot: 0, timezone: "UTC", albumKey: primeiroRock.key, genre: "rock", nextGenre: null, anunciado: null, pulado: null, spotify: null, createdAt: new Date(), updatedAt: new Date(), edition: edicao(), result: null });
+    await servicoDoAmigo().view(amigo, agora);
+    expect(db.tabelas.classicDay[0]).toMatchObject({ edition: { collectionId: "1" }, result: { heard: 1, total: 3 } });
+  });
   it("não pede pra amanhã um caderno que ele deixou de fora", async () => {
     vi.useFakeTimers({ now: agora, toFake: ["Date"] });
     db.tabelas.classicDay = [{ id: "hoje", userId: amigo, dayKey: dia, slot: 0, timezone: "UTC", albumKey: primeiroRock.key, genre: "rock", nextGenre: null, edition: edicao(), result: null, spotify: null, createdAt: agora, updatedAt: agora }];

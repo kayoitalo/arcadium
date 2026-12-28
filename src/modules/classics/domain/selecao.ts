@@ -6,7 +6,7 @@ import { CLASSICS, CLASSIC_GENRES, classicByKey, type AlbumGenre, type ClassicAl
 import { daysBetween } from "./calendar";
 import { ORDEM_DO_GUIA } from "./guia";
 import { temPonte } from "./pontes";
-import type { ClassicTrack, Listen } from "./progress";
+import { artistMatches, type ClassicTrack, type Listen } from "./progress";
 
 /** Quantos dias um disco que ficou na banca espera pra ganhar a segunda chance. */
 export const REPESCAGEM_DIAS = 7;
@@ -229,15 +229,17 @@ const BONUS = /\b(bonus|demo|live|ao vivo|remix|mix|version|versão|edit|instrum
 /**
  * O disco como saiu: só o disco 1 das edições de luxo e sem as faixas-bônus
  * penduradas no fim. Faixa do meio nunca sai (uma edição que divide uma
- * faixa em duas ainda tem o disco inteiro).
+ * faixa em duas ainda tem o disco inteiro). Com os `artists` do disco, a
+ * faixa de outro artista leva o nome dele.
  */
-export function originalTracks(tracks: Array<{ trackName: string; disc: number; durationMs: number | null }>, expected: number, reissue = false, discs = 1): ClassicTrack[] {
+export function originalTracks(tracks: Array<{ trackName: string; artistName?: string; disc: number; durationMs: number | null }>, expected: number, reissue = false, discs = 1, artists: string[] = []): ClassicTrack[] {
   let kept = tracks.filter((track) => track.disc <= discs);
   if (!kept.length) kept = tracks;
   while (kept.length > expected && BONUS.test(kept[kept.length - 1].trackName.replace(/^[^([-]*/, ""))) kept = kept.slice(0, -1);
   // numa reedição ("Deluxe", "Expanded") o que passa do original é extra; no título original, só um exagero é
   if (kept.length > (reissue ? expected : expected + 2)) kept = kept.slice(0, expected);
-  return kept.map((track) => ({ name: track.trackName, durationSec: Math.round((track.durationMs ?? 240_000) / 1000) }));
+  return kept.map((track) => ({ name: track.trackName, durationSec: Math.round((track.durationMs ?? 240_000) / 1000),
+    ...(artists.length && track.artistName && !artistMatches(artists, track.artistName) ? { artist: track.artistName } : {}) }));
 }
 
 export function shiftDay(dayKey: string, delta: number) {

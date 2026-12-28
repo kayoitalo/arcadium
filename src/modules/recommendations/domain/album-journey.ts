@@ -16,7 +16,8 @@ export interface AlbumEdition { album: EditionSummary; tracks: EditionTrack[] }
 export interface AlbumEditionProvider {
   /** `anyEdition`: "Hybrid Theory (Bonus Edition)" também acha "Hybrid Theory" e a deluxe, para quem escolhe a versão. */
   searchEditions(artist: string, album: string, options?: { anyEdition?: boolean }): Promise<EditionSummary[]>;
-  lookupEdition(id: string): Promise<AlbumEdition | null>;
+  /** `soMusicas`: aceita o disco que anuncia um item a mais que não é música (vídeo, encarte digital). */
+  lookupEdition(id: string, options?: { soMusicas?: boolean }): Promise<AlbumEdition | null>;
 }
 export function catalogURL(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -54,11 +55,13 @@ export function parseEdition(value: unknown, storefront: string, fetchedAt: stri
     ...(typeof item.primaryGenreName === "string" && item.primaryGenreName.trim() ? { genre: item.primaryGenreName.trim().slice(0, 100) } : {}) });
   return summary.success ? summary.data : null;
 }
-export function parseAlbumEdition(results: unknown[], id: string, storefront: string, fetchedAt: string): AlbumEdition | null {
+export function parseAlbumEdition(results: unknown[], id: string, storefront: string, fetchedAt: string, soMusicas = false): AlbumEdition | null {
   const albums = results.map((row) => parseEdition(row, storefront, fetchedAt)).filter((row): row is EditionSummary => Boolean(row && row.collectionId === id));
   if (albums.length !== 1) return null; const album = albums[0];
-  const raw = results.filter((row) => row && typeof row === "object" && "wrapperType" in row && row.wrapperType === "track");
-  if (raw.length !== album.trackCount) return null;
+  const faixas = results.filter((row) => row && typeof row === "object" && "wrapperType" in row && row.wrapperType === "track");
+  // o The Wall da Apple anuncia 27 e manda as 26 músicas; a sequência sem buraco, logo abaixo, continua valendo
+  const raw = soMusicas ? faixas.filter((row) => (row as { kind?: unknown }).kind === "song") : faixas;
+  if (soMusicas ? !raw.length || raw.length > album.trackCount : raw.length !== album.trackCount) return null;
   const parsed = raw.map((row) => song.safeParse(row)); if (parsed.some((row) => !row.success)) return null;
   const songs = parsed.flatMap((row) => row.success ? [row.data] : []);
   if (songs.some((row) => String(row.collectionId) !== id || !sameRecordingText(row.collectionName, album.albumName))) return null;

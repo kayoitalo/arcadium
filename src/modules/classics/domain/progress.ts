@@ -1,7 +1,7 @@
 import { editionlessTitle, recordingText } from "@/lib/music/recording-match";
 
-/** Uma faixa da edição usada no dia: nome e duração em segundos. */
-export interface ClassicTrack { name: string; durationSec: number }
+/** Uma faixa da edição usada no dia: nome e duração em segundos, e o artista quando não é o do disco (numa coletânea, cada faixa tem o seu). */
+export interface ClassicTrack { name: string; durationSec: number; artist?: string }
 
 /** Uma audição do histórico: artista, faixa e quando começou (segundos UTC). */
 export interface Listen { artist: string; track: string; at: number }
@@ -61,6 +61,8 @@ export function artistMatches(expected: string[], found: string): boolean {
 
 /** O que, num subtítulo, muda a música: aí ele continua valendo pra casar. */
 const CHANGES_THE_MUSIC = /(?<![\p{L}\p{N}])(live|ao vivo|demo|acoustic|ac[uú]stic[oa]|remix|mix|instrumental|edit(?!ion)|cover|vers[aã]o|version|vivo|reprise|take|outtake|mono|part|parte|pt|movement|mvt)(?![\p{L}\p{N}])/iu;
+/** "(2022 Mix)", "- 2012 Mix/Master": a reedição remixada do disco. É a mesma faixa dele, ao contrário de um "Club Mix". */
+const MIX_DE_REEDICAO = /(?<!\d)(?:19|20)\d{2}\s+(?:stereo\s+)?mix(?:\s*\/\s*master)?\s*[)\]]?\s*$/iu;
 const SUBTITLE = /\s*(?:[([][^()[\]]*[)\]]|\s[-–—]\s+.+)\s*$/;
 
 /**
@@ -70,23 +72,26 @@ const SUBTITLE = /\s*(?:[([][^()[\]]*[)\]]|\s[-–—]\s+.+)\s*$/;
 function baseKey(title: string): string {
   const clean = editionlessTitle(title);
   const match = SUBTITLE.exec(clean);
-  if (!match || CHANGES_THE_MUSIC.test(match[0])) return titleKey(clean);
+  if (!match || (CHANGES_THE_MUSIC.test(match[0]) && !MIX_DE_REEDICAO.test(match[0]))) return titleKey(clean);
   return recordingText(clean.slice(0, match.index)) || titleKey(clean);
 }
 
 /** A faixa do disco que esta audição tocou; -1 quando não é deste disco. */
 export function trackIndex(tracks: ClassicTrack[], artists: string[], listen: { artist: string; track: string }): number {
-  if (!artistMatches(artists, listen.artist)) return -1;
+  const doDisco = artistMatches(artists, listen.artist);
+  // na Tropicália, "Baby" toca como Gal Costa, não como Vários Artistas: aí só vale a faixa que é dela
+  const serve = tracks.map((track) => doDisco || (!!track.artist && artistMatches([track.artist], listen.artist)));
+  if (!serve.includes(true)) return -1;
   const key = titleKey(listen.track);
   if (!key) return -1;
-  const keys = tracks.map((track) => titleKey(track.name));
+  const keys = tracks.map((track, index) => (serve[index] ? titleKey(track.name) : ""));
   const exact = keys.indexOf(key);
   if (exact >= 0) return exact;
   // o nome curto de um lado e o longo do outro: só quando aponta pra uma faixa só
   const base = baseKey(listen.track);
   const whole = keys.filter((other) => other === base).length === 1 ? keys.indexOf(base) : -1;
   if (whole >= 0) return whole;
-  const found = tracks.map((track, index) => (baseKey(track.name) === base || baseKey(track.name) === key ? index : -1)).filter((index) => index >= 0);
+  const found = tracks.map((track, index) => (serve[index] && (baseKey(track.name) === base || baseKey(track.name) === key) ? index : -1)).filter((index) => index >= 0);
   return found.length === 1 ? found[0] : -1;
 }
 

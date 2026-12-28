@@ -5,7 +5,7 @@ import { VISITOR_HISTORY_DELAY_MS } from "@/lib/security/visitor-policy";
 import { ItunesCatalogAdapter } from "@/modules/enrichment/infrastructure/itunes-catalog-adapter";
 import { activeHistorySource, historyProvider } from "@/modules/listening/application/history-source";
 import { loadNowPlaying } from "@/modules/listening/application/now-playing";
-import type { AlbumEditionProvider } from "@/modules/recommendations/domain/album-journey";
+import type { AlbumEdition, AlbumEditionProvider } from "@/modules/recommendations/domain/album-journey";
 import { CLASSIC_GENRES, CLASSICS, COLLECTIONS, GENRE_LABEL, classicByKey, type AlbumGenre, type ClassicAlbum, type ClassicGenre } from "../domain/catalog";
 import { chaveDoDia, dayWindow, isDayKey, longDate, windowOf, type DayWindow } from "../domain/calendar";
 import { noCaderno, originalTracks, partirAudicoes, pickAlbum, proximoDisco, proximoDiscoAntigo, semanaDe, sortear, type PickHistory } from "../domain/selecao";
@@ -14,6 +14,7 @@ import { favoritasDoDisco, limpaNotaFavorita, type Favorita } from "../domain/fa
 import { acharVoltas, fechamentos, juntarVoltas, lerVoltas, resumoVoltas, type DiscoPassado, type Fechamento, type Volta } from "../domain/voltas";
 import { pastManchete, todayHeadline } from "../domain/manchete";
 import { CONTAGEM, comFaixas, dayProgress, emptyProgress, fechouNaOrdem, recontado, resultOf, trackIndex, type ClassicTrack, type DayResult, type Listen } from "../domain/progress";
+import { edicaoApple } from "../domain/edicoes-apple";
 import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
 import { cleanReview, lerCritica, type ClassicReview, type Critica } from "../domain/review";
 import { ganchosDe } from "../domain/pontes";
@@ -66,9 +67,11 @@ const isGenre = (value: unknown): value is ClassicGenre => typeof value === "str
 
 /** Título de outro disco com o mesmo nome: remixado, ao vivo, tributo, karaokê. */
 const anoDe = (date: string | null) => (date ? Number(date.slice(0, 4)) : null);
-const OUTRO_DISCO = /\b(remix(es|ed)?|reworks?|live|ao vivo|en vivo|tribute|tributo|karaoke|instrumentals?|covers?)\b/i;
+const OUTRO_DISCO = /(?<![\p{L}])(remix(es|ed)?|reworks?|live|ao vivo|en vivo|tribute|tributo|karaoke|instrumentals?|covers?|acoustic|ac[uú]stic[oa]|drumless|screwed|chopped|playback|demos?)(?![\p{L}])/iu;
 /** Num disco ao vivo, "(Ao Vivo)" é o próprio disco; remix e tributo continuam sendo outro. */
-const OUTRO_SEM_VIVO = /\b(remix(es|ed)?|reworks?|tribute|tributo|karaoke|instrumentals?|covers?)\b/i;
+const OUTRO_SEM_VIVO = /(?<![\p{L}])(remix(es|ed)?|reworks?|tribute|tributo|karaoke|instrumentals?|covers?|acoustic|ac[uú]stic[oa]|drumless|screwed|chopped|playback|demos?)(?![\p{L}])/iu;
+/** "Revolver (2022 Mix)": o mesmo disco, remixado depois. Só na falta do original. */
+const REMIXADO = /\bmix\b/i;
 
 /** Quantas edições a mais um dia pode ter: uma, a 2ª edição. */
 const MAX_SLOT = 1;
@@ -814,36 +817,68 @@ export class ClassicsService {
     return { edition, spotify: lido?.procurado ? { albumId: lido.albumId, uri: lido.uri, url: lido.url, ouvidas: [], procurado: true } : null };
   }
 
-  /** A edição do disco na Apple: o tamanho original e o título igual primeiro; faixas-bônus no fim ficam de fora. */
+  /**
+   * A edição do disco na Apple: a conferida à mão, quando tem; senão a busca,
+   * com o tamanho original e o título igual primeiro. Faixas-bônus no fim ficam de fora.
+   */
   async resolveEdition(album: ClassicAlbum): Promise<ClassicEdition | null> {
+    const faixas = async (id: string) => {
+      const edition = await this.catalog.lookupEdition(id, { soMusicas: true });
+      // o disco que a Apple manda pela metade não vale: só o item a mais que não é música pode faltar
+      return edition && (edition.tracks.length === edition.album.trackCount || edition.tracks.length >= album.tracks) ? edition : null;
+    };
+    const daEdicao = (edition: AlbumEdition): ClassicEdition => ({
+      collectionId: edition.album.collectionId, albumName: edition.album.albumName, artistName: edition.album.artistName,
+      artworkUrl: edition.album.artworkUrl, sourceUrl: edition.album.sourceUrl, tracks: originalTracks(edition.tracks, album.tracks, !sameRecordingText(edition.album.albumName, album.title), album.discs ?? 1, [album.artist, edition.album.artistName]),
+    });
+    const conferida = edicaoApple(album.key), certa = conferida ? await faixas(conferida) : null;
+    if (certa?.tracks.length) return daEdicao(certa);
     // um single com o nome do disco ("Chega de Saudade") não é o disco
     // nem remix, ao vivo ou tributo com o mesmo nome: esses trocam as faixas do disco
     const marca = album.live ? OUTRO_SEM_VIVO : OUTRO_DISCO;
     const outro = (name: string) => marca.test(name) && !marca.test(album.title);
     const whole = (rows: Awaited<ReturnType<AlbumEditionProvider["searchEditions"]>>) => rows.filter((row) => row.trackCount >= Math.ceil(album.tracks * 0.6) && !outro(row.albumName));
     let found = whole(await this.catalog.searchEditions(album.artist, album.title, { anyEdition: true }));
-    if (!found.length && this.catalog.artistEditions) found = whole(await this.catalog.artistEditions(album.artist, album.title));
+    // a versão censurada troca as faixas por "radio edit" e às vezes tira algumas; a remixada anos depois também não é o disco que saiu
+    const segunda = (row: { explicitness?: string | null; albumName: string }) => Number(row.explicitness === "cleaned") * 2 + Number(REMIXADO.test(row.albumName) && !REMIXADO.test(album.title));
+    // sem uma edição boa na busca, vale olhar a discografia inteira
+    if (!found.some((row) => !segunda(row)) && this.catalog.artistEditions) {
+      const naDiscografia = whole(await this.catalog.artistEditions(album.artist, album.title));
+      found = [...new Map([...found, ...naDiscografia].map((row) => [row.collectionId, row])).values()];
+    }
     // o tamanho original primeiro (é o sinal mais forte da ordem de faixas do disco), depois o título escrito igual
     const ranked = [...found].sort((x, y) =>
-      Math.abs(x.trackCount - album.tracks) - Math.abs(y.trackCount - album.tracks)
+      segunda(x) - segunda(y)
+      || Math.abs(x.trackCount - album.tracks) - Math.abs(y.trackCount - album.tracks)
       // "Cartola" de 1974 e "Cartola" de 1976: o ano desempata
       || Number(anoDe(y.releaseDate) === album.year) - Number(anoDe(x.releaseDate) === album.year)
-      || Number(sameRecordingText(y.albumName, album.title)) - Number(sameRecordingText(x.albumName, album.title))
-      || (x.explicitness === "cleaned" ? 1 : 0) - (y.explicitness === "cleaned" ? 1 : 0));
+      || Number(sameRecordingText(y.albumName, album.title)) - Number(sameRecordingText(x.albumName, album.title)));
     for (const summary of ranked.slice(0, 3)) {
-      const edition = await this.catalog.lookupEdition(summary.collectionId);
+      const edition = await faixas(summary.collectionId);
       if (!edition?.tracks.length) continue;
-      // o nome engana, as faixas não: metade delas remixada é outro disco
-      if (edition.tracks.filter((track) => outro(track.trackName)).length > edition.tracks.length / 2) continue;
-      return { collectionId: edition.album.collectionId, albumName: edition.album.albumName, artistName: edition.album.artistName,
-        artworkUrl: edition.album.artworkUrl, sourceUrl: edition.album.sourceUrl, tracks: originalTracks(edition.tracks, album.tracks, !sameRecordingText(edition.album.albumName, album.title), album.discs ?? 1) };
+      // o nome engana, as faixas não: metade delas remixada é outro disco. Só as que ficam: o disco 2 de demos já saiu no corte
+      const pronta = daEdicao(edition);
+      if (pronta.tracks.filter((track) => outro(track.name)).length > pronta.tracks.length / 2) continue;
+      return pronta;
     }
     return null;
+  }
+
+  /**
+   * Um dia que passou sem as faixas (a Apple não achava o disco) ganha a edição
+   * e volta pra conta: tinha fechado em zero por não ter o que contar. O mais
+   * recente primeiro, um por visita, pra não segurar a folha na fila da Apple.
+   */
+  private async completarSemEdicao(userId: string, todayKey: string) {
+    const row = await prisma.classicDay.findFirst({ where: { userId, dayKey: { lt: todayKey }, edition: { equals: Prisma.DbNull } }, orderBy: [{ dayKey: "desc" }, { slot: "desc" }] });
+    if (!row || !editionOf(await this.ensureEdition(row))) return;
+    await prisma.classicDay.updateMany({ where: { id: row.id, albumKey: row.albumKey, NOT: { result: { equals: Prisma.DbNull } } }, data: { result: Prisma.DbNull } });
   }
 
   /** Fecha os dias que passaram: o progresso daquele dia, contado uma vez e guardado. */
   private async closePastDays(userId: string, todayKey: string) {
     if (this.visita) return;
+    await this.completarSemEdicao(userId, todayKey);
     const open = await prisma.classicDay.findMany({ where: { userId, result: { equals: Prisma.DbNull }, dayKey: { lt: todayKey } } });
     for (const row of open) {
       const edition = editionOf(row), album = classicByKey(row.albumKey);

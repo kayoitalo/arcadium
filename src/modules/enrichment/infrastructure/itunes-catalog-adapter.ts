@@ -258,10 +258,10 @@ export class ItunesCatalogAdapter implements AlbumCoverFallbackProvider {
     return [...new Map(albums.map((row) => [row.collectionId, row])).values()].slice(0, 5);
   }
 
-  async lookupEdition(id: string): Promise<AlbumEdition | null> {
+  async lookupEdition(id: string, options: { soMusicas?: boolean } = {}): Promise<AlbumEdition | null> {
     if (!/^\d{1,20}$/.test(id)) return null;
     const data = await this.editionRequest("lookup", { id, entity: "song", limit: "200" });
-    return parseAlbumEdition(data.results, id, this.storefront, data.fetchedAt);
+    return parseAlbumEdition(data.results, id, this.storefront, data.fetchedAt, options.soMusicas);
   }
 
   /** O disco no catálogo, casando artista e título; null quando não há. */
