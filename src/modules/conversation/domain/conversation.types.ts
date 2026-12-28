@@ -154,6 +154,27 @@ export type Evidence =
       previewTrack: string | null;
     }
   | {
+      /** Um disco do Clássico que voltou depois do dia dele. Esta fala é escrita aqui, não pela IA. */
+      kind: "volta";
+      lastAt: LastAt;
+      album: string;
+      artist: string;
+      /** O dia em que ele foi o disco do dia: "8 dez". */
+      saiuEm: string;
+      dias: number;
+      inteiro: boolean;
+      /** Quantas faixas dele voltaram, de quantas. */
+      faixas: number;
+      total: number;
+      /** As que mais voltaram. */
+      tracks: Array<{ track: string; plays: number }>;
+      /** As estrelas que o leitor deu, de 1 a 5. */
+      nota: number | null;
+      cover: ConversationCover;
+      previewUrl: string | null;
+      previewTrack: string | null;
+    }
+  | {
       kind: "outlier";
       artist: string;
       /** O gênero dele, que não divide palavra com nenhum dos que dominam a janela. */

@@ -3,13 +3,13 @@
 import { deadline } from "@/lib/http/deadline";
 import { privateFetch } from "@/lib/http/private-fetch";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { Aviso } from "@/components/amigo/aviso";
 import { Resposta } from "@/components/amigo/fala";
 import { Conversa } from "@/components/conversa/conversa";
 import { useFita } from "@/components/amigo/use-fita";
 import { DiaDeHoje } from "@/components/conversa/dia";
-import { ChamadaDoClassico } from "@/components/classicos/chamada";
+import { ChamadaDoClassico, useChamadaDoClassico, type Folha } from "@/components/classicos/chamada";
 import { DiscoveryRecall, useDiscoveryRecall } from "@/components/descobertas/discovery-recall";
 import type { ConversationView } from "@/modules/conversation/domain/conversation.types";
 import { useVisita } from "@/components/layout/visita";
@@ -23,12 +23,17 @@ const REQUEST_MS = 45_000;
 
 type State = { status: "loading" } | { status: "error" } | { status: "slow" } | { status: "ready"; view: ConversationView };
 
+/** O aviso dele, com o disco do dia em cima: o Clássico abre a conversa mesmo quando ela ainda não veio. */
+function Recado({ folha, ...aviso }: { folha: Folha | null } & ComponentProps<typeof Aviso>) {
+  return <><ChamadaDoClassico folha={folha} /><Aviso {...aviso} /></>;
+}
+
 /**
  * A tela inicial é a conversa. Número só aparece como prova do que ele
  * diz; o resto — espera, primeira leitura, falta de histórico, erro — é
  * ele avisando, na mesma voz.
  */
-function ConversationBody() {
+function ConversationBody({ folha }: { folha: Folha | null }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   // a retomada e as respostas do fim leem o mesmo estado da descoberta; a visita não tem descoberta, e o fim leva pro clássico
@@ -67,21 +72,21 @@ function ConversationBody() {
   }, [attempt]);
 
   if (state.status === "loading") {
-    return <Aviso waiting planta="conversa" fita={fita} later={later ?? undefined} headline="Peraí, tô ouvindo aqui." />;
+    return <Recado folha={folha} waiting planta="conversa" fita={fita} later={later ?? undefined} headline="Peraí, tô ouvindo aqui." />;
   }
 
   if (state.status === "slow") {
     return (
-      <Aviso headline="Tá demorando mais que o normal." narrative="Ainda não consegui escrever a primeira leitura. Tento de novo quando você pedir, ou na próxima vez que abrir.">
+      <Recado folha={folha} headline="Tá demorando mais que o normal." narrative="Ainda não consegui escrever a primeira leitura. Tento de novo quando você pedir, ou na próxima vez que abrir.">
         <Resposta onClick={() => { setState({ status: "loading" }); setAttempt((current) => current + 1); }}>tenta de novo</Resposta>
         <Resposta href="/history">ver tudo que tocou</Resposta>
-      </Aviso>
+      </Recado>
     );
   }
 
   if (state.status === "error") {
     return (
-      <Aviso headline="Me perdi no teu histórico." narrative="Deu erro do meu lado lendo o que você ouviu. Tenta de novo?">
+      <Recado folha={folha} headline="Me perdi no teu histórico." narrative="Deu erro do meu lado lendo o que você ouviu. Tenta de novo?">
         <Resposta
           onClick={() => {
             setState({ status: "loading" });
@@ -90,7 +95,7 @@ function ConversationBody() {
         >
           tenta de novo
         </Resposta>
-      </Aviso>
+      </Recado>
     );
   }
 
@@ -98,18 +103,18 @@ function ConversationBody() {
 
   if (!view.hasHistory) {
     return (
-      <Aviso
+      <Recado folha={folha}
         headline="Ainda não ouvi nada teu."
         narrative="Me passa teu Last.fm que eu leio tudo que você já ouviu e volto com o que reparei."
       >
         <Resposta href="/settings">conectar o Last.fm</Resposta>
-      </Aviso>
+      </Recado>
     );
   }
 
   if (view.writing) {
     return (
-      <Aviso
+      <Recado folha={folha}
         waiting
         headline="Tô escrevendo o que reparei."
         narrative="Teu histórico já tá aqui. Dá um minuto que eu já volto com a primeira."
@@ -118,15 +123,15 @@ function ConversationBody() {
   }
 
   if (view.moments.length === 0) {
-    if (view.quiet) return <Aviso headline="Os assuntos ficaram silenciados." narrative="Você pode escolher quais voltam à conversa no teu retrato.">
-      <Resposta href="/portrait">rever assuntos silenciados</Resposta><Resposta href="/discovery">seguir descobrindo</Resposta></Aviso>;
+    if (view.quiet) return <Recado folha={folha} headline="Os assuntos ficaram silenciados." narrative="Você pode escolher quais voltam à conversa no teu retrato.">
+      <Resposta href="/portrait">rever assuntos silenciados</Resposta><Resposta href="/discovery">seguir descobrindo</Resposta></Recado>;
     return (
-      <Aviso
+      <Recado folha={folha}
         headline="Nada que eu consiga provar ainda."
         narrative="Ainda não achei nada que o teu histórico confirme. Não vou te contar o que não consigo mostrar."
       >
         <Resposta href="/history">ver tudo que tocou</Resposta>
-      </Aviso>
+      </Recado>
     );
   }
 
@@ -134,7 +139,7 @@ function ConversationBody() {
     <Conversa
       moments={view.moments}
       // a data fica sempre: enquanto o histórico não vem, guarda o lugar; se ele falhar, diz e deixa tentar de novo
-      masthead={<><DiaDeHoje dia={dia} failed={settled && failed} onRetry={retry} /><ChamadaDoClassico /></>}
+      masthead={<><DiaDeHoje dia={dia} failed={settled && failed} onRetry={retry} /><ChamadaDoClassico folha={folha} /></>}
       epilogue={visita ? null : <DiscoveryRecall recall={recall} />}
       // a retomada logo acima já tem "retomar esse caminho" e "ver o que ficou pra depois":
       // no pé, só o caminho genérico quando ela não tem nada a mostrar
@@ -143,4 +148,4 @@ function ConversationBody() {
   );
 }
 
-export default function ConversaPage() { return <ConversationBody />; }
+export default function ConversaPage() { return <ConversationBody folha={useChamadaDoClassico()} />; }

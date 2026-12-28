@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { audicoesDoDia, doDiaPorArtista } from "@/modules/classics/application/escuta";
 import { previewPath } from "@/lib/music/preview-path";
 import { loadArtistGenres } from "./artist-genres";
 import { decadeDistribution, type DecadeDistribution } from "./decades";
@@ -151,6 +152,10 @@ export function activityByUtcDay(events: { playedAt: Date }[]): ActivityPoint[] 
 /** Duração assumida para uma faixa sem duração conhecida: 3min30. */
 const ESTIMATED_TRACK_MS = 210_000;
 
+/** Os artistas da janela menos as audições do disco do dia; quem só tinha elas sai. */
+const semODiaPorArtista = (groups: Array<{ rawArtistName: string; _count: { id: number } }>, doDia: Map<string, number>) =>
+  groups.map((item) => ({ ...item, _count: { id: item._count.id - (doDia.get(item.rawArtistName) ?? 0) } })).filter((item) => item._count.id > 0);
+
 export class OverviewService {
   async getOverviewData(userId: string, period: PeriodKey = "30d", referenceDate = new Date()): Promise<OverviewData> {
     const { current, previous } = getPeriodRanges(period, referenceDate);
@@ -222,9 +227,11 @@ export class OverviewService {
 
     const topAlbums = await this.loadTopAlbums(albumGroups, currentWhere);
 
+    // "o que mudou" fala de gosto: o disco do dia do Clássico sai das duas janelas. Os outros números contam tudo que tocou
+    const doDia = previous ? await audicoesDoDia(userId, previous.start, current.end) : [];
     const tasteShift = previous ? calculateTasteShift(
-      artistGroups.map((item) => ({ name: item.rawArtistName, plays: item._count.id, tags: genresByArtist.get(item.rawArtistName) ?? [] })),
-      previousArtistGroups.map((item) => ({ name: item.rawArtistName, plays: item._count.id, tags: genresByArtist.get(item.rawArtistName) ?? [] })),
+      semODiaPorArtista(artistGroups, doDiaPorArtista(doDia, current.start)).map((item) => ({ name: item.rawArtistName, plays: item._count.id, tags: genresByArtist.get(item.rawArtistName) ?? [] })),
+      semODiaPorArtista(previousArtistGroups, doDiaPorArtista(doDia, previous.start, previous.end)).map((item) => ({ name: item.rawArtistName, plays: item._count.id, tags: genresByArtist.get(item.rawArtistName) ?? [] })),
     ) : { rising: [], declining: [] };
     const firstListens = await prisma.listeningEvent.groupBy({
       by: ["rawArtistName"], where: { userId, playedAt: { lte: current.end } }, _min: { playedAt: true }, _count: { id: true },

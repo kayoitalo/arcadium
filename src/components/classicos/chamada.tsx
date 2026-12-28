@@ -8,15 +8,16 @@ import type { ClassicChamada, ClassicsView } from "@/modules/classics/applicatio
 import { guardarFolha } from "./chegada";
 import styles from "./chamada.module.css";
 
-type Folha = Pick<ClassicChamada, "artworkUrl" | "chapeu" | "h">;
+export type Folha = Pick<ClassicChamada, "artworkUrl" | "chapeu" | "h">;
 
 /**
  * Na conversa, a chamada do jornal: o disco de hoje e a manchete, um clique até
  * a banca. Primeiro a folha dobrada, que só lê o banco e chega logo; a folha
  * inteira vem atrás, com o que tocou agora, e fica guardada: a aba do Clássico
- * abre com ela. Sem jornal, nada aparece.
+ * abre com ela. Quem busca é a tela, uma vez só: a chamada fica no lugar
+ * enquanto a conversa carrega, chega ou falha.
  */
-export function ChamadaDoClassico() {
+export function useChamadaDoClassico(): Folha | null {
   const [folha, setFolha] = useState<Folha | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -37,6 +38,11 @@ export function ChamadaDoClassico() {
     });
     return () => controller.abort();
   }, []);
+  return folha;
+}
+
+/** Sem jornal, nada aparece. */
+export function ChamadaDoClassico({ folha }: { folha: Folha | null }) {
   if (!folha) return null;
   const capa = thumbProxyUrl(folha.artworkUrl);
   return (

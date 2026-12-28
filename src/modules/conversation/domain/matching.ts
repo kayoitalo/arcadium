@@ -181,7 +181,7 @@ export function observedGap(
 
 const PERIOD_ORDER: PeriodKey[] = ["1d", "7d", "30d", "1y", "all"];
 /** O que só acontece de vez em quando vem antes do que sempre existe (o topo, as épocas). */
-const KIND_ORDER: EvidenceKind[] = ["night", "binge", "loop", "debut", "comeback", "outlier", "transition", "ranking", "decades"];
+const KIND_ORDER: EvidenceKind[] = ["volta", "night", "binge", "loop", "debut", "comeback", "outlier", "transition", "ranking", "decades"];
 
 /** "22 out 2023": o dia de uma audição antiga, com o ano — numa volta, é o ano que conta. */
 export function formatDay(date: Date, timeZone = "America/Sao_Paulo"): string {

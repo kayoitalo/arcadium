@@ -76,6 +76,41 @@ export function ProvaVolta({ evidence, playing, glow = false, register }: Lit & 
   );
 }
 
+/** O disco do Clássico que voltou: quando saiu, quanto voltou, as faixas e a nota de quem ouviu. */
+export function ProvaVoltaDoClassico({ evidence, playing, glow = false, register }: Lit & { evidence: Extract<Evidence, { kind: "volta" }> }) {
+  const max = evidence.tracks[0]?.plays || 1;
+  return (
+    <div className={styles.proof}>
+      <div className={styles.solo}>
+        <Capa cover={evidence.cover} playing={playing} className={styles.soloCover} innerRef={register?.("cover")} glow={glow} />
+        <div className={own.fact}>
+          <p className={own.value}>
+            {evidence.faixas} de {evidence.total} <span>faixas de volta</span>
+          </p>
+          <p className={own.name}>{evidence.album}</p>
+          <p className={styles.who}>{evidence.artist}</p>
+          <ol className={`${styles.rows} ${own.spaced}`} data-plain="true">
+            {evidence.tracks.map((row, order) => (
+              <li key={`${row.track}-${order}`} ref={register?.(`linha:${order}`)} className={styles.row}>
+                <span className={styles.rowText}>
+                  <span className={styles.rowLabel}>{splitTrackTitle(row.track).title}</span>
+                </span>
+                <span className={styles.rowValue}>{row.plays}</span>
+                <span className={styles.rowBar}>
+                  <span style={{ width: `${(row.plays / max) * 100}%` }} />
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className={styles.quiet}>
+            disco do dia em {evidence.saiuEm}{evidence.nota ? ` · ${evidence.nota} ${evidence.nota === 1 ? "estrela" : "estrelas"}` : ""}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** A estreia: a primeira audição da vida, com a hora e a faixa por onde ele entrou. */
 export function ProvaEstreia({ evidence, playing, glow = false, register }: Lit & { evidence: Extract<Evidence, { kind: "debut" }> }) {
   return (

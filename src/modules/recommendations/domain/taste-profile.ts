@@ -2,6 +2,8 @@ import type { UserProfile as LegacyProfile } from "./legacy-scoring";
 import type { FeedbackType } from "./recommendation.types";
 import { trackFeedbackKey } from "./feedback";
 
+/** O que a pessoa disse que gosta: o ♥ do Last.fm, uma Curtida do Spotify, a favorita ou o disco bem avaliado do Clássico. */
+type DeclaredRegion = "loved" | "saved" | "classic_favorite" | "classic_album";
 export interface TasteSlice {
   artists: Array<{ name: string; plays: number; share: number; genres?: string[] }>;
   genres: Array<{ name: string; share: number }>;
@@ -9,7 +11,7 @@ export interface TasteSlice {
   totalPlays: number;
   genreCoverage: number;
 }
-export interface TrackSeed { artistName: string; trackName: string; plays: number; lastPlayedAt?: string; region: "long_term" | "recent" | "feedback" | "loved" | "saved" }
+export interface TrackSeed { artistName: string; trackName: string; plays: number; lastPlayedAt?: string; region: "long_term" | "recent" | "feedback" | DeclaredRegion }
 export interface UserProfile extends LegacyProfile {
   /** A session request, not an inferred or persisted musical preference. */
   explicitReference?: { artistName: string; trackName: string };
@@ -39,8 +41,8 @@ export function tasteSlice(
       .sort((a, b) => b.share - a.share || a.name.localeCompare(b.name)), tracks };
 }
 
-/** Uma faixa que a pessoa declarou gostar fora daqui: o ♥ do Last.fm ou uma Curtida do Spotify. */
-export interface DeclaredSeed { artistName: string; trackName: string; region?: "loved" | "saved" }
+/** Uma faixa que a pessoa declarou gostar: fora daqui ou no Clássico. */
+export interface DeclaredSeed { artistName: string; trackName: string; region?: DeclaredRegion }
 
 /** Quantas das mais recentes de cada fonte entram no rodízio. */
 const RECENT_DECLARED = 20;
@@ -51,9 +53,12 @@ const RECENT_DECLARED = 20;
  * sempre não perderem a deles. Das Curtidas, as que quase não tocaram
  * (menos de 5 vezes no histórico) vêm primeiro: as muito tocadas já estão
  * nas outras regiões. Cada dia a fila começa de um ponto diferente.
+ *
+ * O que ela amou no Clássico entra na mesma fila e abre dia sim, dia não: é o
+ * mais recente dos três, mas os outros não perdem a vez.
  */
 export function declaredSeeds(loved: Array<{ artistName: string; trackName: string }>, saved: Array<{ artistName: string; trackName: string }>,
-  plays: (artistName: string, trackName: string) => number, now = new Date()): DeclaredSeed[] {
+  plays: (artistName: string, trackName: string) => number, now = new Date(), classic: DeclaredSeed[] = []): DeclaredSeed[] {
   const day = Math.floor(now.getTime() / 86_400_000);
   const rotate = <T>(items: T[]) => {
     const pool = items.slice(0, RECENT_DECLARED);
@@ -64,7 +69,8 @@ export function declaredSeeds(loved: Array<{ artistName: string; trackName: stri
   const loud = saved.filter((track) => plays(track.artistName, track.trackName) >= 5);
   const a = rotate(loved).map((track) => ({ ...track, region: "loved" as const }));
   const b = rotate([...quiet, ...loud]).map((track) => ({ ...track, region: "saved" as const }));
-  return Array.from({ length: Math.max(a.length, b.length) }, (_, index): Array<DeclaredSeed | undefined> => [a[index], b[index]]).flat().filter((track): track is DeclaredSeed => Boolean(track));
+  const c = rotate(classic), filas: DeclaredSeed[][] = day % 2 === 0 ? [c, a, b] : [a, b, c];
+  return Array.from({ length: Math.max(a.length, b.length, c.length) }, (_, index): Array<DeclaredSeed | undefined> => filas.map((fila) => fila[index])).flat().filter((track): track is DeclaredSeed => Boolean(track));
 }
 
 /**

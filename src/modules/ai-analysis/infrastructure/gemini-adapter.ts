@@ -126,6 +126,8 @@ const GROUNDING = `
 - Os totais do período. Pode contar a escuta como algo acontecendo, mas sem inventar dia,
   horário ou número. Sequência real só existe em "transition" e "loop"; horário real, só em
   "lateNight"; dia real, só em "binge".
+- O app escolhe um disco por dia pra pessoa ouvir, e essas audições já saíram daqui: os dados são
+  só o que ela pôs pra tocar por conta própria. Então nunca diga que é tudo que ela ouviu.
 - Uma audição é uma vez que uma música tocou: 16 audições de um artista não são 16 músicas.
 - Números e nomes vêm dos dados, com a grafia exata. Números em algarismos.
 - Datas, números e história de artista ou disco só a partir de "facts". Referência famosa —

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { audicoesDoDia, doDiaPorArtista, semODia } from "@/modules/classics/application/escuta";
 import { loadArtistGenres } from "@/modules/statistics/application/artist-genres";
 import { decadeDistribution } from "@/modules/statistics/application/decades";
 import { getPeriodRanges, RACK_SIZE, type PeriodKey } from "@/modules/statistics/application/overview-service";
@@ -9,6 +10,7 @@ import {
   findDebuts,
   findLateNight,
   findOutliers,
+  cortada,
   findUnlikelyTransition,
   longestLoop,
   topTrackByArtist,
@@ -34,15 +36,24 @@ function dayLabel(day: string): string {
   return `${part("day")} ${part("month").replace(".", "")}`;
 }
 
+/**
+ * O disco do dia do Clássico fica fora: quem escolheu foi o jornal, e contado
+ * aqui ele virava gosto ("mais MPB" na semana em que saiu Clube da Esquina).
+ * As voltas a ele contam. A prova da conversa mede do mesmo jeito.
+ */
 export class ProfileBuilder {
 
   async buildProfile(userId: string, period: PeriodKey = "30d"): Promise<MusicProfileInput> {
     const { current, previous } = getPeriodRanges(period);
+    const doDia = await audicoesDoDia(userId, period === "all" ? undefined : previous?.start ?? current.start, current.end);
+    const livre = semODia(doDia);
 
-    const currentWhere =
+    /** Tudo que tocou na janela, com o disco do dia: só pra saber o que veio logo depois do quê. */
+    const tudoWhere =
       period === "all"
         ? { userId }
         : { userId, playedAt: { gte: current.start, lte: current.end } };
+    const currentWhere = { ...tudoWhere, ...livre };
 
     const totalPlays = await prisma.listeningEvent.count({ where: currentWhere });
 
@@ -75,14 +86,14 @@ export class ProfileBuilder {
     if (previous && period !== "all") {
       const prevGrouped = await prisma.listeningEvent.groupBy({
         by: ["rawArtistName"],
-        where: { userId, playedAt: { gte: previous.start, lt: previous.end } },
+        where: { userId, ...livre, playedAt: { gte: previous.start, lt: previous.end } },
         _count: { id: true },
       });
       for (const item of prevGrouped) {
         previousArtistPlays.set(item.rawArtistName, item._count.id);
       }
       previousTotal = await prisma.listeningEvent.count({
-        where: { userId, playedAt: { gte: previous.start, lt: previous.end } },
+        where: { userId, ...livre, playedAt: { gte: previous.start, lt: previous.end } },
       });
     }
 
@@ -140,9 +151,13 @@ export class ProfileBuilder {
       const firstListens = await prisma.listeningEvent.groupBy({
         by: ["rawArtistName"], where: { userId }, _min: { playedAt: true }, _count: { id: true },
       });
+      // quem chegou pelo disco do dia não é estreia: não foi a pessoa que foi atrás
+      const escolhidos = new Set(artistPlays.map((item) => item.rawArtistName));
+      const chegadas = new Set(doDia.map((play) => `${play.artist}|${play.at.getTime()}`));
       for (const firstListen of firstListens) {
+        if (firstListen._min.playedAt && chegadas.has(`${firstListen.rawArtistName}|${firstListen._min.playedAt.getTime()}`)) continue;
         if (firstListen._min.playedAt) firstEver.set(firstListen.rawArtistName, firstListen._min.playedAt);
-        if (firstListen._min.playedAt && firstListen._min.playedAt >= current.start && firstListen._min.playedAt <= current.end) {
+        if (escolhidos.has(firstListen.rawArtistName) && firstListen._min.playedAt && firstListen._min.playedAt >= current.start && firstListen._min.playedAt <= current.end) {
           newArtists++;
           const currentArtist = topArtistsGrouped.find((item) => item.rawArtistName === firstListen.rawArtistName);
           newArtistPlays += currentArtist?._count.id ?? 0;
@@ -185,11 +200,14 @@ export class ProfileBuilder {
       .map((row) => ({ album: row.rawAlbumName as string, artist: row.rawArtistName as string, plays: row._count.id as number }));
 
     // em ordem cronológica: serve às décadas e à faixa que tocou em sequência
-    const periodEvents = await prisma.listeningEvent.findMany({
-      where: currentWhere,
-      select: { rawArtistName: true, rawTrackName: true, playedAt: true, album: { select: { releaseYear: true } } },
+    const allEvents = await prisma.listeningEvent.findMany({
+      where: tudoWhere,
+      select: { id: true, rawArtistName: true, rawTrackName: true, playedAt: true, album: { select: { releaseYear: true } } },
       orderBy: { playedAt: "asc" },
     });
+
+    const foraDaConta = new Set(doDia.map((play) => play.id));
+    const periodEvents = allEvents.filter((event) => !foraDaConta.has(event.id));
 
     const decades = decadeDistribution(periodEvents.map((event) => event.album?.releaseYear));
     const eras = decades.coverage >= MIN_ERA_COVERAGE
@@ -199,7 +217,8 @@ export class ProfileBuilder {
           .map((item) => ({ decade: `${item.decade}s`, share: Number((item.share / 100).toFixed(3)) }))
       : [];
 
-    const orderedPlays = periodEvents.map((event) => ({ artist: event.rawArtistName, track: event.rawTrackName }));
+    // onde tocou o disco do dia fica um vazio: sem ele, duas músicas que o disco separava pareceriam seguidas
+    const orderedPlays = allEvents.map((event) => (foraDaConta.has(event.id) ? { artist: null, track: null } : { artist: event.rawArtistName, track: event.rawTrackName }));
     const loop = longestLoop(orderedPlays);
     const transition = findUnlikelyTransition(
       orderedPlays,
@@ -224,7 +243,8 @@ export class ProfileBuilder {
         .filter((event) => event.rawArtistName && event.rawTrackName)
         .map((event) => ({ artist: event.rawArtistName, track: event.rawTrackName, playedAt: event.playedAt }));
       const session = findLateNight(timed, timeZone);
-      if (session) {
+      // com o disco do dia no meio, "seguidas" seria mentira
+      if (session && !cortada(timed[session.start].playedAt, timed[session.start + session.plays - 1].playedAt, doDia)) {
         lateNight = {
           plays: session.plays,
           from: session.from,
@@ -285,8 +305,10 @@ export class ProfileBuilder {
       for (const row of lastBefore) {
         if (row._max?.playedAt) lastSeen.set(row.rawArtistName, new Date(row._max.playedAt));
       }
+      // quem reapareceu pelo disco do dia não voltou sozinho
+      const trazidos = doDiaPorArtista(doDia, current.start);
       comebacks = findComebacks(
-        artistPlays.map((item) => ({ name: item.rawArtistName, plays: item._count.id })),
+        artistPlays.filter((item) => !trazidos.has(item.rawArtistName)).map((item) => ({ name: item.rawArtistName, plays: item._count.id })),
         lastSeen,
         current.start,
         { minGapDays: COMEBACK_GAP_DAYS },

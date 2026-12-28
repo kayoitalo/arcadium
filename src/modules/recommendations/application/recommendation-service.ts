@@ -2,6 +2,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { audicoesDoDia, faixasAmadas, semODia } from "@/modules/classics/application/escuta";
 import { filterGenreTags } from "@/modules/enrichment/domain/genre-tags";
 import { scoreAndRank, RANKING_VERSION, type UserProfile } from "../domain/scoring";
 import { scoreAndRank as legacyScoreAndRank } from "../domain/legacy-scoring";
@@ -408,11 +409,15 @@ export class RecommendationService {
     const reference = new Date();
     const days = period === "7d" ? 7 : period === "1y" ? 365 : 30;
     const recentWhere = { userId, playedAt: { gte: new Date(reference.getTime() - days * 86_400_000) } };
-    const [longArtists, recentArtists, longTracks, recentTracks, feedback, loved, saved] = await Promise.all([
-      prisma.listeningEvent.groupBy({ by: ["rawArtistName"], where: { userId }, _count: { id: true }, orderBy: { _count: { id: "desc" } } }),
-      prisma.listeningEvent.groupBy({ by: ["rawArtistName"], where: recentWhere, _count: { id: true }, orderBy: { _count: { id: "desc" } } }),
-      prisma.listeningEvent.groupBy({ by: ["rawArtistName", "rawTrackName"], where: { userId }, _count: { id: true }, _max: { playedAt: true }, orderBy: { _count: { id: "desc" } } }),
-      prisma.listeningEvent.groupBy({ by: ["rawArtistName", "rawTrackName"], where: recentWhere, _count: { id: true }, _max: { playedAt: true }, orderBy: { _count: { id: "desc" } } }),
+    // o disco do dia do Clássico não é gosto, é sugestão do jornal: conta como conhecido, mas não puxa indicação. Sai das quatro contas
+    const [doDia, amadas] = await Promise.all([audicoesDoDia(userId, undefined, reference), faixasAmadas(userId, reference)]);
+    const livre = semODia(doDia), livreRecente = { ...recentWhere, ...livre };
+    const [conhecidas, longArtists, recentArtists, longTracks, recentTracks, feedback, loved, saved] = await Promise.all([
+      doDia.length ? prisma.listeningEvent.groupBy({ by: ["rawArtistName", "rawTrackName"], where: { userId, id: { in: doDia.map((play) => play.id) } } }) : [],
+      prisma.listeningEvent.groupBy({ by: ["rawArtistName"], where: { userId, ...livre }, _count: { id: true }, orderBy: { _count: { id: "desc" } } }),
+      prisma.listeningEvent.groupBy({ by: ["rawArtistName"], where: livreRecente, _count: { id: true }, orderBy: { _count: { id: "desc" } } }),
+      prisma.listeningEvent.groupBy({ by: ["rawArtistName", "rawTrackName"], where: { userId, ...livre }, _count: { id: true }, _max: { playedAt: true }, orderBy: { _count: { id: "desc" } } }),
+      prisma.listeningEvent.groupBy({ by: ["rawArtistName", "rawTrackName"], where: livreRecente, _count: { id: true }, _max: { playedAt: true }, orderBy: { _count: { id: "desc" } } }),
       prisma.recommendationFeedback.findMany({ where: { userId }, include: { item: { select: { artistName: true, trackName: true } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
       // o ♥ do Last.fm: sem ele (ou sem conta), o Descobrir parte só do resto
       loadLovedTracks(userId).catch(() => []),
@@ -422,7 +427,7 @@ export class RecommendationService {
     const trackPlays = new Map(longTracks.map((track) => [trackFeedbackKey(track.rawArtistName, track.rawTrackName), track._count.id]));
     const feedbackMap = new Map<string, FeedbackType>();
     const likedTracks: Array<{ artistName: string; trackName: string }> = [];
-    const knownTrackKeys = new Set(longTracks.map((track) => track.rawArtistName.toLowerCase() + "|" + track.rawTrackName.toLowerCase()));
+    const knownTrackKeys = new Set([...longTracks, ...conhecidas].map((track) => track.rawArtistName.toLowerCase() + "|" + track.rawTrackName.toLowerCase()));
     for (const [key, state] of effectiveTrackFeedback(feedback)) {
       if (state.preference) feedbackMap.set(key, state.preference.type as FeedbackType);
       if (state.preference?.type === "LIKED") likedTracks.push(state.preference.item);
@@ -447,10 +452,10 @@ export class RecommendationService {
     for (const [slice, weight] of [[longTerm, PROFILE_WEIGHTS.longTerm], [recent, PROFILE_WEIGHTS.recent]] as const) for (const genre of slice.genres) genreBlend.set(genre.name, (genreBlend.get(genre.name) ?? 0) + weight * genre.share);
     return { topArtistNames: [...blend].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).slice(0, 20).map(([name]) => name),
       topGenres: [...genreBlend].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).slice(0,10).map(([name]) => name),
-      knownArtistNames: new Set(longArtists.map((row) => row.rawArtistName.toLowerCase())), knownTrackKeys, feedbackMap,
+      knownArtistNames: new Set([...longArtists, ...conhecidas].map((row) => row.rawArtistName.toLowerCase())), knownTrackKeys, feedbackMap,
       totalPlays: longTerm.totalPlays, uniqueArtists: longArtists.length, longTerm, recent, likedTracks,
       trackSeeds: representativeTracks(longTerm, recent, likedTracks, feedbackMap, 4,
-        declaredSeeds(loved, saved, (artist, track) => trackPlays.get(trackFeedbackKey(artist, track)) ?? 0, reference)), referenceTime: reference.toISOString() };
+        declaredSeeds(loved, saved, (artist, track) => trackPlays.get(trackFeedbackKey(artist, track)) ?? 0, reference, amadas)), referenceTime: reference.toISOString() };
   }
 
   private async generateCandidates(userId: string, profile: UserProfile, mode: RecommendationMode, dials: DiscoveryDials): Promise<RawCandidate[]> {

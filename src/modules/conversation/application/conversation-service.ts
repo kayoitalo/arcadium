@@ -2,13 +2,15 @@ import { prisma } from "@/lib/db/prisma";
 import { previewPath } from "@/lib/music/preview-path";
 import { formatGenre } from "@/lib/format/genre";
 import { AIAnalysisService } from "@/modules/ai-analysis/application/ai-analysis-service";
-import { describeGap, findBinge, findLateNight, findOutliers, localClock } from "@/modules/ai-analysis/application/listening-signals";
+import { cortada, describeGap, findBinge, findLateNight, findOutliers, localClock } from "@/modules/ai-analysis/application/listening-signals";
 import type { ProfileNarrative } from "@/modules/ai-analysis/domain/ai-analysis.types";
+import { audicoesDoDia, semODia, voltaDaSemana, type AudicaoDoDia } from "@/modules/classics/application/escuta";
 import { ItunesPreviewAdapter } from "@/modules/recommendations/infrastructure/itunes-preview-adapter";
 import { fallbackCover } from "./cover-fallback";
 import { loadArtistGenres } from "@/modules/statistics/application/artist-genres";
 import { decadeDistribution } from "@/modules/statistics/application/decades";
 import { getPeriodRanges, type PeriodKey } from "@/modules/statistics/application/overview-service";
+import { momentoDaVolta } from "../domain/volta";
 import { countsNewArtists, rankedUnit, unitsAgree } from "@/modules/conversation/domain/fact-check";
 import type {
   ConversationCover,
@@ -31,6 +33,7 @@ import {
   formatWhen,
   loopRun,
   mentions,
+  normalize,
   observedGap,
   pickTransition,
   selectMoments,
@@ -103,10 +106,12 @@ interface Candidate {
  * Tudo que uma visita consulta sobre um período fica aqui, para não repetir
  * consulta. A janela é a que a leitura viu: termina quando o pacote foi
  * escrito, não agora. Senão o "41%" dele vira "39,2%" na prova só porque a
- * semana andou.
+ * semana andou. O disco do dia do Clássico fica fora, como nos fatos que a
+ * leitura recebeu.
  */
+interface PlayedEvent { id: string; artist: string; track: string; playedAt: Date; albumId: string | null; trackId: string | null }
 class PeriodData {
-  private events?: Promise<Array<{ artist: string; track: string; playedAt: Date; albumId: string | null; trackId: string | null }>>;
+  private events?: Promise<PlayedEvent[]>;
   private tops = new Map<string, Promise<RankRow[]>>();
   private everyone?: Promise<Array<{ name: string; plays: number }>>;
 
@@ -114,9 +119,15 @@ class PeriodData {
     readonly userId: string,
     readonly period: PeriodKey,
     readonly asOf: Date,
+    readonly doDia: AudicaoDoDia[],
   ) {}
 
   get where() {
+    return { ...this.tudo, ...semODia(this.doDia) };
+  }
+
+  /** Com o disco do dia: só pra saber o que veio logo depois do quê. */
+  private get tudo() {
     const { current } = getPeriodRanges(this.period, this.asOf);
     return this.period === "all"
       ? { userId: this.userId, playedAt: { lte: current.end } }
@@ -127,15 +138,28 @@ class PeriodData {
     return getPeriodRanges(this.period, this.asOf).current.start;
   }
 
-  orderedEvents() {
+  /** As audições em ordem, sem o disco do dia. */
+  async orderedEvents() {
+    const fora = new Set(this.doDia.map((play) => play.id));
+    return (await this.allEvents()).filter((event) => !fora.has(event.id));
+  }
+
+  /** As mesmas, com um vazio onde tocou o disco do dia: sem ele, duas músicas que o disco separava pareceriam seguidas. */
+  async sequence() {
+    const fora = new Set(this.doDia.map((play) => play.id));
+    return (await this.allEvents()).map((event) => (fora.has(event.id) ? { ...event, artist: "", track: `#${event.id}` } : event));
+  }
+
+  private allEvents() {
     this.events ??= prisma.listeningEvent
       .findMany({
-        where: this.where,
+        where: this.tudo,
         orderBy: { playedAt: "asc" },
-        select: { rawArtistName: true, rawTrackName: true, playedAt: true, albumId: true, trackId: true },
+        select: { id: true, rawArtistName: true, rawTrackName: true, playedAt: true, albumId: true, trackId: true },
       })
       .then((rows) =>
         rows.map((row) => ({
+          id: row.id,
           artist: row.rawArtistName,
           track: row.rawTrackName,
           playedAt: row.playedAt,
@@ -257,10 +281,10 @@ async function mediaFor(data: PeriodData, artist: string, track: string | null) 
 
 /** A faixa que tocou várias vezes seguidas: a sequência de verdade, com a hora de cada vez. */
 async function loopEvidence(data: PeriodData, reading: ProfileNarrative, timeZone: string): Promise<Evidence | null> {
-  const events = await data.orderedEvents();
-  const run = loopRun(events);
+  const [events, sequence] = await Promise.all([data.orderedEvents(), data.sequence()]);
+  const run = loopRun(sequence);
   if (!run) return null;
-  const { artist, track } = events[run.start];
+  const { artist, track } = sequence[run.start];
   const text = textOf(reading);
   if (!mentions(text, track) && !mentions(text, artist)) return null;
 
@@ -272,11 +296,11 @@ async function loopEvidence(data: PeriodData, reading: ProfileNarrative, timeZon
   const media = await mediaFor(data, artist, track);
   return {
     kind: "loop",
-    lastAt: events[run.start + run.times - 1].playedAt.toISOString(),
+    lastAt: sequence[run.start + run.times - 1].playedAt.toISOString(),
     artist,
     track,
     times: run.times,
-    plays: events.slice(run.start, run.start + run.times).map((event) => formatWhen(event.playedAt, timeZone)),
+    plays: sequence.slice(run.start, run.start + run.times).map((event) => formatWhen(event.playedAt, timeZone)),
     cover: media.cover,
     previewUrl: media.previewUrl,
   };
@@ -308,7 +332,8 @@ async function comebackEvidence(
       orderBy: { playedAt: "asc" },
       select: { playedAt: true },
     });
-    if (!first) continue;
+    // o disco do dia trouxe antes: o sumiço acabou nele, e não foi volta da pessoa
+    if (!first || data.doDia.some((play) => play.artist === artist.name && play.at >= data.start && play.at < first.playedAt)) continue;
 
     const total = await data.total();
     if (!claimsAgree(claimedCounts(text), [artist.plays, total])) return null;
@@ -338,9 +363,10 @@ async function debutEvidence(data: PeriodData, reading: ProfileNarrative, timeZo
     const first = await prisma.listeningEvent.findFirst({
       where: { userId: data.userId, rawArtistName: artist.name },
       orderBy: { playedAt: "asc" },
-      select: { playedAt: true, rawTrackName: true },
+      select: { id: true, playedAt: true, rawTrackName: true },
     });
-    if (!first || first.playedAt < data.start) continue;
+    // quem chegou pelo disco do dia não é estreia
+    if (!first || first.playedAt < data.start || data.doDia.some((play) => play.id === first.id)) continue;
 
     const total = await data.total();
     if (!claimsAgree(claimedCounts(text), [artist.plays, total])) return null;
@@ -364,7 +390,7 @@ async function nightEvidence(data: PeriodData, reading: ProfileNarrative, timeZo
   if (!DAILY.includes(data.period)) return null;
   const events = await data.orderedEvents();
   const session = findLateNight(events, timeZone);
-  if (!session) return null;
+  if (!session || cortada(events[session.start].playedAt, events[session.start + session.plays - 1].playedAt, data.doDia)) return null;
   const text = textOf(reading);
   if (!claimsAgree(claimedCounts(text), [session.plays, events.length])) return null;
   // porcentagem não se prova com uma lista de horas
@@ -449,7 +475,7 @@ async function outlierEvidence(data: PeriodData, reading: ProfileNarrative): Pro
 }
 
 async function transitionEvidence(data: PeriodData, reading: ProfileNarrative, timeZone: string): Promise<Evidence | null> {
-  const events = await data.orderedEvents();
+  const events = await data.sequence();
   const at = pickTransition(events, textOf(reading));
   if (at < 0) return null;
   // porcentagem não se prova com um salto entre duas faixas
@@ -487,7 +513,7 @@ async function transitionEvidence(data: PeriodData, reading: ProfileNarrative, t
     to,
     // pelo minuto do relógio, como a tela mostra: de 22:38 para 22:43 são 5 min, não 4 e meio arredondados
     gapMinutes: Math.max(0, minuteOf(pair[1].playedAt) - minuteOf(pair[0].playedAt)),
-    context: { before: events.slice(Math.max(0, at - 2), at).map(step), after: events.slice(at + 2, at + 4).map(step) },
+    context: { before: events.slice(Math.max(0, at - 2), at).filter((event) => event.artist).map(step), after: events.slice(at + 2, at + 4).filter((event) => event.artist).map(step) },
   };
 }
 
@@ -690,7 +716,9 @@ async function evidenceFor(
   timeZone: string,
   monthly: () => Promise<Map<string, number>>,
 ): Promise<Candidate | null> {
+  // a volta não é prova de leitura da IA: ela já nasce com a dela
   const resolvers: Record<EvidenceKind, () => Promise<Evidence | null>> = {
+    volta: async () => null,
     transition: () => transitionEvidence(data, reading, timeZone),
     ranking: () => rankingEvidence(data, reading),
     decades: () => decadesEvidence(data, reading),
@@ -753,21 +781,33 @@ export class ConversationService {
     const stamp = packs.map(({ pack }) => pack?.view.builtAt ?? "-").join("|");
     const cacheKey = `${userId}:${scope}:${stamp}`;
     const cached = cache.get(cacheKey);
+    const agora = new Date();
     if (cached && Date.now() - cached.at < CACHE_MS) return { view: cached.value, refresh };
 
     let monthlyCache: Promise<Map<string, number>> | null = null;
     const monthly = () => (monthlyCache ??= monthlyPlays(userId));
 
+    const lidos = packs.flatMap(({ period, pack }) => (pack?.view.source === "ai" ? [{ period, readings: pack.view.readings, asOf: pack.view.builtAt ? new Date(pack.view.builtAt) : agora }] : []));
+    // o disco do dia de toda a janela das leituras sai de uma vez; em "tudo", desde o começo
+    const desde = lidos.map(({ period, asOf }) => (period === "all" ? new Date(0) : getPeriodRanges(period, asOf).current.start)).sort((a, b) => a.getTime() - b.getTime())[0];
+    const [doDia, volta] = await Promise.all([
+      desde ? audicoesDoDia(userId, desde, agora) : [],
+      // só na conversa do dia: a volta é da semana. Sem ela, a conversa segue
+      scope === "recent" ? voltaDaSemana(userId, agora).catch(() => null) : null,
+    ]);
+
     // cada leitura procura a prova dela sem esperar as outras; a ordem continua a dos pacotes, que é a que decide quem entra
-    const candidates = (await Promise.all(packs.flatMap(({ period, pack }) => {
-      if (!pack || pack.view.source !== "ai") return [];
-      const data = new PeriodData(userId, period, pack.view.builtAt ? new Date(pack.view.builtAt) : new Date());
-      return pack.view.readings.map(async (reading) => ((await comebacksHold(data, reading, monthly)) ? evidenceFor(data, reading, timeZone, monthly) : null));
+    const candidates = (await Promise.all(lidos.flatMap(({ period, readings, asOf }) => {
+      const data = new PeriodData(userId, period, asOf, doDia);
+      return readings.map(async (reading) => ((await comebacksHold(data, reading, monthly)) ? evidenceFor(data, reading, timeZone, monthly) : null));
     }))).filter((candidate): candidate is Candidate => candidate !== null);
 
     // uma forma e um artista por conversa: cada janela escreveu o seu pacote sem saber das outras
-    const pool = candidates.map((candidate) => ({ ...candidate, form: candidate.reading.form, subjects: subjectsOf(candidate.evidence) }));
-    const moments: ConversationMoment[] = selectMoments(pool, { perPeriod: PER_PERIOD }).map(({ period, reading, evidence }) => ({
+    const daVolta = volta ? momentoDaVolta(volta, windowLabel("7d", null), volta.trackId ? previewPath(volta.trackId) : null) : null;
+    const pool = candidates.map((candidate) => ({ ...candidate, form: candidate.reading.form, subjects: subjectsOf(candidate.evidence) }))
+      // a volta já fala desse artista
+      .filter(({ subjects }) => !volta || !subjects.some((name) => normalize(name) === normalize(volta.artist)));
+    const escritos: ConversationMoment[] = selectMoments(pool, { perPeriod: PER_PERIOD }).map(({ period, reading, evidence }) => ({
       key: `${period}:${reading.headline}`,
       period,
       window: windowLabel(period, first.playedAt, timeZone),
@@ -777,6 +817,8 @@ export class ConversationService {
       closing: reading.playfulClosing ?? null,
       evidence,
     }));
+
+    const moments = daVolta ? [daVolta, ...escritos] : escritos;
 
     const view: ConversationView = {
       moments,

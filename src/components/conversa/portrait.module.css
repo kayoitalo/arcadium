@@ -59,6 +59,14 @@
 .posterCopy > .note { grid-column:2; grid-row:4; }
 .annotation { grid-column:2; grid-row:5; font-size:14px; line-height:1.7; color:var(--tinta-2); margin:0; }
 .follow { grid-column:2; grid-row:6; justify-self:start; align-self:flex-start; display:inline-flex; align-items:center; border-bottom:1px solid var(--fio-2); overflow-wrap:anywhere; }
+/* o que o leitor deixou no Clássico sobre o nome: os discos, as estrelas e as favoritas */
+.classico { display:grid; gap:8px; min-width:0; padding-top:14px; border-top:1px solid var(--fio-2); }
+.classico p { margin:0; font-size:12px; color:var(--tinta-3); }
+.classico ul { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.classico li { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; overflow-wrap:anywhere; }
+.classico a { font-size:17px; font-variation-settings:"wdth" 82,"wght" 700; }
+.classico span { color:var(--marca); letter-spacing:.08em; font-size:13px; }
+.classico small { flex-basis:100%; font-size:13px; line-height:1.5; color:var(--tinta-2); }
 .comparison { grid-column:2; grid-row:3; display:grid; gap:18px; }
 .comparison div { display:grid; grid-template-columns:1fr auto; gap:9px; border-bottom:1px solid var(--fio-2); }
 .comparison span { color:var(--tinta-3); font-size:12px; align-self:end; }
@@ -82,6 +90,7 @@
   .tallyLine { order:5; }
   .posterCopy > .note { order:5; }
   .annotation { order:6; }
+  .classico { order:6; }
   .follow { order:7; }
 }
 @media(prefers-reduced-motion:reduce) { .artistMark,.photoSpace > img { transition:none; } }

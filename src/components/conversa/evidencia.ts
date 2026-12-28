@@ -33,6 +33,7 @@ export function marksOf(evidence: Evidence | null | undefined): string[] | undef
     return [row.label, row.sub].filter(Boolean);
   }
   if (evidence.kind === "loop") return [evidence.track, evidence.artist];
+  if (evidence.kind === "volta") return [evidence.album, evidence.artist];
   if (evidence.kind === "night") return evidence.steps.flatMap((step) => [step.track, step.artist]);
   if (evidence.kind !== "decades") return [evidence.artist];
   return evidence.focus.flatMap((decade) => [decadeLabel(decade), `${decade}s`]);
@@ -66,12 +67,14 @@ export function claimsOf(evidence: Evidence | null | undefined): Array<Claim & {
   const rows: Array<[string, string]> =
     evidence.kind === "night" ? evidence.steps.map((step, order) => [step.track, `linha:${order}`])
     : evidence.kind === "binge" ? evidence.tracks.map((row, order) => [row.track, `linha:${order}`])
+    : evidence.kind === "volta" ? evidence.tracks.map((row, order) => [row.track, `linha:${order}`])
     : evidence.kind === "outlier" ? [[evidence.genre, "fora"]]
     : [];
   const names =
     evidence.kind === "loop" ? [evidence.track, evidence.artist]
     : evidence.kind === "night" ? evidence.steps.map((step) => step.artist)
     : evidence.kind === "debut" ? [evidence.artist, evidence.firstTrack]
+    : evidence.kind === "volta" ? [evidence.album, evidence.artist]
     : [evidence.artist];
   const seen = new Set<string>();
   return [...rows, ...names.map((name): [string, string] => [name, "cover"])]

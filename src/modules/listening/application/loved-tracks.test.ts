@@ -56,6 +56,12 @@ describe("declaredSeeds", () => {
     const seeds = declaredSeeds(list("L", 2), list("S", 3), none, new Date(0));
     expect(seeds.map((seed) => seed.region)).toEqual(["loved", "saved", "loved", "saved", "saved"]);
   });
+  it("o que a pessoa amou no Clássico entra na fila e abre dia sim, dia não", () => {
+    const classic = [{ artistName: "C", trackName: "Cais", region: "classic_favorite" as const }];
+    const regioes = (dia: number) => declaredSeeds(list("L", 1), list("S", 1), none, new Date(dia * 86_400_000), classic).map((seed) => seed.region);
+    expect(regioes(0)).toEqual(["classic_favorite", "loved", "saved"]);
+    expect(regioes(1)).toEqual(["loved", "saved", "classic_favorite"]);
+  });
   it("puts Curtidas that barely played ahead of the ones already in heavy rotation", () => {
     const saved = [{ artistName: "Muito", trackName: "Tocada" }, { artistName: "Quase", trackName: "Nunca" }];
     const seeds = declaredSeeds([], saved, (artist) => (artist === "Muito" ? 80 : 1), new Date(0));

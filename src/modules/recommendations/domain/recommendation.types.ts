@@ -101,7 +101,7 @@ export interface RecommendationEvidence {
   source: "lastfm" | "catalog" | "history";
   seedArtist?: string;
   seedTrack?: string;
-  region?: "long_term" | "recent" | "feedback" | "loved" | "saved";
+  region?: "long_term" | "recent" | "feedback" | "loved" | "saved" | "classic_favorite" | "classic_album";
   rank?: number;
   rawMatch?: number;
   genre?: string;
