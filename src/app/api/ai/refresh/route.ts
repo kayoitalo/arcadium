@@ -10,15 +10,15 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 180;
 
 /**
- * Chamada pelo cron logo depois do sync de hora em hora: renova o pacote
- * de textos que mais precisar — um por execução, no ritmo de cada período.
+ * O botão dos ajustes: renova o pacote de textos que mais precisar, um por
+ * execução, no ritmo de cada período. De hora em hora, é a /api/rotina/escuta.
  */
 export async function POST(request: Request) {
-  const access = await authorizeApi(request, true);
+  const access = await authorizeApi(request);
   if (access.response) return access.response;
   if (!manualAiAllowed()) return fail("Geração manual de IA não habilitada nesta preview.", 403);
   try {
-    // o cron não tem pressa: o pacote vai pelo modo em lote, pela metade do preço (AI_BATCH=off volta pra chamada direta)
+    // sem pressa: o pacote vai pelo modo em lote, pela metade do preço (AI_BATCH=off volta pra chamada direta)
     const report = await new AIAnalysisService().refreshStalest(access.userId, { batch: process.env.AI_BATCH !== "off" });
     logAi("ai.refresh_run", { report });
     return json({ report });

@@ -11,6 +11,9 @@ import { ItunesCatalogAdapter, type CatalogTrack } from "../infrastructure/itune
 import { compatibleRecording } from "@/lib/music/recording-match";
 import type { AlbumCoverFallbackProvider, CoverArtResult } from "../domain/cover-art-provider.interface";
 
+/** O MusicBrainz sem responder tantas vezes seguidas está fora do ar: insistir só gastaria o tempo da rodada, até a Vercel cortar tudo. */
+const QUEDAS_SEGUIDAS = 2;
+
 /** Um álbum que nenhuma fonte achou volta para a fila depois deste prazo. */
 const COVER_RETRY_DAYS = 30;
 
@@ -121,7 +124,8 @@ export class EnrichmentService {
     };
   }
 
-  async enrichUnresolvedArtists(userId: string, batchSize = 5): Promise<EnrichmentSummary> {
+  /** `ate`: a hora em que o lote para de começar itens novos; o que sobrar continua na fila. */
+  async enrichUnresolvedArtists(userId: string, batchSize = 5, ate = Infinity): Promise<EnrichmentSummary> {
     const recentArtistIds = await this.getRecentEntityIds(userId, "artistId", batchSize * 5);
     const recentUnresolved = recentArtistIds.length ? await prisma.artist.findMany({
       where: { id: { in: recentArtistIds }, ...this.pendingStatusFilter() },
@@ -147,11 +151,14 @@ export class EnrichmentService {
       details: [],
     };
 
+    let quedas = 0;
     for (const artist of unresolvedArtists) {
+      if (Date.now() >= ate || quedas >= QUEDAS_SEGUIDAS) break;
       summary.totalProcessed++;
 
       try {
         const enriched = await this.adapter.searchArtist(artist.name, artist.mbid);
+        quedas = 0;
 
         if (enriched) {
           await prisma.artist.update({
@@ -207,6 +214,7 @@ export class EnrichmentService {
         if (isProviderUnavailable(error)) {
           // não conseguimos perguntar — o artista continua na fila
           console.warn(`[EnrichmentService] Provedor fora do ar em "${artist.name}"; será tentado de novo.`);
+          quedas++;
           summary.skipped++;
           summary.details.push({ name: artist.name, status: "SKIPPED" });
           continue;
@@ -218,14 +226,15 @@ export class EnrichmentService {
       }
     }
 
-    await this.enrichMissingReleaseGroups(userId, batchSize);
-    const coverSummary = await this.enrichMissingAlbumCovers(userId, batchSize);
+    // sem MusicBrainz, os discos esperam a próxima rodada; as capas têm outras fontes e seguem
+    if (quedas < QUEDAS_SEGUIDAS) await this.enrichMissingReleaseGroups(userId, batchSize, ate);
+    const coverSummary = await this.enrichMissingAlbumCovers(userId, batchSize, ate);
     summary.coversResolved = coverSummary.resolved;
     summary.coversMissing = coverSummary.missing;
     return summary;
   }
 
-  async enrichMissingReleaseGroups(userId: string, batchSize = 10): Promise<{ processed: number; resolved: number }> {
+  async enrichMissingReleaseGroups(userId: string, batchSize = 10, ate = Infinity): Promise<{ processed: number; resolved: number }> {
     const recentAlbumIds = await this.getRecentEntityIds(userId, "albumId", batchSize * 5);
     const recentAlbums = recentAlbumIds.length ? await prisma.album.findMany({
       where: { id: { in: recentAlbumIds }, releaseGroupFetchedAt: null, artist: { mbid: { not: null }, metadataStatus: { not: "IDENTITY_REVIEW" } } },
@@ -242,10 +251,22 @@ export class EnrichmentService {
       });
       albums.push(...fallback);
     }
-    let resolved = 0;
+    let resolved = 0, processed = 0, quedas = 0;
 
     for (const album of albums) {
-      const metadata = await this.adapter.searchAlbum(album.name, album.artist.mbid!);
+      if (Date.now() >= ate || quedas >= QUEDAS_SEGUIDAS) break;
+      let metadata;
+      try {
+        metadata = await this.adapter.searchAlbum(album.name, album.artist.mbid!);
+        quedas = 0;
+      } catch (error) {
+        // não conseguimos perguntar: este disco continua na fila e não leva o resto do lote junto
+        if (!isProviderUnavailable(error)) throw error;
+        console.warn(`[EnrichmentService] MusicBrainz fora do ar em "${album.name}"; será tentado de novo.`);
+        quedas++;
+        continue;
+      }
+      processed++;
       await prisma.album.update({
         where: { id: album.id },
         data: {
@@ -262,10 +283,10 @@ export class EnrichmentService {
       if (metadata?.releaseGroupMbid) resolved++;
     }
 
-    return { processed: albums.length, resolved };
+    return { processed, resolved };
   }
 
-  async enrichMissingAlbumCovers(userId: string, batchSize = 10): Promise<{ processed: number; resolved: number; missing: number }> {
+  async enrichMissingAlbumCovers(userId: string, batchSize = 10, ate = Infinity): Promise<{ processed: number; resolved: number; missing: number }> {
     const retryBefore = new Date(Date.now() - COVER_RETRY_DAYS * 86_400_000);
     // qualquer álbum ainda não consultado entra: os sem vínculo no MusicBrainz
     // eram a maioria e nunca chegavam aqui, então nunca ganhavam capa
@@ -289,8 +310,11 @@ export class EnrichmentService {
     }
     let resolved = 0;
     let missing = 0;
+    let processed = 0;
 
     for (const album of albums) {
+      if (Date.now() >= ate) break;
+      processed++;
       try {
         let cover = null;
         const repairingUnavailableArchiveUrl = album.coverUrl?.startsWith("https://coverartarchive.org/");
@@ -322,7 +346,7 @@ export class EnrichmentService {
       }
     }
 
-    return { processed: albums.length, resolved, missing };
+    return { processed, resolved, missing };
   }
 
   /**
@@ -334,7 +358,7 @@ export class EnrichmentService {
    * Duas chamadas por disco no ritmo de ~19 por minuto: um lote de 6 leva
    * perto de 40 segundos. Os mais ouvidos no último mês vêm primeiro.
    */
-  async enrichAlbumsFromCatalog(userId: string, batchSize = 6): Promise<CatalogSummary> {
+  async enrichAlbumsFromCatalog(userId: string, batchSize = 6, ate = Infinity): Promise<CatalogSummary> {
     const retryBefore = new Date(Date.now() - COVER_RETRY_DAYS * 86_400_000);
     const catalogWhere: Prisma.AlbumWhereInput = { listeningEvents: { some: { userId } }, OR: [
       { itunesFetchedAt: null },
@@ -360,9 +384,11 @@ export class EnrichmentService {
       }));
     }
 
-    const summary: CatalogSummary = { processed: albums.length, matched: 0, missing: 0, tracksUpdated: 0 };
+    const summary: CatalogSummary = { processed: 0, matched: 0, missing: 0, tracksUpdated: 0 };
 
     for (const album of albums) {
+      if (Date.now() >= ate) break;
+      summary.processed++;
       try {
         // vínculo já guardado: vai direto às faixas, sem buscar pelo nome de novo
         if (album.itunesCollectionId) {

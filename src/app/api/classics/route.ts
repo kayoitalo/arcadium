@@ -43,7 +43,7 @@ const guiaPrimeiro = () => fail("Escolhe os cadernos no guia antes do primeiro d
 /**
  * O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores.
  * Com `?mes=AAAA-MM`, outro mês do calendário; com `?dia=AAAA-MM-DD`, as edições daquele dia, pra ler de novo;
- * com `?estante`, a estante do leitor, com o disco de amanhã lacrado.
+ * com `?chamada`, só o disco e a manchete, sem esperar provedor; com `?estante`, a estante do leitor, com o disco de amanhã lacrado.
  */
 export async function GET(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
@@ -56,6 +56,7 @@ export async function GET(request: Request) {
     // na visita a folha sai sem o Spotify do dono e sem o que toca agora
     const service = servicoDe(access);
     if (mes) return json({ month: await service.month(access.userId, mes) });
+    if (params.has("chamada")) return json({ chamada: await service.chamada(access.userId) });
     if (params.has("estante")) return json({ estante: await service.estante(access.userId) });
     if (dia) {
       // a sala, reouvindo um disco antigo, precisa saber se o Spotify toca daqui

@@ -41,12 +41,14 @@ export async function loadSyncStatus(userId: string) {
 
 /**
  * Busca o que é novo no histórico. O usuário do Last.fm vem de quem chama
- * (o cron manda o dele); com o ListenBrainz ativo, vale o da configuração.
+ * (os ajustes mandam o digitado) ou do que já está ligado, que é o caso da
+ * rotina; com o ListenBrainz ativo, vale o da configuração.
  * Devolve null quando não há usuário nenhum pra buscar.
  */
 export async function syncHistory(userId: string, requestedUsername?: string) {
   const source = activeHistorySource();
-  const username = source.username ?? requestedUsername;
+  const username = source.username ?? requestedUsername
+    ?? (await prisma.providerConnection.findUnique({ where: { userId_provider: { userId, provider: source.provider } }, select: { username: true } }))?.username;
   if (!username) return null;
   await prisma.providerConnection.upsert({
     where: { userId_provider: { userId, provider: source.provider } },

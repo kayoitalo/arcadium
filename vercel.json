@@ -1,4 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm run build:deploy"
+  "buildCommand": "pnpm run build:deploy",
+  "schedules": {
+    "escuta": { "schedule": "0 * * * *", "path": "/api/rotina/escuta" },
+    "acervo": { "schedule": "30 * * * *", "path": "/api/rotina/acervo" }
+  }
 }

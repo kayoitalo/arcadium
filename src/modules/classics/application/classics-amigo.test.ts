@@ -196,13 +196,27 @@ describe("a folha do amigo", () => {
     db.tabelas.classicDay = [{ id: "ontem", userId: amigo, dayKey: ontem, slot: 0, timezone: "UTC", albumKey: primeiroRock.key, genre: "rock", nextGenre: null, anunciado: null, pulado: null, spotify: null, createdAt: new Date(`${ontem}T10:00:00Z`), updatedAt: new Date(), edition: null,
       result: { heard: 0, total: 0, last: -1, breaks: 0, complete: false, tacada: false } }];
     db.tabelas.classicMarca = [{ id: "m1", userId: amigo, albumKey: primeiroRock.key, faixa: 0, nome: "Faixa A", artista: primeiroRock.artist, at: new Date(`${ontem}T12:00:00Z`), createdAt: new Date() }];
-    // a Apple ainda não acha: o dia fica como estava
+    // abrir a folha não vai atrás das faixas de um dia que passou: quem vai é a rotina
     await servicoDoAmigo().view(amigo, agora);
     expect(db.tabelas.classicDay[0]).toMatchObject({ edition: null, result: { total: 0 } });
-    // achou (aqui, a guardada de outra jornada): ganha as faixas e é contado de novo
+    // a rotina acha a edição (aqui, a guardada de outra jornada) e a próxima folha conta de novo
     db.tabelas.classicDay.push({ id: "do-dono", userId: dono, dayKey: "2026-12-01", slot: 0, timezone: "UTC", albumKey: primeiroRock.key, genre: "rock", nextGenre: null, anunciado: null, pulado: null, spotify: null, createdAt: new Date(), updatedAt: new Date(), edition: edicao(), result: null });
+    expect(await servicoDoAmigo().completarDias(3, agora)).toEqual({ completados: 1 });
+    expect(db.tabelas.classicDay[0]).toMatchObject({ edition: { collectionId: "1" }, result: null });
     await servicoDoAmigo().view(amigo, agora);
     expect(db.tabelas.classicDay[0]).toMatchObject({ edition: { collectionId: "1" }, result: { heard: 1, total: 3 } });
+  });
+  it("a folha dobrada conta o mesmo que a inteira, e não abre o dia", async () => {
+    vi.useFakeTimers({ now: agora, toFake: ["Date"] });
+    // nada saiu hoje: quem tira a edição é a folha
+    expect(await servicoDoAmigo().chamada(amigo, agora)).toBeNull();
+    expect(db.tabelas.classicDay ?? []).toEqual([]);
+    db.tabelas.classicDay = [{ id: "hoje", userId: amigo, dayKey: dia, slot: 0, timezone: "UTC", albumKey: primeiroRock.key, genre: "rock", nextGenre: null, anunciado: null, pulado: null, edition: edicao(), result: null, spotify: null, createdAt: agora, updatedAt: agora }];
+    db.tabelas.classicMarca = [{ id: "m1", userId: amigo, albumKey: primeiroRock.key, faixa: 0, nome: "Faixa A", artista: primeiroRock.artist, at: new Date(`${dia}T12:00:00Z`), createdAt: new Date() }];
+    const dobrada = await servicoDoAmigo().chamada(amigo, agora);
+    const { today } = await servicoDoAmigo().view(amigo, agora);
+    expect(dobrada).toMatchObject({ title: primeiroRock.title, ouvidas: 1, total: 3, inteiro: false });
+    expect(dobrada).toMatchObject({ h: today.headline.h, chapeu: today.headline.chapeu, ouvidas: today.progress.heard.length });
   });
   it("não pede pra amanhã um caderno que ele deixou de fora", async () => {
     vi.useFakeTimers({ now: agora, toFake: ["Date"] });

@@ -75,6 +75,7 @@ Every handler goes through `authorizeApi` (session, or `CRON_SECRET` where noted
 | O Clássico | `/api/classics` (the day, a month, a day, the shelf; choose, shuffle, 2nd edition, review, favourite track) · `/api/classics/spotify` |
 | Discovery | `/api/recommendations` · `/api/recommendations/[sessionId]` · `…/feedback` · `…/media` · `/api/recommendations/experiment` (off unless `ARCADIUM_LISTENBRAINZ_EXPERIMENT`) · `/api/album-journeys` · `/api/weekly-journey` · `/api/discovery-context` · `/api/discovery-data` · `/api/discovery-events` · `/api/discovery-health` · `/api/discovery-memory` · `/api/discovery-territories` · `/api/collection` · `/api/fresh-releases` · `/api/preview/[trackId]` |
 | Enrichment and media | `/api/enrichment` · `/api/cover` |
+| Hourly routine (scheduler only) | `/api/rotina/escuta` · `/api/rotina/acervo` |
 | Spotify | `/api/spotify/connect` · `/api/spotify/callback` · `/api/spotify/export` |
 | Account | `/api/auth/login` · `/api/auth/logout` · `/api/user/data` (JSON export, full purge) · `/api/user/preferences` |
 | Visits | `/api/visitor-invites` (list, create — the full link is shown once —, revoke) · `/api/auth/visit` (enters a visit from an invite link) |
@@ -135,7 +136,7 @@ reading data or calling providers. Browser mutations also require a matching
 (Secure in production), and store only token digests in PostgreSQL. Logout revokes
 the session server-side. Missing authentication configuration fails closed.
 
-Only `POST /api/sync`, `POST /api/enrichment` and `POST /api/ai/refresh` accept scheduler
+Only `POST /api/rotina/escuta` and `POST /api/rotina/acervo` accept scheduler
 credentials via `CRON_SECRET`; they use the explicitly configured `AUTH_USER_ID`. The "buscar agora"
 button requires a signed-in session. There is no development or missing-secret
 bypass. Spotify OAuth is an optional provider connection, separate from app login.
@@ -153,7 +154,7 @@ shared across server instances. This deliberately conservative personal-account
 limit can temporarily block legitimate login during an attack; it does not block
 existing sessions. Public multi-user registration and password recovery are deferred.
 
-Background sync runs hourly via GitHub Actions (`.github/workflows/scheduled-sync.yml`), using the `APP_URL`, `CRON_SECRET` and `LASTFM_USERNAME` repository secrets. Each run then advances enrichment in small batches (artists, covers, Apple catalog) and finally refreshes the readings; an enrichment failure does not block the refresh.
+Background work runs hourly through [Vercel Schedules](https://vercel.com/docs/schedules) (`schedules` in `vercel.json`, production only), which send `CRON_SECRET` from the project's environment variables. `/api/rotina/escuta` syncs the history and then refreshes the readings; half an hour later, `/api/rotina/acervo` advances enrichment in small batches (artists, covers, Apple catalog) and fills in Classic days that came out without tracks. One failing batch does not take the others down, and the run still answers with an error, so it shows up as failed in Observability > Schedules. As a fallback, `.github/workflows/rotina-manual.yml` triggers both by hand, using the `APP_URL` and `CRON_SECRET` repository secrets.
 
 ---
 

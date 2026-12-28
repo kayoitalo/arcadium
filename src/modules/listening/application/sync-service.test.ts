@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     providerConnection: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
-    syncRun: { create: vi.fn(), update: vi.fn() },
+    syncRun: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     listeningEvent: { createMany: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(async () => []) },
     artist: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     track: { findMany: vi.fn(), create: vi.fn() },
@@ -23,11 +23,27 @@ describe("ListeningSyncService", () => {
   it("rejects a second synchronization while the connection is locked", async () => {
     vi.mocked(prisma.providerConnection.findUnique).mockResolvedValue(connection as never);
     vi.mocked(prisma.providerConnection.updateMany).mockResolvedValue({ count: 0 });
+    vi.mocked(prisma.syncRun.updateMany).mockResolvedValue({ count: 0 });
     const provider = { fetchListens: vi.fn() } as unknown as ListeningHistoryProvider;
 
     await expect(new ListeningSyncService(provider).runIncrementalSync("user-1")).rejects.toThrow("already running");
     expect(prisma.syncRun.create).not.toHaveBeenCalled();
     expect(provider.fetchListens).not.toHaveBeenCalled();
+  });
+
+  it("takes over a run that was cut off midway, so the lock never lasts forever", async () => {
+    vi.mocked(prisma.providerConnection.findUnique).mockResolvedValue(connection as never);
+    vi.mocked(prisma.providerConnection.updateMany).mockResolvedValue({ count: 0 });
+    vi.mocked(prisma.syncRun.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.syncRun.create).mockResolvedValue({ id: "run-2" } as never);
+    const provider = { fetchListens: vi.fn().mockResolvedValue({ items: [], totalPages: 1 }) } as unknown as ListeningHistoryProvider;
+
+    await new ListeningSyncService(provider).runIncrementalSync("user-1");
+    const { where, data } = vi.mocked(prisma.syncRun.updateMany).mock.calls[0][0];
+    expect(where).toMatchObject({ connectionId: "connection-1", status: "RUNNING" });
+    expect(Date.now() - ((where!.startedAt as { lt: Date }).lt).getTime()).toBeGreaterThanOrEqual(5 * 60_000);
+    expect(data).toMatchObject({ status: "FAILED" });
+    expect(provider.fetchListens).toHaveBeenCalled();
   });
 
   it("records completion and releases the connection after an empty page", async () => {

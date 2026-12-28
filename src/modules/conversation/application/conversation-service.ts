@@ -197,10 +197,15 @@ class PeriodData {
   }
 }
 
+/** Quanto a conversa espera uma prévia que ainda não foi achada: a busca anda na fila da Apple, uma a cada 3 s. Passou, a tela sai sem ela, e a busca que segue serve a próxima visita. */
+const PREVIA_PRAZO_MS = 2_000;
+
 /** Known tracks are revalidated on play; old stored URLs do not prove version. */
 async function previewFor(trackId: string | null, artist: string, track: string) {
   if (trackId) return { url: previewPath(trackId), artworkUrl: null as string | null };
-  const found = await previews.findPreview(artist, track, { anyEdition: true }).catch(() => null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const prazo = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), PREVIA_PRAZO_MS); });
+  const found = await Promise.race([previews.findPreview(artist, track, { anyEdition: true }).catch(() => null), prazo]).finally(() => clearTimeout(timer));
   return { url: found?.url ?? null, artworkUrl: found?.artworkUrl ?? null };
 }
 
@@ -732,16 +737,18 @@ export class ConversationService {
    * resposta, uma janela por visita, para não gastar a cota de uma vez.
    */
   async load(userId: string, scope: ConversationScope = "recent"): Promise<{ view: ConversationView; refresh: PeriodKey | null }> {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const [user, first, packs] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } }),
+      prisma.listeningEvent.findFirst({
+        where: { userId },
+        orderBy: { playedAt: "asc" },
+        select: { playedAt: true },
+      }),
+      Promise.all(PERIODS[scope].map(async (period) => ({ period, pack: await this.ai.peekPack(userId, period) }))),
+    ]);
     const timeZone = user?.timezone ?? "America/Sao_Paulo";
-    const first = await prisma.listeningEvent.findFirst({
-      where: { userId },
-      orderBy: { playedAt: "asc" },
-      select: { playedAt: true },
-    });
     if (!first) return { view: { moments: [], writing: false, hasHistory: false }, refresh: null };
 
-    const packs = await Promise.all(PERIODS[scope].map(async (period) => ({ period, pack: await this.ai.peekPack(userId, period) })));
     const refresh = packs.find(({ pack }) => !pack || pack.stale)?.period ?? null;
     const stamp = packs.map(({ pack }) => pack?.view.builtAt ?? "-").join("|");
     const cacheKey = `${userId}:${scope}:${stamp}`;
@@ -751,16 +758,12 @@ export class ConversationService {
     let monthlyCache: Promise<Map<string, number>> | null = null;
     const monthly = () => (monthlyCache ??= monthlyPlays(userId));
 
-    const candidates: Candidate[] = [];
-    for (const { period, pack } of packs) {
-      if (!pack || pack.view.source !== "ai") continue;
+    // cada leitura procura a prova dela sem esperar as outras; a ordem continua a dos pacotes, que é a que decide quem entra
+    const candidates = (await Promise.all(packs.flatMap(({ period, pack }) => {
+      if (!pack || pack.view.source !== "ai") return [];
       const data = new PeriodData(userId, period, pack.view.builtAt ? new Date(pack.view.builtAt) : new Date());
-      for (const reading of pack.view.readings) {
-        if (!(await comebacksHold(data, reading, monthly))) continue;
-        const candidate = await evidenceFor(data, reading, timeZone, monthly);
-        if (candidate) candidates.push(candidate);
-      }
-    }
+      return pack.view.readings.map(async (reading) => ((await comebacksHold(data, reading, monthly)) ? evidenceFor(data, reading, timeZone, monthly) : null));
+    }))).filter((candidate): candidate is Candidate => candidate !== null);
 
     // uma forma e um artista por conversa: cada janela escreveu o seu pacote sem saber das outras
     const pool = candidates.map((candidate) => ({ ...candidate, form: candidate.reading.form, subjects: subjectsOf(candidate.evidence) }));

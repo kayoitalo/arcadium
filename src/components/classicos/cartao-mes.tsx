@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { coverProxyUrl } from "@/lib/cover";
+import { thumbProxyUrl } from "@/lib/cover";
 import { albumFraction, discoFechado, discoNaOrdem, type AlbumState, type ClassicMonth } from "@/modules/classics/application/classics-view";
 import { MOLA, Roda, dois, grao } from "./kit";
 import { roda } from "./tracos";
@@ -73,7 +73,7 @@ function Calendario({ month, papel, aberto, q, cal }: { month: ClassicMonth; pap
       {Array.from({ length: total }, (_, i) => {
         const d = i + 1, dayKey = `${chave}-${dois(d)}`, item = porDia.get(d), ehHoje = dayKey === hoje, ehAberto = dayKey === aberto;
         if (!item) return <div key={d} className={styles.dia} data-futuro={dayKey > hoje || undefined}><span className={styles.dn}>{d}</span></div>;
-        const capa = coverProxyUrl(item.artworkUrl), cheio = discoFechado(item.state);
+        const capa = thumbProxyUrl(item.artworkUrl), cheio = discoFechado(item.state);
         if (item.outra) return <DiaLeque key={d} d={d} dayKey={dayKey} coluna={(primeiroDia + i) % 7} item={item} outra={item.outra} ehHoje={ehHoje} ehAberto={ehAberto} papel={papel} cal={cal} />;
         const titulo = `${d}: ${item.title}${item.state ? ` (${estadoTexto(item.state)})` : ""}`;
         return (
@@ -125,7 +125,7 @@ function DiaLeque({ d, dayKey, coluna, item, outra, ehHoje, ehAberto, papel, cal
       onPointerEnter={toque ? undefined : () => setAberto(true)} onPointerLeave={toque ? undefined : () => setAberto(false)}
       onFocus={() => setAberto(true)} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setAberto(false); }}>
       {discos.map((e) => {
-        const capa = coverProxyUrl(e.artworkUrl), cheio = discoFechado(e.state), rotulo = e.slot ? "2ª" : "1ª";
+        const capa = thumbProxyUrl(e.artworkUrl), cheio = discoFechado(e.state), rotulo = e.slot ? "2ª" : "1ª";
         const titulo = `${d}: ${rotulo} edição, ${e.title}${e.state ? ` (${estadoTexto(e.state)})` : ""}`;
         // a régua de hoje vai no disco que está tocando hoje, o da frente
         const deHoje = ehHoje && !e.tras;

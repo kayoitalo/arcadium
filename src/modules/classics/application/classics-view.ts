@@ -75,6 +75,12 @@ export interface ClassicsView {
   cadernos: AlbumGenre[];
 }
 
+/** A folha dobrada, pra home e pro menu: o disco de hoje, a manchete e quanto já tocou. */
+export interface ClassicChamada {
+  title: string; artworkUrl: string | null; chapeu: string; h: string;
+  ouvidas: number; total: number; inteiro: boolean; tacada: boolean;
+}
+
 /**
  * Um mês do calendário: o disco de cada dia, e a 2ª edição como marca.
  * `hoje` é o dia de hoje do leitor; `primeiro`, o mês da primeira edição,

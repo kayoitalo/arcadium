@@ -18,7 +18,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const access = await authorizeApi(request, true);
+  const access = await authorizeApi(request);
   if (access.response) return access.response;
   const parsed = syncRequest.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return fail("Usuário do Last.fm inválido.", 400);
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     const result = await syncHistory(access.userId, parsed.data.username);
     return result ? json(result) : fail("Me diz o usuário do Last.fm.", 400);
   } catch (error) {
-    // o Last.fm cobrando Pro não é pane do app: 503 com o motivo, pro cron e pra tela dizerem o que é
+    // o Last.fm cobrando Pro não é pane do app: 503 com o motivo, pra tela dizer o que é
     if (error instanceof LastFmProRequiredError) {
       console.warn("[sync] Last.fm exige Pro do dono da chave");
       return fail(error.message, 503, { code: error.code });

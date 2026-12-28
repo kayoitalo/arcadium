@@ -8,6 +8,9 @@ import { findCopies } from "../domain/same-play";
 /** A mesma tocada pode chegar com a hora do começo e a do fim: olha esse tanto em volta do que veio. */
 const AROUND_MS = 24 * 60 * 60 * 1000;
 
+/** Nenhuma busca passa disso: a Vercel corta a função aos 5 minutos. Mais velha e ainda "em andamento", ela morreu no meio. */
+const BUSCA_MORTA_MS = 10 * 60_000;
+
 export class ListeningSyncService {
   constructor(private provider: ListeningHistoryProvider) {}
 
@@ -29,7 +32,7 @@ export class ListeningSyncService {
       where: { id: connection.id, status: { not: "SYNCING" } },
       data: { status: "SYNCING" },
     });
-    if (lock.count === 0) {
+    if (lock.count === 0 && !(await this.assumirBuscaMorta(connection.id))) {
       throw new Error(`A synchronization is already running for this ${providerName} connection.`);
     }
 
@@ -151,6 +154,19 @@ export class ListeningSyncService {
       });
       throw error;
     }
+  }
+
+  /**
+   * A busca cortada no meio deixa a conexão "em andamento" pra sempre, e nenhuma
+   * outra roda. Quem encontra uma velha demais encerra ela e fica com a vez; de
+   * duas chamadas juntas, só a que encerrou.
+   */
+  private async assumirBuscaMorta(connectionId: string): Promise<boolean> {
+    const { count } = await prisma.syncRun.updateMany({
+      where: { connectionId, status: "RUNNING", startedAt: { lt: new Date(Date.now() - BUSCA_MORTA_MS) } },
+      data: { status: "FAILED", errorCode: "ABANDONED", errorMessage: "A busca foi cortada no meio.", finishedAt: new Date() },
+    });
+    return count > 0;
   }
 
   /**
