@@ -40,7 +40,15 @@ interface SpotifyStatus {
   /** Conectado de antes das Curtidas: falta a permissão de ler a biblioteca. */
   libraryMissing?: boolean;
   classicMissing?: boolean;
+  /** Até quando a autorização vale. */
+  validUntil?: string;
 }
+
+interface RepeatedPlays { total: number; repeated: number; months: Array<{ month: string; plays: number }> }
+
+const monthOf = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+/** Perto de vencer: 30 dias. */
+const endsSoon = (validUntil?: string) => Boolean(validUntil) && Date.parse(validUntil!) - Date.now() <= 30 * 86_400_000;
 
 interface EnrichmentCoverage {
   totalArtists: number;
@@ -116,6 +124,8 @@ export function Ajustes() {
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [coverage, setCoverage] = useState<EnrichmentCoverage | null>(null);
   const [spotify, setSpotify] = useState<SpotifyStatus | null>(null);
+  /** O que a conferência das cópias achou; null antes de conferir. */
+  const [repeated, setRepeated] = useState<RepeatedPlays | null>(null);
   const [addressAs, setAddressAs] = useState<AddressAs | null>(null);
   const addressSaving = useRef(false);
   const [savingAddress, setSavingAddress] = useState(false);
@@ -288,6 +298,26 @@ export function Ajustes() {
       return "Spotify desconectado.";
     });
 
+  const checkRepeated = () =>
+    run("repeated", async () => {
+      const response = await privateFetch("/api/history/repeated", { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "Não deu pra conferir.");
+      setRepeated(payload);
+      return payload.repeated > 0 ? `Achei ${count(payload.repeated)} em dobro. Nada saiu ainda.` : "Nenhuma audição em dobro.";
+    });
+
+  const removeRepeated = () => {
+    if (!repeated || !confirm(`Tirar ${count(repeated.repeated)} cópias do histórico? A tocada de cada uma fica. Isso não pode ser desfeito.`)) return;
+    void run("removeRepeated", async () => {
+      const response = await privateFetch("/api/history/repeated", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected: repeated.repeated }) });
+      const payload = await response.json();
+      setRepeated(null);
+      if (!response.ok) throw new Error(payload.error ?? "Não deu pra tirar as cópias.");
+      return `Pronto: ${count(payload.removed)} cópias a menos.`;
+    });
+  };
+
   const eraseEverything = () => {
     if (!confirm("Apagar as reproduções e desconectar as fontes? Buscas, respostas, coleção e leituras salvas permanecem. Isso não pode ser desfeito.")) return;
     void run("erase", async () => {
@@ -307,6 +337,7 @@ export function Ajustes() {
     covers: "Procurando as capas que faltam…", catalog: "Consultando os discos no catálogo…",
     ai: "Escrevendo uma leitura nova. Pode levar até um minuto…", connect: "Abrindo o Spotify…",
     disconnect: "Desconectando o Spotify…", erase: "Apagando teu histórico…",
+    repeated: "Conferindo o histórico inteiro…", removeRepeated: "Tirando as cópias…",
   };
 
   return (
@@ -373,7 +404,7 @@ export function Ajustes() {
           stateKind={syncError ? "erro" : undefined}
         >
           <p className={styles.hint}>{fromListenBrainz
-            ? "De onde vem o teu histórico desde 1º de dezembro, quando o Last.fm passou a cobrar Pro pra entregar. O Spotify manda pra lá o que tu ouve. A busca roda sozinha de hora em hora, mas dá pra forçar agora."
+            ? "De onde vem o teu histórico desde 1º de dezembro, quando o Last.fm passou a cobrar Pro pra entregar. O Spotify manda pra lá o que tu ouve, e essa ligação também vence a cada 6 meses: quando nada novo chegar, confere ela lá. A busca roda sozinha de hora em hora, mas dá pra forçar agora."
             : "De onde vem o teu histórico. A busca roda sozinha de hora em hora, mas dá pra forçar agora."}</p>
           <form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
             <label className={styles.field}>
@@ -417,12 +448,17 @@ export function Ajustes() {
                 : "Tua conexão é de antes do Clássico. Reconecta pra ele contar o disco do dia pelo Spotify."}
             </p>
           )}
+          {spotify?.connected && spotify.validUntil && (
+            <p className={endsSoon(spotify.validUntil) ? styles.hint : styles.small}>
+              O Spotify pede pra autorizar de novo a cada 6 meses. A tua ligação vale até {new Date(spotify.validUntil).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" })}.
+            </p>
+          )}
           {spotify && !spotify.configured && <p className={styles.small}>{spotify.reason}</p>}
           {spotify?.configured && (
             <Respostas inline label="Spotify">
               {spotify.connected ? (
                 <>
-                  {(spotify.libraryMissing || spotify.classicMissing) && (
+                  {(spotify.libraryMissing || spotify.classicMissing || endsSoon(spotify.validUntil)) && (
                     <Resposta onClick={connectSpotify} disabled={busy}>
                       reconectar
                     </Resposta>
@@ -456,6 +492,26 @@ export function Ajustes() {
             </Resposta>
             <Resposta href="/discovery/memory">abrir os caminhos</Resposta>
             <Resposta href="/discovery/collection">abrir o que ficou pra depois</Resposta>
+          </Respostas>
+        </Secao>
+        <Secao title="audições em dobro">
+          <p className={styles.hint}>
+            {repeated === null
+              ? "Quando dois serviços mandam a mesma escuta pro ListenBrainz, cada música entra duas vezes. As novas eu já junto; aqui dá pra conferir as antigas."
+              : repeated.repeated === 0
+                ? `Conferi ${count(repeated.total)} audições e nenhuma está em dobro.`
+                : `Das ${count(repeated.total)} audições, ${count(repeated.repeated)} são cópia de outra. Tirando, a música continua contada uma vez, na hora em que começou.`}
+          </p>
+          {repeated && repeated.repeated > 0 && <Numeros items={repeated.months.slice(0, 6).map(({ month, plays }) => [monthOf(month), count(plays)])} />}
+          <Respostas inline label="Audições em dobro">
+            {repeated && repeated.repeated > 0 ? (
+              <>
+                <Resposta href="/api/history/repeated?download=1" download>baixar a lista antes</Resposta>
+                <Resposta onClick={removeRepeated} disabled={busy}>tirar as {count(repeated.repeated)} cópias</Resposta>
+              </>
+            ) : (
+              <Resposta onClick={checkRepeated} disabled={busy}>conferir</Resposta>
+            )}
           </Respostas>
         </Secao>
         {/* a única ação sem volta mora separada, longe das que só baixam ou abrem */}

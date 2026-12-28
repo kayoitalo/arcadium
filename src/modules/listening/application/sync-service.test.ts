@@ -4,7 +4,7 @@ vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     providerConnection: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
     syncRun: { create: vi.fn(), update: vi.fn() },
-    listeningEvent: { createMany: vi.fn(), findFirst: vi.fn() },
+    listeningEvent: { createMany: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(async () => []) },
     artist: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     track: { findMany: vi.fn(), create: vi.fn() },
     album: { findMany: vi.fn(), create: vi.fn() },
@@ -84,6 +84,28 @@ describe("ListeningSyncService", () => {
 
     expect(prisma.listeningEvent.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "owner", provider: { not: "listenbrainz" } } }));
     expect(provider.fetchListens).toHaveBeenCalledWith(expect.objectContaining({ from: Math.floor(new Date("2026-11-30T15:00:27Z").getTime() / 1000) }));
+  });
+
+  it("stores one play when two services send the same one, and never swaps what is already stored", async () => {
+    vi.mocked(prisma.providerConnection.findUnique).mockResolvedValue(connection as never);
+    vi.mocked(prisma.providerConnection.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.syncRun.create).mockResolvedValue({ id: "run" } as never);
+    vi.mocked(prisma.artist.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.track.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.artist.create).mockResolvedValue({ id: "artist" } as never);
+    vi.mocked(prisma.track.create).mockResolvedValue({ id: "track" } as never);
+    vi.mocked(prisma.listeningEvent.createMany).mockResolvedValue({ count: 1 });
+    const listen = (rawTrackName: string, playedAtUtcSeconds: number) => ({ rawArtistName: "Pink Floyd", rawTrackName, playedAtUtcSeconds });
+    const sync = (items: unknown[]) => new ListeningSyncService({ fetchListens: vi.fn().mockResolvedValue({ items, totalPages: 1 }) } as never).runIncrementalSync("owner");
+    const saved = () => vi.mocked(prisma.listeningEvent.createMany).mock.lastCall![0]!.data as Array<{ rawTrackName: string }>;
+
+    await sync([listen("Time", 1000), listen("Money", 1420), listen("TIME", 1420)]);
+    expect(saved().map((row) => row.rawTrackName)).toEqual(["Time", "Money"]);
+
+    // o fim já está guardado; o começo chega depois e fica de fora
+    vi.mocked(prisma.listeningEvent.findMany).mockResolvedValueOnce([{ playedAt: new Date(1_420_000), providerEventKey: "guardada", rawArtistName: "Pink Floyd", rawTrackName: "TIME", track: null }] as never);
+    await sync([listen("Time", 1000), listen("Money", 1420)]);
+    expect(saved().map((row) => row.rawTrackName)).toEqual(["Money"]);
   });
 
   it("marks positive cross-entity evidence for review without rewriting the old identifier", async () => {

@@ -56,7 +56,7 @@ const cache = new Map<string, { at: number; value: LovedTrack[] }>();
 const TTL_MS = 6 * 60 * 60 * 1000;
 
 async function fromListenBrainz(username: string): Promise<LovedTrack[]> {
-  const headers: Record<string, string> = { "User-Agent": process.env.LISTENBRAINZ_USER_AGENT || "Arcadium/0.1", Accept: "application/json" };
+  const headers: Record<string, string> = { "User-Agent": process.env.LISTENBRAINZ_USER_AGENT || "Arcadium/0.1 (https://github.com/kayoitalo/arcadium)", Accept: "application/json" };
   if (process.env.LISTENBRAINZ_TOKEN) headers.Authorization = `Token ${process.env.LISTENBRAINZ_TOKEN}`;
   const params = new URLSearchParams({ score: "1", count: "50", metadata: "true" });
   const response = await fetch(`https://api.listenbrainz.org/1/feedback/user/${encodeURIComponent(username)}/get-feedback?${params}`, {

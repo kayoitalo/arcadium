@@ -10,6 +10,7 @@ describe("teu ano, medido no banco", () => {
   it("reads only the owner's current local year and picks the next newcomer when the year's top name is new too", async () => {
     mocks.user.mockResolvedValue({ timezone: "America/Sao_Paulo" });
     mocks.sql
+      .mockResolvedValueOnce([{ year: 2026 }, { year: 2025 }])
       .mockResolvedValueOnce([{ plays: 40, artists: 3 }])
       .mockResolvedValueOnce([{ name: "Milton", plays: 22 }])
       .mockResolvedValueOnce([{ name: "Milton", plays: 22, month: 6 }, { name: "Chico", plays: 8, month: 10 }])
@@ -31,8 +32,29 @@ describe("teu ano, medido no banco", () => {
     expect(review.months[0].album).toBeNull();
     // o ano começa à meia-noite de 1º de janeiro no fuso de quem ouve, e vai só até agora
     for (const call of mocks.sql.mock.calls) expect(call).toContain("owner");
-    expect(mocks.sql.mock.calls[0]).toContainEqual(new Date("2026-01-01T03:00:00.000Z"));
-    expect(mocks.sql.mock.calls[0]).toContainEqual(new Date("2026-11-12T15:00:00Z"));
+    expect(mocks.sql.mock.calls[1]).toContainEqual(new Date("2026-01-01T03:00:00.000Z"));
+    expect(mocks.sql.mock.calls[1]).toContainEqual(new Date("2026-11-12T15:00:00Z"));
+  });
+
+  const reviewWith = async (years: number[], now: string, asked?: number) => {
+    mocks.user.mockResolvedValue({ timezone: "America/Sao_Paulo" });
+    mocks.sql.mockReset().mockResolvedValue([]).mockResolvedValueOnce(years.map((year) => ({ year })));
+    return loadYearReview("owner", new Date(now), asked);
+  };
+
+  it("keeps a closed year: January opens on it, and any year with plays can be asked for", async () => {
+    // 1h da manhã de 1º de janeiro em UTC ainda é dezembro pra quem ouve
+    expect(await reviewWith([2026, 2025], "2027-01-01T01:00:00Z")).toMatchObject({ year: 2026, ongoing: true });
+    expect(await reviewWith([2027, 2026, 2025], "2027-01-10T15:00:00Z")).toMatchObject({ year: 2026, ongoing: false, years: [2027, 2026, 2025] });
+    expect((await reviewWith([2027, 2026], "2027-02-01T15:00:00Z")).year).toBe(2027);
+    expect(await reviewWith([2027, 2026, 2025], "2027-01-10T15:00:00Z", 2027)).toMatchObject({ year: 2027, ongoing: true });
+    const closed = await reviewWith([2027, 2026, 2025], "2027-03-10T15:00:00Z", 2025);
+    expect(closed).toMatchObject({ year: 2025, ongoing: false });
+    expect(closed.months).toHaveLength(12);
+    // a corrida de um ano fechado vai de janeiro a dezembro dele
+    expect(mocks.sql.mock.calls.at(-1)).toContainEqual(new Date("2025-01-01T03:00:00.000Z"));
+    // ano sem escuta não abre: cai no da vez
+    expect((await reviewWith([2026], "2026-11-12T15:00:00Z", 1999)).year).toBe(2026);
   });
 
   it("has no chapters for a year without plays", async () => {

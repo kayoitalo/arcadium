@@ -225,6 +225,41 @@
 }
 
 /* os capítulos, em palavras, embaixo da fita */
+/* os anos guardados: o que está aberto em tinta, os outros a um toque */
+.anos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 4px 0 8px -10px;
+}
+
+.anos button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--tinta-2);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.anos button:hover {
+  color: var(--tinta);
+}
+
+.anos button[aria-current] {
+  color: var(--tinta);
+  font-variation-settings: "wdth" 82, "wght" 800;
+  cursor: default;
+}
+
+.anos button:focus-visible {
+  outline: 1.5px solid var(--tinta-2);
+  outline-offset: -4px;
+}
+
 .capitulos {
   display: flex;
   flex-wrap: wrap;

@@ -3,6 +3,10 @@ import { generateProviderEventKey } from "../domain/event-key";
 import { ListeningHistoryProvider, ListenItem } from "../domain/listening-provider.interface";
 import { normalizeText } from "../domain/normalization";
 import { catalogIdentityKey, catalogMatch } from "../domain/catalog-identity";
+import { findCopies } from "../domain/same-play";
+
+/** A mesma tocada pode chegar com a hora do começo e a do fim: olha esse tanto em volta do que veio. */
+const AROUND_MS = 24 * 60 * 60 * 1000;
 
 export class ListeningSyncService {
   constructor(private provider: ListeningHistoryProvider) {}
@@ -10,7 +14,8 @@ export class ListeningSyncService {
   async runIncrementalSync(
     userId: string,
     providerName = "lastfm",
-    overlapWindowSeconds = 7200
+    // o ListenBrainz já atrasou mais de um dia: o que chega lá depois, com hora antiga, ainda entra
+    overlapWindowSeconds = 3 * 86_400
   ) {
     const connection = await prisma.providerConnection.findUnique({
       where: { userId_provider: { userId, provider: providerName } },
@@ -75,9 +80,10 @@ export class ListeningSyncService {
         totalFetched += result.items.length;
 
         if (result.items.length > 0) {
-          const batchStats = await this.saveBatch(userId, providerName, result.items);
+          const fresh = await this.withoutCopies(userId, providerName, result.items);
+          const batchStats = await this.saveBatch(userId, providerName, fresh);
           totalInserted += batchStats.inserted;
-          totalDuplicates += batchStats.duplicates;
+          totalDuplicates += batchStats.duplicates + result.items.length - fresh.length;
 
           for (const item of result.items) {
             const itemDate = new Date(item.playedAtUtcSeconds * 1000);
@@ -145,6 +151,34 @@ export class ListeningSyncService {
       });
       throw error;
     }
+  }
+
+  /**
+   * O que chegou, sem as cópias de tocadas que já vieram (agora ou antes) com
+   * a outra hora. Aqui nada guardado sai: se a cópia é a que está no banco, a
+   * que chegou é que fica de fora.
+   */
+  private async withoutCopies(userId: string, providerName: string, items: ListenItem[]): Promise<ListenItem[]> {
+    const keyOf = (item: ListenItem) => generateProviderEventKey(userId, providerName, item.playedAtUtcSeconds, item.rawArtistName, item.rawTrackName);
+    const times = items.map((item) => item.playedAtUtcSeconds * 1000);
+    const [first, last] = times.reduce(([min, max], at) => [Math.min(min, at), Math.max(max, at)], [Infinity, -Infinity]);
+    const stored = await prisma.listeningEvent.findMany({
+      where: { userId, playedAt: { gte: new Date(first - AROUND_MS), lte: new Date(last + AROUND_MS) } },
+      select: { playedAt: true, providerEventKey: true, rawArtistName: true, rawTrackName: true, track: { select: { durationMs: true } } },
+    });
+    const known = new Set(stored.map((event) => event.providerEventKey));
+    const incoming = items.filter((item) => !known.has(keyOf(item)));
+    const copies = findCopies([
+      ...stored.map((event) => ({ artist: event.rawArtistName, track: event.rawTrackName, at: Math.floor(event.playedAt.getTime() / 1000), durationSec: event.track?.durationMs ? event.track.durationMs / 1000 : null })),
+      ...incoming.map((item) => ({ artist: item.rawArtistName, track: item.rawTrackName, at: item.playedAtUtcSeconds, durationSec: item.durationSec })),
+    ]);
+    const out = new Set<number>();
+    for (const [copy, original] of copies) {
+      // a cópia que chegou sai; se a cópia é a guardada, sai a original que chegou agora
+      if (copy >= stored.length) out.add(copy - stored.length);
+      else if (original >= stored.length) out.add(original - stored.length);
+    }
+    return incoming.filter((_, index) => !out.has(index));
   }
 
   private async saveBatch(

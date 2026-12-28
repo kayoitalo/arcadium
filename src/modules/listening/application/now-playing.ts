@@ -77,7 +77,7 @@ async function savedCover(artist: string, album: string): Promise<string | null>
 }
 
 async function fromListenBrainz(username: string): Promise<NowPlaying | null> {
-  const headers: Record<string, string> = { "User-Agent": process.env.LISTENBRAINZ_USER_AGENT || "Arcadium/0.1", Accept: "application/json" };
+  const headers: Record<string, string> = { "User-Agent": process.env.LISTENBRAINZ_USER_AGENT || "Arcadium/0.1 (https://github.com/kayoitalo/arcadium)", Accept: "application/json" };
   if (process.env.LISTENBRAINZ_TOKEN) headers.Authorization = `Token ${process.env.LISTENBRAINZ_TOKEN}`;
   const response = await fetch(`https://api.listenbrainz.org/1/user/${encodeURIComponent(username)}/playing-now`, {
     headers,

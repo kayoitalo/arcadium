@@ -25,7 +25,7 @@ async function hourHistogram(userId: string, timezone: string, search: string, d
   const delayed = before ? Prisma.sql`AND "playedAt" < ${before}` : Prisma.empty;
 
   const rows = await prisma.$queryRaw<Array<{ hour: number; plays: number }>>`
-    SELECT EXTRACT(HOUR FROM "playedAt" AT TIME ZONE ${timezone})::int AS hour,
+    SELECT EXTRACT(HOUR FROM ("playedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::int AS hour,
            COUNT(*)::int AS plays
     FROM "ListeningEvent"
     WHERE "userId" = ${userId} ${filter} ${within} ${delayed}

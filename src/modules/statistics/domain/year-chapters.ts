@@ -76,7 +76,7 @@ const atHour = (hour: number) => (hour === 12 ? "ao meio-dia" : hour === 0 ? "à
 export function yearChapters(facts: YearFacts): YearChapter[] {
   if (facts.plays === 0) return [];
   const chapters: YearChapter[] = [];
-  const span = facts.ongoing ? `${facts.year}, até aqui` : `${facts.year}`;
+  const span = facts.ongoing ? `${facts.year}, até aqui,` : `${facts.year}`;
 
   if (facts.topArtist) {
     chapters.push({
@@ -92,7 +92,7 @@ export function yearChapters(facts: YearFacts): YearChapter[] {
       id: "chegou", title: "quem chegou",
       headline: `${facts.newcomer.name} nem existia pra ti antes de ${MONTHS[facts.newcomer.firstMonth - 1]}.`,
       mark: facts.newcomer.name,
-      narrative: `Chegou esse ano e já são ${count(facts.newcomer.plays)} audições. De todo mundo que apareceu pela primeira vez, ninguém ficou tanto.`,
+      narrative: `${facts.ongoing ? `Chegou esse ano e já são ${count(facts.newcomer.plays)}` : `Chegou em ${facts.year} e somou ${count(facts.newcomer.plays)}`} audições. De todo mundo que apareceu pela primeira vez, ninguém ficou tanto.`,
       proof: { kind: "number", value: facts.newcomer.plays, label: "audições desde que chegou", artist: facts.newcomer.name },
       month: facts.newcomer.firstMonth,
     });
@@ -102,7 +102,7 @@ export function yearChapters(facts: YearFacts): YearChapter[] {
       id: "hora", title: "a tua hora",
       headline: `O teu ano tocou mais ${atHour(facts.peakHour.hour)}.`,
       mark: hourWords(facts.peakHour.hour),
-      narrative: `${count(facts.peakHour.plays)} audições começaram nessa hora. É quando tu mais aperta o play.`,
+      narrative: `${count(facts.peakHour.plays)} audições começaram nessa hora. ${facts.ongoing ? "É quando tu mais aperta o play." : "Era quando tu mais apertava o play."}`,
       proof: { kind: "hour", hour: facts.peakHour.hour, plays: facts.peakHour.plays, hours: facts.hours ?? [] },
     });
   }
@@ -126,7 +126,7 @@ export function yearChapters(facts: YearFacts): YearChapter[] {
       id: "corrida", title: "a corrida dos gêneros",
       headline: `${label.charAt(0).toUpperCase()}${label.slice(1)} foi do ${climb.from}º ao ${climb.to}º lugar.`,
       mark: `${label.charAt(0).toUpperCase()}${label.slice(1)}`,
-      narrative: `De ${monthName(facts.race.months[0])} pra cá, nenhum gênero subiu tanto na tua classificação: ${climb.from - climb.to} ${climb.from - climb.to === 1 ? "posição" : "posições"}.`,
+      narrative: `De ${monthName(facts.race.months[0])} ${facts.ongoing ? "pra cá" : `a ${monthName(facts.race.months[facts.race.months.length - 1])}`}, nenhum gênero subiu tanto na tua classificação: ${climb.from - climb.to} ${climb.from - climb.to === 1 ? "posição" : "posições"}.`,
       proof: { kind: "race", genre: climb.genre, from: climb.from, to: climb.to, months: facts.race.months, lanes: facts.race.lanes },
     });
   }

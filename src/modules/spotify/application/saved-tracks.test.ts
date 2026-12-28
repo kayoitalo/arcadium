@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ token: vi.fn(), reauth: vi.fn(), fetch: vi.fn(
 vi.mock("./spotify-connection", async (original) => ({
   ...(await original<typeof import("./spotify-connection")>()),
   getValidAccessToken: mocks.token,
-  markNeedsReauth: mocks.reauth,
+  recheckConnection: mocks.reauth,
 }));
 vi.mock("../infrastructure/spotify-http", () => ({ spotifyFetch: mocks.fetch }));
 
@@ -46,7 +46,7 @@ describe("loadSavedTracks", () => {
     expect(mocks.fetch.mock.calls[0][0]).toBe("https://api.spotify.com/v1/me/tracks?limit=50");
     mocks.fetch.mockResolvedValueOnce(new Response("{}", { status: 401 }));
     expect(await loadSavedTracks("revogado")).toEqual([]);
-    expect(mocks.reauth).toHaveBeenCalledWith("revogado");
+    expect(mocks.reauth).toHaveBeenCalledWith("revogado", "t");
   });
   it("treats a blocked endpoint (403) as no Curtidas, without dropping the connection", async () => {
     mocks.token.mockResolvedValue({ accessToken: "t", spotifyUserId: "u", scope: "user-library-read" });

@@ -34,6 +34,8 @@ const listenSchema = z.object({
         recording_mbid: z.string().nullish(),
         release_mbid: z.string().nullish(),
         artist_mbids: z.array(z.string()).nullish(),
+        duration_ms: z.number().nullish().catch(null),
+        duration: z.number().nullish().catch(null),
       })
       .passthrough()
       .nullish(),
@@ -79,6 +81,7 @@ export function toListenItem(listen: Listen): ListenItem {
   // o MBID só vai junto quando é desse artista principal: com o crédito inteiro, seria o de outro
   const primaryMbid = credited.find((artist) => artist.artist_credit_name.trim().toLowerCase() === primary.toLowerCase())?.artist_mbid
     ?? (credited.length === 0 && extra.artist_mbids?.length === 1 ? extra.artist_mbids[0] : undefined);
+  const durationSec = extra.duration_ms ? Math.round(extra.duration_ms / 1000) : extra.duration ?? undefined;
   return {
     rawArtistName: primary,
     rawTrackName: historyStyleTitle(meta.track_name),
@@ -87,6 +90,7 @@ export function toListenItem(listen: Listen): ListenItem {
     artistMbid: primaryMbid ?? undefined,
     recordingMbid: mapping.recording_mbid ?? extra.recording_mbid ?? undefined,
     releaseMbid: mapping.release_mbid ?? extra.release_mbid ?? undefined,
+    ...(durationSec && durationSec > 0 ? { durationSec } : {}),
   };
 }
 

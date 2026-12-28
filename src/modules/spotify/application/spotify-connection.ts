@@ -26,6 +26,19 @@ interface StoredTokens {
   displayName: string;
   /** O que o Spotify de fato concedeu. Conexão antiga, de antes das Curtidas, não tem. */
   scope?: string;
+  /** Quando a pessoa autorizou. Renovar não estende o prazo. Conexão de antes disso não tem. */
+  authorizedAt?: number;
+}
+
+/** O Spotify pede pra autorizar de novo a cada 6 meses (desde 20/07/2026). */
+const AUTHORIZATION_MS = 180 * 86_400_000;
+/** As permissões do Clássico só existem desde este dia: quem tem todas autorizou depois. */
+const CLASSIC_SCOPES_SINCE = Date.UTC(2026, 11, 14);
+
+/** Até quando a autorização vale. Sem a data guardada, o mais cedo que pode vencer. */
+function authorizationEnds(tokens: StoredTokens, connectedAt: Date): Date {
+  const since = tokens.authorizedAt ?? Math.max(connectedAt.getTime(), grantsClassic(tokens.scope) ? CLASSIC_SCOPES_SINCE : 0);
+  return new Date(since + AUTHORIZATION_MS);
 }
 
 /** A conexão já pode ler as Curtidas? Sem o escopo gravado, não: ela é de antes da permissão existir. */
@@ -42,6 +55,8 @@ export interface SpotifyConnectionStatus {
   libraryMissing?: boolean;
   /** Conectado, mas sem as permissões do Clássico: pede pra reconectar. */
   classicMissing?: boolean;
+  /** Até quando a autorização vale: depois disso, só reconectando. */
+  validUntil?: string;
 }
 
 function credentials() {
@@ -79,6 +94,9 @@ const tokenResponse = z.object({
   scope: z.string().optional(),
 });
 
+/** O Spotify disse não pra este token (`invalid_grant`): venceu ou a pessoa tirou a permissão. */
+class SpotifyRefused extends Error {}
+
 async function requestTokens(body: URLSearchParams): Promise<z.infer<typeof tokenResponse>> {
   const { clientId, clientSecret } = credentials();
   const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
@@ -96,6 +114,7 @@ async function requestTokens(body: URLSearchParams): Promise<z.infer<typeof toke
   if (response.status === 429 || response.status >= 500) throw new SpotifyUnavailable();
   const payload = await response.json();
   if (!response.ok) {
+    if (payload.error === "invalid_grant") throw new SpotifyRefused("Autorização recusada.");
     throw new Error(payload.error_description ?? payload.error ?? "Troca de token recusada.");
   }
   const tokens = tokenResponse.safeParse(payload);
@@ -127,6 +146,7 @@ export async function completeConnection(userId: string, code: string): Promise<
     spotifyUserId: profile.id,
     displayName: profile.display_name || profile.id,
     scope: tokens.scope,
+    authorizedAt: Date.now(),
   };
 
   await prisma.providerConnection.upsert({
@@ -163,44 +183,60 @@ async function readTokens(userId: string): Promise<StoredTokens | null> {
 
 export async function getValidAccessToken(
   userId: string,
-): Promise<{ accessToken: string; spotifyUserId: string; scope?: string } | null> {
+): Promise<Access | null> {
   const stored = await readTokens(userId);
   if (!stored) return null;
 
   if (stored.expiresAt - REFRESH_MARGIN_MS > Date.now()) {
-    return { accessToken: stored.accessToken, spotifyUserId: stored.spotifyUserId, scope: stored.scope };
+    return accessOf(stored);
   }
 
+  return renew(userId, stored);
+}
+
+type Access = { accessToken: string; spotifyUserId: string; scope?: string };
+
+/**
+ * Troca o token de renovação por um acesso novo. Só a recusa do próprio
+ * Spotify pede pra reconectar: rede fora, demora, resposta torta ou banco
+ * caído passam, e a próxima chamada tenta de novo com o mesmo token.
+ */
+async function renew(userId: string, stored: StoredTokens): Promise<Access | null> {
+  let next: StoredTokens;
   try {
     const refreshed = await requestTokens(
       new URLSearchParams({ grant_type: "refresh_token", refresh_token: stored.refreshToken }),
     );
-
-    const next: StoredTokens = {
+    next = {
       ...stored,
       accessToken: refreshed.access_token,
       refreshToken: refreshed.refresh_token ?? stored.refreshToken,
       expiresAt: Date.now() + refreshed.expires_in * 1000,
       scope: refreshed.scope ?? stored.scope,
     };
-
-    await prisma.providerConnection.update({
-      where: { userId_provider: { userId, provider: PROVIDER } },
-      data: { encryptedTokens: encryptJson(next) },
-    });
-
-    return { accessToken: next.accessToken, spotifyUserId: next.spotifyUserId, scope: next.scope };
   } catch (error) {
-    // A shared quota pause is not a revoked authorization.
-    if (error instanceof SpotifyUnavailable) return null;
-    console.error("[Spotify] Falha ao renovar o token:", error);
-    await prisma.providerConnection.update({
-      where: { userId_provider: { userId, provider: PROVIDER } },
+    if (!(error instanceof SpotifyRefused)) {
+      if (!(error instanceof SpotifyUnavailable)) console.warn("[Spotify] Não deu pra renovar agora:", error instanceof Error ? error.name : "erro");
+      return null;
+    }
+    // outra chamada pode ter renovado junto e trocado o token: aí o recusado é o velho, e vale o que ela guardou
+    const current = await readTokens(userId).catch(() => null);
+    if (current && current.refreshToken !== stored.refreshToken) return accessOf(current);
+    console.error("[Spotify] Autorização recusada na renovação.");
+    await prisma.providerConnection.updateMany({
+      where: { userId, provider: PROVIDER },
       data: { status: "NEEDS_REAUTH" },
     }).catch(() => null);
     return null;
   }
+  await prisma.providerConnection.update({
+    where: { userId_provider: { userId, provider: PROVIDER } },
+    data: { encryptedTokens: encryptJson(next) },
+  }).catch((error) => console.error("[Spotify] Renovou, mas não guardou:", error instanceof Error ? error.name : "erro"));
+  return accessOf(next);
 }
+
+const accessOf = (tokens: StoredTokens): Access => ({ accessToken: tokens.accessToken, spotifyUserId: tokens.spotifyUserId, scope: tokens.scope });
 
 export async function getConnectionStatus(userId: string): Promise<SpotifyConnectionStatus> {
   if (!isSpotifyConfigured()) {
@@ -227,14 +263,20 @@ export async function getConnectionStatus(userId: string): Promise<SpotifyConnec
     reason: connection?.status === "NEEDS_REAUTH" ? "A autorização expirou; conecte de novo." : undefined,
     libraryMissing: connected && !grantsLibrary(tokens?.scope),
     classicMissing: connected && !grantsClassic(tokens?.scope),
+    validUntil: connection && tokens ? authorizationEnds(tokens, connection.createdAt).toISOString() : undefined,
   };
 }
 
-/** A autorização caiu: a conexão fica, mas pedindo para reconectar. */
-export async function markNeedsReauth(userId: string): Promise<void> {
-  await prisma.providerConnection
-    .updateMany({ where: { userId, provider: PROVIDER }, data: { status: "NEEDS_REAUTH" } })
-    .catch(() => null);
+/**
+ * O Spotify recusou o acesso (401) antes da hora. Um 401 sozinho não prova que
+ * a pessoa tirou a permissão: tenta renovar, e só a recusa da renovação pede
+ * pra reconectar. Devolve se ainda dá pra tentar de novo.
+ */
+export async function recheckConnection(userId: string, refusedToken: string): Promise<boolean> {
+  const stored = await readTokens(userId).catch(() => null);
+  // outra chamada já renovou: o recusado era o velho
+  if (!stored) return false;
+  return stored.accessToken !== refusedToken || (await renew(userId, stored)) !== null;
 }
 
 /**

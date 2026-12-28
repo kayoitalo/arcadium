@@ -2,7 +2,7 @@ import { z } from "zod";
 import { editionlessTitle, sameRecordingText } from "@/lib/music/recording-match";
 import { spotifyCatalogToken } from "../infrastructure/spotify-catalog-token";
 import { spotifyFetch } from "../infrastructure/spotify-http";
-import { getValidAccessToken, grantsClassic, markNeedsReauth } from "./spotify-connection";
+import { getValidAccessToken, grantsClassic, recheckConnection } from "./spotify-connection";
 
 /**
  * O Spotify no Clássico: o que tocou, o que toca agora, tocar o disco e
@@ -131,8 +131,8 @@ async function call(userId: string, token: string, path: string, init: RequestIn
       ...init, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}) },
     });
-    // a pessoa tirou a permissão lá no Spotify: a conexão fica, pedindo pra reconectar
-    if (response.status === 401) { await markNeedsReauth(userId); return null; }
+    // o acesso caiu antes da hora: renova pra próxima, ou pede pra reconectar se a pessoa tirou a permissão
+    if (response.status === 401) { await recheckConnection(userId, token); return null; }
     return response;
   } catch {
     return null;
