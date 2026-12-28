@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { dateOf, type Dia } from "@/components/amigo/use-fita";
 import { coverProxyUrl } from "@/lib/cover";
@@ -87,12 +88,17 @@ export function DiaDeHoje({ dia, failed = false, onRetry }: { dia: Dia | null; f
           </p>
         ) : (
           <>
-            {plays && dia.last && (
+            {dia.late && dia.last && (
+              <p className={styles.diaConta}>
+                teu histórico tá atrasado · a última que chegou foi <b>{dia.last.day}, {dia.last.time}</b>, {dia.last.track}
+              </p>
+            )}
+            {!dia.late && plays && dia.last && (
               <p className={styles.diaConta}>
                 de ontem pra cá · <b>{plays}</b> · a última às <b>{dia.last.time}</b>, {dia.last.track}
               </p>
             )}
-            {!plays && dia.last && (
+            {!dia.late && !plays && dia.last && (
               <p className={styles.diaConta}>
                 nada tocou nas últimas 24 horas · a última foi <b>{dia.last.day}, {dia.last.time}</b>, {dia.last.track}
               </p>
@@ -100,6 +106,9 @@ export function DiaDeHoje({ dia, failed = false, onRetry }: { dia: Dia | null; f
           </>
         )}
       </div>
+      {dia.spotifyEnds && (
+        <p className={styles.diaConta}>a ligação com o Spotify vence em <b>{dia.spotifyEnds}</b> · <Link className={styles.diaTentar} href="/settings?aba=conexoes">reconecta</Link></p>
+      )}
       {dia.capas.length > 0 && (
         <ol className={styles.diaFita} aria-label="O que tocou por último">
           {dia.capas.map((capa) => (

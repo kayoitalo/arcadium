@@ -5,6 +5,7 @@ import { coverProxyUrl } from "@/lib/cover";
 import { deadline } from "@/lib/http/deadline";
 import { privateFetch } from "@/lib/http/private-fetch";
 import { cleanTitle } from "@/lib/music/track-title";
+import type { HistoryNotices } from "@/modules/listening/application/history-notices";
 import type { Folha } from "./aviso";
 
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -14,6 +15,8 @@ interface HistoryPage {
   events: Array<{ id: string; playedAt: string; rawArtistName: string; rawTrackName: string; rawAlbumName: string | null; coverUrl: string | null }>;
   totalItems: number;
   since: string | null;
+  /** Só pro dono, e só quando a tela pede. */
+  notices?: HistoryNotices | null;
 }
 
 /**
@@ -32,6 +35,10 @@ export interface Dia {
     day: string;
   } | null;
   capas: Folha[];
+  /** Tocou música que o histórico ainda não recebeu. */
+  late: boolean;
+  /** O dia em que a ligação com o Spotify vence ("14 de junho"), quando falta pouco. */
+  spotifyEnds: string | null;
 }
 
 const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "long" });
@@ -62,6 +69,8 @@ export function diaFrom(page: HistoryPage, now = new Date(), limit = 100): Dia {
         : lastAt.getFullYear() === now.getFullYear() ? dayMonth.format(lastAt) : `${dayMonth.format(lastAt)} de ${lastAt.getFullYear()}`,
     } : null,
     capas: fita,
+    late: page.notices?.late ?? false,
+    spotifyEnds: page.notices?.spotifyEnds ? dayMonth.format(new Date(page.notices.spotifyEnds)) : null,
   };
 }
 
@@ -102,7 +111,7 @@ export function useFita(enabled = true): FitaState & { retry: () => void } {
     // sem prazo, uma resposta que trava deixaria o cabeçalho esperando pra sempre
     const limit = deadline(controller.signal, HISTORY_MS);
     const fail = () => { if (!controller.signal.aborted) setValue((current) => ({ ...current, settled: true, failed: true })); };
-    privateFetch("/api/history?limit=100", { signal: limit.signal, cache: "no-store" })
+    privateFetch("/api/history?limit=100&avisos=1", { signal: limit.signal, cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<HistoryPage>) : null))
       .then((page) => {
         limit.done();

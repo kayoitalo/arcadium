@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
+  SemEdicao: class extends Error {},
   auth: vi.fn(), cadernos: vi.fn(), escolher: vi.fn(), catalogo: vi.fn(() => "catalogo-do-amigo"), spotify: vi.fn(() => "spotify-do-amigo"),
   construido: vi.fn(), view: vi.fn(async () => ({ today: {} })), marcar: vi.fn(async () => true), devolver: vi.fn(async () => true),
 }));
@@ -7,6 +8,7 @@ vi.mock("@/lib/security/api-auth", () => ({ authorizeApi: mocks.auth }));
 vi.mock("@/modules/classics/application/amigos", () => ({ cadernosDe: mocks.cadernos, escolherCadernos: mocks.escolher, catalogoDoAmigo: mocks.catalogo, spotifyDoAmigo: mocks.spotify }));
 vi.mock("@/modules/classics/application/classics-service", () => ({
   isDayKey: () => true, isMonthKey: () => true,
+  SemEdicao: mocks.SemEdicao,
   ClassicsService: class { constructor(...args: unknown[]) { mocks.construido(...args); } view = mocks.view; marcar = mocks.marcar; devolver = mocks.devolver; },
 }));
 import { GET, POST } from "./route";
@@ -53,6 +55,11 @@ describe("o Clássico do amigo na rota", () => {
       expect((await POST(post({ action: "DEVOLVER", albumKey: "thriller", devolvido: true }))).status).toBe(200);
       expect(mocks.devolver).toHaveBeenLastCalledWith(quem.userId, "thriller", true);
     }
+  });
+  it("a visita antes da primeira edição lê que não tem jornal, em vez de abrir um", async () => {
+    mocks.auth.mockResolvedValue({ ...owner, visitor: true, role: "visitor", inviteId: "invite" });
+    mocks.view.mockRejectedValueOnce(new mocks.SemEdicao());
+    expect((await GET(new Request("https://app.test/api/classics"))).status).toBe(404);
   });
   it("guarda os cadernos do guia", async () => {
     mocks.auth.mockResolvedValue(friend);

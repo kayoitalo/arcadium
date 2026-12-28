@@ -1,4 +1,4 @@
-import { getValidAccessToken, grantsLibrary, markNeedsReauth } from "./spotify-connection";
+import { getValidAccessToken, grantsLibrary, recheckConnection } from "./spotify-connection";
 import { spotifyFetch } from "../infrastructure/spotify-http";
 
 export interface SavedTrack { artistName: string; trackName: string; addedAt: string | null }
@@ -34,7 +34,7 @@ export async function loadSavedTracks(userId: string, now = Date.now()): Promise
     signal: AbortSignal.timeout(4_000),
     cache: "no-store",
   });
-  if (response.status === 401) { await markNeedsReauth(userId); return []; }
+  if (response.status === 401) { await recheckConnection(userId, token.accessToken); return []; }
   if (!response.ok) {
     // 403 aqui é o modo de desenvolvimento do Spotify barrando o endpoint: vale saber no log
     console.warn(`[Spotify] Curtidas indisponíveis: HTTP ${response.status}`);

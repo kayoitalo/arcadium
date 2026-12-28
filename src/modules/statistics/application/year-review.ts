@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
+import { anoDeClassicos } from "@/modules/classics/application/ano-de-classicos";
 import { localDay, localDayBounds } from "@/modules/statistics/domain/month-calendar";
-import { yearChapters, type YearChapter, type YearFacts } from "@/modules/statistics/domain/year-chapters";
+import { yearChapters, type YearChapter, type YearDoor, type YearFacts } from "@/modules/statistics/domain/year-chapters";
 import { loadGenreRace } from "@/modules/statistics/application/genre-race";
 
 /*
@@ -18,16 +19,30 @@ export interface YearMonth {
 export interface YearReview {
   year: number;
   ongoing: boolean;
+  /** Os anos com escuta, do mais novo pro mais antigo. */
+  years: number[];
   chapters: YearChapter[];
   /** Os meses contados até aqui, de janeiro em diante: a fita do ano. */
   months: YearMonth[];
 }
 
-export async function loadYearReview(userId: string, now = new Date()): Promise<YearReview> {
+/** Em janeiro o ano novo mal começou: sem ninguém pedir outro, abre no que acabou. */
+const openingYear = (today: string, years: number[]) => {
+  const current = Number(today.slice(0, 4));
+  return today.slice(5, 7) === "01" && years.includes(current - 1) ? current - 1 : current;
+};
+
+/** O ano pedido (`asked`), se tem escuta nele; senão, o da vez. */
+export async function loadYearReview(userId: string, now = new Date(), asked?: number): Promise<YearReview> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
   let timezone = user?.timezone ?? "America/Sao_Paulo";
   try { new Intl.DateTimeFormat("pt-BR", { timeZone: timezone }); } catch { timezone = "America/Sao_Paulo"; }
-  const year = Number(localDay(now, timezone).slice(0, 4));
+  const heard = await prisma.$queryRaw<Array<{ year: number }>>`
+    SELECT DISTINCT EXTRACT(YEAR FROM ("playedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::int AS year
+    FROM "ListeningEvent" WHERE "userId" = ${userId} AND "playedAt" < ${now}
+    ORDER BY 1 DESC`;
+  const years = heard.map((row) => Number(row.year));
+  const year = asked !== undefined && years.includes(asked) ? asked : openingYear(localDay(now, timezone), years);
   const start = localDayBounds(`${year}-01-01`, timezone)!.start;
   const end = localDayBounds(`${year + 1}-01-01`, timezone)!.start;
   const until = now < end ? now : end;
@@ -74,12 +89,18 @@ export async function loadYearReview(userId: string, now = new Date()): Promise<
       ) per_month ORDER BY month, plays DESC, name ASC`,
   ], { isolationLevel: "RepeatableRead" });
 
-  // a corrida do ano: de janeiro até o mês corrente; se falhar, o capítulo só não aparece
+  // a corrida do ano: de janeiro até o mês corrente; se falhar, o capítulo só não aparece.
+  // num ano fechado, o último instante dele: a meia-noite seguinte já é janeiro do outro
+  const raceUntil = now < end ? until : new Date(end.getTime() - 1);
   const throughMonth = now < end ? Number(localDay(now, timezone).slice(5, 7)) : 12;
-  const race = await loadGenreRace(userId, until, [], throughMonth).catch(() => null);
+  const [race, classics] = await Promise.all([
+    loadGenreRace(userId, raceUntil, [], throughMonth).catch(() => null),
+    anoDeClassicos(userId, year, timezone, now).catch(() => null),
+  ]);
   const n = (value: unknown) => Number(value ?? 0);
   // o nome do ano já tem o capítulo dele: "quem chegou" é o novato seguinte, se o do ano também for novo
-  const arrived = newcomers.find((row) => row.name !== artists[0]?.name && n(row.plays) > 0);
+  // no primeiro ano do histórico todo mundo é novo pra ele, não pra quem ouve: aí ninguém "chegou"
+  const arrived = year === years.at(-1) ? undefined : newcomers.find((row) => row.name !== artists[0]?.name && n(row.plays) > 0);
   const facts: YearFacts = {
     year, ongoing: now < end, throughMonth: now < end ? Number(localDay(now, timezone).slice(5, 7)) : 12,
     plays: n(totals[0]?.plays), artists: n(totals[0]?.artists),
@@ -97,5 +118,12 @@ export async function loadYearReview(userId: string, now = new Date()): Promise<
     const album = monthAlbums.find((row) => n(row.month) === month);
     return { month, plays: facts.monthPlays![index], album: album ? { name: album.name, artist: album.artist, coverUrl: album.coverUrl } : null };
   });
-  return { year, ongoing: facts.ongoing, chapters: yearChapters(facts), months: yearMonths };
+  // o corredor: o clássico que ficou do mês ou, sem clássico, o disco que mais tocou nele
+  facts.classics = classics;
+  facts.doors = yearMonths.flatMap(({ month, plays, album }): YearDoor[] => {
+    const mes = classics?.meses.find((row) => row.month === month);
+    if (mes) return [{ month, plays, ...mes.ficou, classics: { inteiros: mes.inteiros, sairam: mes.sairam, cinco: mes.cinco } }];
+    return album ? [{ month, plays, title: album.name, artist: album.artist, coverUrl: album.coverUrl, classics: null }] : [];
+  });
+  return { year, ongoing: facts.ongoing, years, chapters: yearChapters(facts), months: yearMonths };
 }

@@ -20,7 +20,7 @@ let feedLoading: Promise<FeedRelease[]> | null = null;
 async function fetchFeed(): Promise<FeedRelease[]> {
   const params = new URLSearchParams({ days: String(FEED_DAYS), past: "true", future: "false" });
   const response = await fetch(`https://api.listenbrainz.org/1/explore/fresh-releases/?${params}`, {
-    headers: { "User-Agent": process.env.LISTENBRAINZ_USER_AGENT || "Arcadium/0.1" },
+    headers: { "User-Agent": process.env.LISTENBRAINZ_USER_AGENT || "Arcadium/0.1 (https://github.com/kayoitalo/arcadium)" },
     signal: AbortSignal.timeout(8_000),
     cache: "no-store",
   });

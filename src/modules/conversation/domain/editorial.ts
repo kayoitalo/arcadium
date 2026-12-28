@@ -7,6 +7,7 @@ export function editorialKey(moment: ConversationMoment) {
     : e.kind === "loop" ? [e.kind, e.artist, e.track]
     : e.kind === "night" ? [e.kind, e.steps[0]?.when ?? e.from]
     : e.kind === "binge" ? [e.kind, e.artist, e.day]
+    : e.kind === "volta" ? [e.kind, e.album, e.artist]
     : e.kind === "comeback" || e.kind === "outlier" || e.kind === "debut" ? [e.kind, e.artist] : [e.kind, ...e.focus.slice().sort()];
   return createHash("sha256").update(JSON.stringify(subject).toLowerCase()).digest("hex");
 }
@@ -19,6 +20,7 @@ export function editorialSubject(moment: ConversationMoment) {
   if (e.kind === "debut") return `${e.artist} · estreias`;
   if (e.kind === "night") return `Madrugada de ${e.steps[0]?.when ?? e.from} · sessões de madrugada`;
   if (e.kind === "binge") return `${e.artist} · ${e.day} · dias de um artista só`;
+  if (e.kind === "volta") return `${e.album} · ${e.artist} · discos do Clássico que voltaram`;
   if (e.kind === "outlier") return `${e.artist} · ponto fora da curva`;
   return `Épocas na escuta: ${e.focus.slice().sort().join(", ")}`;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: vi.fn(), aggregate: vi.fn(), sql: vi.fn() }));
-vi.mock("@/lib/db/prisma", () => ({ prisma: { user: { findUnique: mocks.user }, listeningEvent: { aggregate: mocks.aggregate }, $queryRaw: mocks.sql,
+vi.mock("@/lib/db/prisma", () => ({ prisma: { classicDay: { findMany: async () => [] }, classicFavorita: { findMany: async () => [] }, classicReview: { findMany: async () => [] }, user: { findUnique: mocks.user }, listeningEvent: { aggregate: mocks.aggregate }, $queryRaw: mocks.sql,
   $transaction: (queries: Promise<unknown>[], options: unknown) => { expect(options).toEqual({ isolationLevel: "RepeatableRead" }); return Promise.all(queries); },
 } }));
 import { PortraitService } from "./portrait-service";

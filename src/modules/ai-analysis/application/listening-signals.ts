@@ -245,6 +245,9 @@ export function findLateNight(events: TimedPlay[], timeZone: string, minPlays = 
   return best;
 }
 
+/** O disco do dia tocou entre uma hora e outra: a sessão que sobra sem ele não foi seguida. */
+export const cortada = (de: Date, ate: Date, doDia: Array<{ at: Date }>) => doDia.some((play) => play.at > de && play.at < ate);
+
 export interface BingeDay {
   artist: string;
   plays: number;

@@ -7,12 +7,20 @@ describe("as edições originais", () => {
   it("cada disco existe no catálogo e toda imagem vem do Cover Art Archive por https, que o /api/cover aceita", () => {
     for (const [key, ed] of Object.entries({ ...EDICOES_DA_BUSCA, ...EDICOES_ORIGINAIS })) {
       expect(classicByKey(key), key).not.toBeNull();
+      if (!ed) continue;
       for (const url of [ed.frente, ed.verso, ed.dentro, ed.dentroDir, ...(ed.selos ?? [])].filter(Boolean)) expect(url, key).toMatch(/^https:\/\/coverartarchive\.org\/release\/[0-9a-f-]{36}\//);
     }
   });
   it("a revisada à mão passa por cima da busca", () => {
     expect(edicaoOriginal("dark-side")?.edicao).toContain("Harvest SHVL 804");
     expect(edicaoOriginal("nao-existe")).toBeNull();
+  });
+  it("onde a busca trouxe outro disco, vale o conferido; sem imagem do certo, nenhuma", () => {
+    expect(edicaoOriginal("getz-gilberto")?.edicao).toContain("V6-8545");
+    expect(edicaoOriginal("fat-of-the-land")?.edicao).toContain("1997");
+    expect(edicaoOriginal("sign-o-the-times")?.edicao).toContain("1987");
+    expect(edicaoOriginal("nx-zero")?.edicao).toContain("2006");
+    for (const key of ["lado-b", "funk-brasil"]) { expect(EDICOES_DA_BUSCA[key], key).toBeDefined(); expect(edicaoOriginal(key), key).toBeNull(); }
   });
   it("o selo troca do lado A pro B na metade do disco", () => {
     const ed = edicaoOriginal("dark-side");

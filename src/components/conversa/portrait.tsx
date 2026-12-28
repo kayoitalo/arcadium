@@ -37,6 +37,7 @@ export function Portrait() {
   const missingText=missing?.reason==="NOT_CONFIGURED" ? "As fotos do Spotify não estão disponíveis neste ambiente." : missing?.reason==="AMBIGUOUS" ? "Encontrei uma dúvida na identificação. Prefiro deixar a foto de fora." : "O Spotify não trouxe uma foto identificada deste artista.";
   const imageKey=selected?.name+":"+(photo?.imageUrl??""); const photoReady=Boolean(photo&&loadedPhoto===imageKey&&failedPhoto!==imageKey);
   const reservePhoto=Boolean(image.loading||photo&&failedPhoto!==imageKey);
+  const classico=selected ? data?.classico[selected.name] : undefined; const doDia=(view==="all"?classico?.doDia:classico?.doDiaRecente)??0;
   const inkKey="portrait:"+view+":"+selected?.name+":"+visit;
   const pen = usePen(stage, (origin) => {
     const gestures: import("@/components/amigo/trace").TraceGesture[] = [];
@@ -102,6 +103,14 @@ export function Portrait() {
               <div className={styles.comparison} aria-label="Reproduções por período"><div><span>30 dias anteriores</span><strong>{count(recent.previous)}</strong><i style={{width:`${Math.max(recent.previous,recent.current) ? recent.previous/Math.max(recent.previous,recent.current)*100 : 0}%`}} /></div><div><span>últimos 30 dias</span><strong ref={metricRef}>{count(recent.current)}</strong><i style={{width:`${Math.max(recent.previous,recent.current) ? recent.current/Math.max(recent.previous,recent.current)*100 : 0}%`}} /></div></div>
               <p className={styles.annotation}>↳ o agora, com o antes logo ao lado.</p>
             </>}
+            {classico && (classico.discos.length > 0 || doDia > 0) && <div className={styles.classico}>
+              {classico.discos.length > 0 && <><p>{selected.name} no Clássico</p>
+              <ul>{classico.discos.map((disco) => <li key={disco.title}><Link href="/classicos/estante">{disco.title}</Link>
+                {disco.nota ? <span role="img" aria-label={`${disco.nota} de 5 estrelas`}>{"★".repeat(disco.nota)}</span> : null}
+                {disco.favoritas.length > 0 && <small>{disco.favoritas.length === 1 ? "favorita" : "favoritas"}: {disco.favoritas.join(", ")}</small>}
+              </li>)}</ul></>}
+              {doDia > 0 && <small>{doDia === 1 ? "1 audição" : `${count(doDia)} audições`} do disco do dia {doDia === 1 ? "ficou" : "ficaram"} fora dessa conta.</small>}
+            </div>}
             <Link className={styles.follow} href={`/history?search=${encodeURIComponent(selected.name)}`}>seguir as reproduções de {selected.name} →</Link>
             </div>
             <figure className={styles.posterPhoto} data-empty={!reservePhoto}><div ref={photoRef} className={styles.photoSpace} data-loaded={photoReady}>

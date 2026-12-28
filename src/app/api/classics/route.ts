@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
 import { json, fail, serverError } from "@/lib/http/api";
-import { ClassicsService } from "@/modules/classics/application/classics-service";
+import { ClassicsService, SemEdicao } from "@/modules/classics/application/classics-service";
 import { isDayKey, isMonthKey } from "@/modules/classics/domain/calendar";
 import { CLASSIC_GENRES } from "@/modules/classics/domain/catalog";
 import { CONTEXTO_MAX_CHARS, FAMILIARIDADES, REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
@@ -43,7 +43,7 @@ const guiaPrimeiro = () => fail("Escolhe os cadernos no guia antes do primeiro d
 /**
  * O jornal do dia: o disco, o progresso pelo histórico, o mês, as coleções e as edições anteriores.
  * Com `?mes=AAAA-MM`, outro mês do calendário; com `?dia=AAAA-MM-DD`, as edições daquele dia, pra ler de novo;
- * com `?estante`, a estante do leitor, com o disco de amanhã lacrado.
+ * com `?chamada`, só o disco e a manchete, sem esperar provedor; com `?estante`, a estante do leitor, com o disco de amanhã lacrado.
  */
 export async function GET(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
@@ -56,6 +56,7 @@ export async function GET(request: Request) {
     // na visita a folha sai sem o Spotify do dono e sem o que toca agora
     const service = servicoDe(access);
     if (mes) return json({ month: await service.month(access.userId, mes) });
+    if (params.has("chamada")) return json({ chamada: await service.chamada(access.userId) });
     if (params.has("estante")) return json({ estante: await service.estante(access.userId) });
     if (dia) {
       // a sala, reouvindo um disco antigo, precisa saber se o Spotify toca daqui
@@ -64,6 +65,7 @@ export async function GET(request: Request) {
     }
     return json(await service.view(access.userId));
   } catch (error) {
+    if (error instanceof SemEdicao) return fail("O Clássico daqui ainda não teve a primeira edição.", 404);
     return serverError("classics", error, "O jornal não saiu agora. Tenta de novo em instantes.");
   }
 }

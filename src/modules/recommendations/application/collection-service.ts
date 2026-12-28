@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { capaDaPorta } from "@/modules/classics/domain/portas";
 import { DiscoveryConflict, type FeedbackEntry } from "../domain/feedback";
 import { MAX_SELECTED_TRACKS, type SelectedTrack } from "../domain/collection";
 
@@ -43,12 +44,19 @@ export class CollectionService {
     // a capa vem da indicação que deu origem à faixa guardada, quando ela ainda existe
     const covers = new Map((await prisma.recommendationItem.findMany({ where: { id: { in: rows.map((row) => row.sourceItemId) }, session: { userId } }, select: { id: true, coverUrl: true } }))
       .map((item) => [item.id, item.coverUrl]));
-    return rows.map((row) => ({ id: row.sourceItemId, artistName: row.artistName, trackName: row.trackName, action: row.action as "liked" | "saved", coverUrl: covers.get(row.sourceItemId) ?? null }));
+    return rows.map((row) => ({ id: row.sourceItemId, artistName: row.artistName, trackName: row.trackName, action: row.action as "liked" | "saved", coverUrl: covers.get(row.sourceItemId) ?? capaDaPorta(row.sourceItemId) }));
   }
   async remove(userId: string, item: Pick<SelectedTrack, "artistName" | "trackName">) {
     await prisma.$transaction(async (tx) => {
       await lockCollection(tx, userId);
       await tx.collectionEntry.deleteMany({ where: { userId, key: collectionKey(item) } });
+    });
+  }
+  /** Guarda uma faixa que não veio de uma busca: quem chama já conferiu de onde ela é. */
+  async keep(userId: string, item: SelectedTrack) {
+    await prisma.$transaction(async (tx) => {
+      await lockCollection(tx, userId);
+      await putCollection(tx, userId, item);
     });
   }
   async importLocal(userId: string, items: SelectedTrack[]) {

@@ -6,6 +6,8 @@ export interface ListenItem {
   artistMbid?: string;
   recordingMbid?: string;
   releaseMbid?: string;
+  /** Quanto dura a faixa, quando a fonte diz. */
+  durationSec?: number;
 }
 
 export interface ListenPage {

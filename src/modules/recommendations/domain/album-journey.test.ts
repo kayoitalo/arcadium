@@ -26,6 +26,14 @@ describe("an explicit album edition", () => {
     if (problem === "too-long") a.trackCount = 81;
     expect(parseAlbumEdition([a, ...rows], "42", "BR", at)).toBeNull();
   });
+  it("with soMusicas, accepts an announced item that is not a song, but never a hole in the sequence", () => {
+    const a = { ...album(), trackCount: 4 }, video = { ...songs()[2], trackId: 9, kind: "music-video", trackNumber: 2 };
+    expect(parseAlbumEdition([a, ...songs()], "42", "BR", at)).toBeNull();
+    expect(parseAlbumEdition([a, ...songs()], "42", "BR", at, true)?.tracks).toHaveLength(3);
+    expect(parseAlbumEdition([a, ...songs(), video], "42", "BR", at, true)?.tracks).toHaveLength(3);
+    expect(parseAlbumEdition([a, songs()[1], songs()[2]], "42", "BR", at, true)).toBeNull();
+    expect(parseAlbumEdition([a], "42", "BR", at, true)).toBeNull();
+  });
   it("keeps a track with absent preview without substituting an unsafe URL", () => {
     const rows = songs(); rows[0].previewUrl = "https://apple.com.attacker.test/audio";
     expect(parseAlbumEdition([album(), ...rows], "42", "BR", at)!.tracks[0].previewUrl).toBeNull();

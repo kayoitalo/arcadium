@@ -5,7 +5,9 @@ const { ClassicsService } = await import("./classics-service");
 const { isDayKey } = await import("../domain/calendar");
 const { originalTracks, partirAudicoes, pickAlbum, proximoDiscoAntigo, semanaDe, repescagens, REPESCAGEM_DIAS } = await import("../domain/selecao");
 const { CLASSICS, COLLECTIONS, COLLECTION_SHELVES, MAX_COLLECTIONS_PER_ALBUM, classicByKey } = await import("../domain/catalog");
+const { trackIndex } = await import("../domain/progress");
 const { manchetesDoDisco } = await import("../domain/materias");
+const { EDICOES_APPLE, edicaoApple } = await import("../domain/edicoes-apple");
 
 const t = (trackName: string, disc = 1) => ({ trackName, disc, durationMs: 200_000 });
 
@@ -25,9 +27,9 @@ describe("a edição do disco", () => {
     const summary = (collectionId: string, albumName: string, trackCount: number) => ({ provider: "itunes", collectionId, storefront: "BR", artistName: "Pink Floyd", albumName, trackCount, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness: null });
     const lookupEdition = vi.fn(async (id: string) => ({ album: summary(id, "x", 10), tracks: Array.from({ length: 10 }, (_, i) => ({ ...t(`F${i}`), trackId: String(i), artistName: "Pink Floyd", number: i + 1, previewUrl: null, sourceUrl: null })) }));
     const catalog = { searchEditions: vi.fn(async () => []), artistEditions: vi.fn(async () => [summary("11", "The Dark Side of the Moon", 11), summary("10", "The Dark Side of the Moon (50th Anniversary) [Remastered]", 10)]), lookupEdition };
-    const edition = await new ClassicsService(catalog as never).resolveEdition(classicByKey("dark-side")!);
+    const edition = await new ClassicsService(catalog as never).resolveEdition({ ...classicByKey("dark-side")!, key: "sem-numero-fixo" });
     expect(catalog.artistEditions).toHaveBeenCalled();
-    expect(lookupEdition).toHaveBeenCalledWith("10");
+    expect(lookupEdition).toHaveBeenCalledWith("10", { soMusicas: true });
     expect(edition?.tracks).toHaveLength(10);
   });
   it("não aceita o disco de remixes nem o ao vivo com o mesmo nome", async () => {
@@ -35,9 +37,61 @@ describe("a edição do disco", () => {
     const faixas = (sufixo: string) => Array.from({ length: 11 }, (_, i) => ({ ...t(`F${i}${sufixo}`), trackId: String(i), artistName: "Emicida", number: i + 1, previewUrl: null, sourceUrl: null }));
     const lookupEdition = vi.fn(async (id: string) => ({ album: summary(id, "AmarElo", 11), tracks: faixas(id === "vivo" ? " (Ao Vivo)" : "") }));
     const catalog = { searchEditions: vi.fn(async () => [summary("remix", "AmarElo (Remixes)", 11), summary("vivo", "AmarElo", 11), summary("estudio", "AmarElo", 11)]), lookupEdition };
-    const edition = await new ClassicsService(catalog as never).resolveEdition(classicByKey("amarelo")!);
-    expect(lookupEdition).not.toHaveBeenCalledWith("remix");
+    const edition = await new ClassicsService(catalog as never).resolveEdition({ ...classicByKey("amarelo")!, key: "sem-numero-fixo" });
+    expect(lookupEdition).not.toHaveBeenCalledWith("remix", expect.anything());
     expect(edition?.collectionId).toBe("estudio");
+  });
+  it("a edição conferida à mão vai direto pelo número; se a Apple tirar do ar, a busca volta a valer", async () => {
+    const album = classicByKey("leandro-leonardo-4")!, id = edicaoApple(album.key)!;
+    const summary = (collectionId: string, trackCount = album.tracks) => ({ provider: "itunes", collectionId, storefront: "BR", artistName: album.artist, albumName: "Volume 4", trackCount, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness: null });
+    const faixas = (n: number) => Array.from({ length: n }, (_, i) => ({ ...t(`F${i}`), trackId: String(i), artistName: album.artist, number: i + 1, previewUrl: null, sourceUrl: null }));
+    const catalog = { searchEditions: vi.fn(async () => [summary("busca")]), lookupEdition: vi.fn(async (pedido: string) => ({ album: summary(pedido), tracks: faixas(album.tracks) }) as unknown) };
+    expect((await new ClassicsService(catalog as never).resolveEdition(album))?.collectionId).toBe(id);
+    expect(catalog.searchEditions).not.toHaveBeenCalled();
+    catalog.lookupEdition.mockImplementation(async (pedido: string) => (pedido === id ? null : { album: summary(pedido), tracks: faixas(album.tracks) }));
+    expect((await new ClassicsService(catalog as never).resolveEdition(album))?.collectionId).toBe("busca");
+    // faltou música, e não só um vídeo: não serve
+    catalog.lookupEdition.mockImplementation(async (pedido: string) => ({ album: summary(pedido), tracks: faixas(album.tracks - 1) }));
+    expect(await new ClassicsService(catalog as never).resolveEdition(album)).toBeNull();
+  });
+  it("numa coletânea, a faixa guarda o artista dela, e a audição dele conta só nela", () => {
+    const tracks = originalTracks([{ ...t("Baby (Remastered)"), artistName: "Gal Costa & Caetano Veloso" }, { ...t("Bat Macumba"), artistName: "Gilberto Gil" }, { ...t("Hino"), artistName: "Vários intérpretes" }], 3, false, 1, ["Vários Artistas", "Vários intérpretes"]);
+    expect(tracks.map((x) => x.artist)).toEqual(["Gal Costa & Caetano Veloso", "Gilberto Gil", undefined]);
+    const ouve = (artist: string, track: string) => trackIndex(tracks, ["Vários Artistas", "Vários intérpretes"], { artist, track });
+    expect(ouve("Gal Costa", "Baby")).toBe(0);
+    expect(ouve("Gilberto Gil", "Bat Macumba")).toBe(1);
+    expect(ouve("Gilberto Gil", "Baby")).toBe(-1);
+    expect(ouve("Os Mutantes", "Baby")).toBe(-1);
+  });
+  it("a reedição remixada conta como o disco, e o disco como ela; um club mix, não", () => {
+    const conta = (daEdicao: string, ouvida: string) => trackIndex([{ name: daEdicao, durationSec: 160 }], ["The Beatles"], { artist: "The Beatles", track: ouvida }) === 0;
+    expect(conta("Taxman (2022 Mix)", "Taxman - Remastered 2009")).toBe(true);
+    expect(conta("Taxman (Remastered 2009)", "Taxman - 2022 Mix")).toBe(true);
+    expect(conta("Taxman (Remastered 2009)", "Taxman (Club Mix)")).toBe(false);
+    expect(conta("Taxman (Remastered 2009)", "Taxman (Live 2022)")).toBe(false);
+  });
+  it("fica com o original antes do censurado, do remixado e do acústico, mesmo que a busca só traga esses", async () => {
+    const album = classicByKey("revolver")!;
+    const summary = (collectionId: string, albumName: string, trackCount: number, explicitness = "notExplicit") => ({ provider: "itunes", collectionId, storefront: "BR", artistName: album.artist, albumName, trackCount, releaseDate: null, sourceUrl: "https://music.apple.com/x", artworkUrl: null, fetchedAt: "", explicitness });
+    const busca = [summary("acustico", "Revolver (Acoustic)", 14), summary("mix", "Revolver (2022 Mix)", 14), summary("limpo", "Revolver", 14, "cleaned")];
+    const catalog = { searchEditions: vi.fn(async () => busca), artistEditions: vi.fn(async () => [summary("original", "Revolver (Remastered)", 16)]),
+      lookupEdition: vi.fn(async (id: string) => ({ album: summary(id, "Revolver", 14), tracks: Array.from({ length: 14 }, (_, i) => ({ ...t(`F${i}`), trackId: String(i), artistName: album.artist, number: i + 1, previewUrl: null, sourceUrl: null })) })) };
+    const escolhida = async () => { catalog.lookupEdition.mockClear(); await new ClassicsService(catalog as never).resolveEdition({ ...album, key: "sem-numero-fixo" }); return catalog.lookupEdition.mock.calls[0]?.[0]; };
+    expect(await escolhida()).toBe("original");
+    catalog.artistEditions.mockResolvedValue([]);
+    expect(await escolhida()).toBe("mix");
+    busca.splice(1, 1);
+    expect(await escolhida()).toBe("limpo");
+    busca.splice(1, 1);
+    expect(await escolhida()).toBeUndefined();
+  });
+  it("todo disco da estante tem o número dele na Apple, menos os quatro que a loja do Brasil não tem", () => {
+    expect(CLASSICS.filter((album) => !edicaoApple(album.key)).map((album) => album.key).sort()).toEqual(["aclame", "coisas", "hip-hop-tuning", "lado-b"]);
+  });
+  it("cada edição conferida é de um disco da estante, uma pra cada", () => {
+    for (const key of Object.keys(EDICOES_APPLE)) expect(classicByKey(key), key).not.toBeNull();
+    expect(new Set(Object.values(EDICOES_APPLE)).size).toBe(Object.keys(EDICOES_APPLE).length);
+    for (const id of Object.values(EDICOES_APPLE)) expect(id).toMatch(/^\d+$/);
   });
   it("num disco ao vivo, as faixas marcadas (Ao Vivo) são o próprio disco", async () => {
     const album = classicByKey("legiao-acustico")!;
@@ -500,6 +554,67 @@ describe("a data pedida ao calendário", () => {
 });
 
 describe("na visita", () => {
+  // 12h de atraso: às 20h, a visita sabe o que tocou até as 8h
+  const hoje = "2026-12-10", ontem = "2026-12-09", agora = new Date(`${hoje}T20:00:00Z`);
+  const [album, outro] = CLASSICS;
+  const edicao = (disco: typeof album) => ({ collectionId: disco.key, albumName: disco.title, artistName: disco.artist, artworkUrl: null, sourceUrl: null, tracks: [{ name: "Faixa A", durationSec: 300 }, { name: "Faixa B", durationSec: 300 }] });
+  const s = (iso: string) => Date.parse(iso) / 1000;
+  const linha = (over: Record<string, unknown> = {}) => ({ id: "d0", userId: "u1", dayKey: hoje, slot: 0, timezone: "UTC", albumKey: album.key, genre: "mistura", nextGenre: null, anunciado: null, pulado: null, devolvido: false, edition: edicao(album), spotify: null, story: null, result: null, createdAt: new Date(`${hoje}T05:00:00Z`), updatedAt: agora, ...over });
+  const monta = async (rows: Array<ReturnType<typeof linha>>, ouvidas: Array<{ track: string; at: string; artist?: string }> = [], voltas: unknown[] = []) => {
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
+    // qualquer escrita derruba o teste
+    const leitura = (metodos: Record<string, unknown>) => new Proxy(metodos, { get: (alvo, nome: string) => alvo[nome] ?? (() => { throw new Error(`a visita chamou ${nome}`); }) });
+    type Filtro = { dayKey?: string | { lt?: string; gte?: string; lte?: string } };
+    const passa = (row: ReturnType<typeof linha>, { dayKey: f }: Filtro = {}) => f === undefined || (typeof f === "string" ? row.dayKey === f : (!f.lt || row.dayKey < f.lt) && (!f.gte || row.dayKey >= f.gte) && (!f.lte || row.dayKey <= f.lte));
+    prisma.user = leitura({ findUnique: async () => ({ timezone: "UTC", classicCadernos: [] }) });
+    prisma.classicDay = leitura({ findMany: async ({ where }: { where?: Filtro } = {}) => rows.filter((row) => passa(row, where)), findFirst: async () => rows[0] ?? null, count: async ({ where }: { where?: Filtro } = {}) => rows.filter((row) => passa(row, where)).length });
+    for (const tabela of ["classicReview", "classicRevisita", "classicFavorita"]) prisma[tabela] = leitura({ findMany: async () => [] });
+    prisma.classicVolta = leitura({ findMany: async () => voltas });
+    prisma.listeningEvent = leitura({ findMany: async ({ where }: { where: { playedAt: { gte: Date; lt: Date } } }) => ouvidas.filter((o) => new Date(o.at) >= where.playedAt.gte && new Date(o.at) < where.playedAt.lt).map((o) => ({ rawArtistName: o.artist ?? album.artist, rawTrackName: o.track, playedAt: new Date(o.at) })) });
+    prisma.providerConnection = leitura({});
+    const nada = () => { throw new Error("a visita chamou um provedor"); };
+    return new ClassicsService({ searchEditions: nada, lookupEdition: nada } as never, { catalogo: () => true, conta: nada, recentes: nada, agora: nada, procurar: nada, guardado: nada } as never, false);
+  };
+
+  it("lê a folha sem gravar nada e sem contar as últimas horas", async () => {
+    const service = await monta([linha({ spotify: { albumId: null, uri: null, url: null, ouvidas: [{ i: 1, at: s(`${hoje}T19:00:00Z`) }], procurado: true } })], [{ track: "Faixa A", at: `${hoje}T07:00:00Z` }, { track: "Faixa B", at: `${hoje}T18:00:00Z` }]);
+    const folha = await service.view("u1", agora);
+    expect(folha.today).toMatchObject({ dayKey: hoje, playing: null });
+    expect(folha.today.progress.heard).toEqual([0]);
+    expect(folha.today.progress.complete).toBe(false);
+  });
+  it("se o dono ainda não abriu o jornal de hoje, lê a última edição, sem tirar a de hoje", async () => {
+    const fechou = { heard: 2, total: 2, last: 1, breaks: 0, complete: true, tacada: true, contagem: 3 };
+    const service = await monta([linha({ dayKey: "2026-12-08", result: fechou })], [{ track: "Faixa A", at: "2026-12-08T10:00:00Z" }, { track: "Faixa B", at: "2026-12-08T10:05:00Z" }]);
+    const folha = await service.view("u1", agora);
+    expect(folha.today.dayKey).toBe("2026-12-08");
+    expect(folha.month.hoje).toBe("2026-12-08");
+    expect(folha.today.progress.complete).toBe(true);
+    expect(folha.today.headline.chapeu).not.toBe("hoje nas bancas");
+  });
+  it("sem edição nenhuma, não abre a primeira", async () => {
+    const { SemEdicao } = await import("./classics-service");
+    await expect((await monta([])).view("u1", agora)).rejects.toBeInstanceOf(SemEdicao);
+  });
+  it("a 2ª edição que acabou de sair não aparece, nem o placar que ela congelou", async () => {
+    const fechou = { heard: 2, total: 2, last: 1, breaks: 0, complete: true, tacada: true };
+    const rows = [linha({ result: fechou }), linha({ id: "d1", slot: 1, albumKey: outro.key, edition: edicao(outro), createdAt: new Date(`${hoje}T19:00:00Z`) })];
+    const service = await monta(rows, [{ track: "Faixa A", at: `${hoje}T18:00:00Z` }]);
+    const folha = await service.view("u1", agora);
+    expect(folha.today.slot).toBe(0);
+    expect(folha.today.progress.heard).toEqual([]);
+    expect((await service.month("u1", "2026-12", agora)).days[0]).toMatchObject({ state: null, segunda: false });
+    expect((await service.estante("u1", agora)).discos.find((d) => d.key === album.key)?.state).toBeNull();
+    // passadas as horas, a visita lê as duas
+    expect((await service.view("u1", new Date("2026-12-11T08:00:00Z"))).today).toMatchObject({ dayKey: hoje, slot: 1 });
+  });
+  it("a edição de ontem e as voltas também param horas atrás", async () => {
+    const volta = { albumKey: album.key, ouvidas: [{ i: 0, at: s(`${hoje}T07:30:00Z`) }, { i: 1, at: s(`${hoje}T19:30:00Z`) }], spotify: [] };
+    const service = await monta([linha({ dayKey: ontem })], [{ track: "Faixa A", at: `${ontem}T10:00:00Z` }], [volta]);
+    const [dia] = await service.day("u1", ontem, agora);
+    expect(dia.progress.heard).toEqual([0]);
+    expect(dia.depois?.faixas).toEqual([0]);
+  });
   it("a folha sai sem a conta do Spotify do dono e sem o que toca agora", async () => {
     const port = { catalogo: () => false, conta: vi.fn(async () => "conta" as const), recentes: vi.fn(), agora: vi.fn(), procurar: vi.fn(), guardado: vi.fn() };
     const visita = new ClassicsService({} as never, port as never, false);

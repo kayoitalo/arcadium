@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { audicoesDoDia } from "@/modules/classics/application/escuta";
 
 /** A trilha de um nome: as audições dele mês a mês, desde a primeira, e as três faixas que mais tocaram. */
 export interface ArtistTrail {
@@ -21,19 +22,21 @@ export function fillMonths(rows: Array<{ month: string; plays: number }>): Array
   return out;
 }
 
-export async function loadArtistTrail(userId: string, artist: string): Promise<ArtistTrail> {
+export async function loadArtistTrail(userId: string, artist: string, now = new Date()): Promise<ArtistTrail> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
   let timezone = user?.timezone ?? "America/Sao_Paulo";
   try { new Intl.DateTimeFormat("pt-BR", { timeZone: timezone }); } catch { timezone = "America/Sao_Paulo"; }
+  // a mesma conta do cartaz em cima dela: sem o disco do dia
+  const fora = (await audicoesDoDia(userId, undefined, now)).filter((play) => play.artist === artist).map((play) => play.id);
   const [months, tracks] = await prisma.$transaction([
     prisma.$queryRaw<Array<{ month: string; plays: number }>>`
       SELECT to_char(("playedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone}, 'YYYY-MM') AS month, COUNT(*)::int AS plays
-      FROM "ListeningEvent" WHERE "userId" = ${userId} AND "rawArtistName" = ${artist}
+      FROM "ListeningEvent" WHERE "userId" = ${userId} AND "rawArtistName" = ${artist} AND "playedAt" <= ${now} AND "id" <> ALL(${fora}::text[])
       GROUP BY 1`,
     prisma.$queryRaw<Array<{ track: string; album: string | null; coverUrl: string | null; plays: number }>>`
       SELECT e."rawTrackName" AS track, MAX(e."rawAlbumName") AS album, MAX(a."coverUrl") AS "coverUrl", COUNT(*)::int AS plays
       FROM "ListeningEvent" e LEFT JOIN "Album" a ON a.id = e."albumId"
-      WHERE e."userId" = ${userId} AND e."rawArtistName" = ${artist}
+      WHERE e."userId" = ${userId} AND e."rawArtistName" = ${artist} AND e."playedAt" <= ${now} AND e."id" <> ALL(${fora}::text[])
       GROUP BY 1 ORDER BY 4 DESC, 1 ASC LIMIT 3`,
   ]);
   return { months: fillMonths(months), tracks: tracks.map((row) => ({ ...row, plays: Number(row.plays) })) };

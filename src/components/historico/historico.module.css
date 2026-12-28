@@ -91,20 +91,76 @@
 
 /* ---------- o mês em capas ---------- */
 
-/* um calendário de capas: a cor é toda delas. Cabe na medida de uma prova,
-   à direita, como as horas do dia logo acima */
+/* a manchete e o dia falam ao lado; o calendário é o palco, e a caneta anda nele */
 .month {
+  --parte-livre: #7b766c;
   position: relative;
   z-index: 1;
-  width: min(100%, 620px);
-  margin: 0 0 6vh auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  column-gap: clamp(28px, 5vw, 88px);
+  align-items: start;
+  margin: 0 0 8vh;
+}
+
+.monthHead {
+  grid-column: 1 / -1;
+  margin-bottom: 30px;
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px -14px;
+  font-size: 15px;
+  color: var(--tinta-2);
+}
+
+.monthNav button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.monthNav button:disabled {
+  color: var(--fio-2);
+  cursor: default;
+}
+
+/* a manchete muda com o dia: duas linhas guardadas, pra grade não pular embaixo do mouse */
+.monthHead h2 {
+  min-height: 2.04em;
+  max-width: 26ch;
+  margin: 0;
+  font-size: clamp(32px, 4.1vw, 62px);
+  font-variation-settings: "wdth" 68, "wght" 800;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.calendar {
+  min-width: 0;
+}
+
+.monthStage {
+  position: relative;
+  isolation: isolate;
 }
 
 .weekdays,
 .days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(4px, 0.8vw, 10px);
+  gap: clamp(5px, 0.8vw, 12px);
 }
 
 .weekdays {
@@ -121,7 +177,6 @@
 
 .day {
   position: relative;
-  aspect-ratio: 1;
   min-width: 0;
 }
 
@@ -129,18 +184,24 @@
   position: relative;
   display: block;
   width: 100%;
-  height: 100%;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   cursor: pointer;
-  transition: translate var(--t-rapido) var(--glide);
 }
 
-.day button:hover {
-  translate: 0 -3px;
+.day img {
+  transition: filter var(--t-medio) var(--glide);
+}
+
+.day[data-estado="meio"] img {
+  filter: brightness(0.55);
+}
+
+.day[data-estado="banca"] img {
+  filter: grayscale(1) brightness(0.38);
 }
 
 /* o dia escolhido: contorno de tinta, sem cor (o amarelo é do traço) */
@@ -149,11 +210,14 @@
   outline-offset: 2px;
 }
 
-.day[data-empty="true"] {
+.day[data-empty="true"]::before {
+  content: "";
+  display: block;
+  aspect-ratio: 1;
   border: 1px solid var(--fio);
 }
 
-.day[data-future="true"] {
+.day[data-future="true"]::before {
   border-style: dashed;
   opacity: 0.55;
 }
@@ -177,30 +241,97 @@
   text-shadow: none;
 }
 
-.monthCaption {
+.dayBar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 16px;
-  margin-top: 14px;
-  font-size: 12px;
+  gap: 1px;
+  height: 4px;
+  margin-top: 4px;
+}
+
+.dayBar i {
+  min-width: 2px;
+}
+
+:is(.dayBar, .dayParts) [data-parte="dia"] {
+  --parte: var(--tinta);
+}
+
+:is(.dayBar, .dayParts) [data-parte="volta"] {
+  --parte: var(--marca);
+}
+
+:is(.dayBar, .dayParts) [data-parte="livre"] {
+  --parte: var(--parte-livre);
+}
+
+.dayBar i,
+.dayParts i {
+  display: block;
+  background: var(--parte);
+}
+
+.dayPanel {
+  position: sticky;
+  top: calc(var(--bar-h, 56px) + 28px);
+  min-width: 0;
+  padding-top: 24px;
+}
+
+.dayPanel p {
+  margin: 0;
+}
+
+.dayDate {
+  font-size: 14px;
   color: var(--tinta-3);
 }
 
-/* a anotação dele sobre o dia mais cheio: na letra das anotações, depois do círculo */
-.monthNote {
-  font-variation-settings: "wdth" 82, "wght" 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--marca);
-  clip-path: inset(0 100% 0 0);
-  transition: clip-path var(--t-medio) var(--glide);
+.dayDisc {
+  display: grid;
+  gap: 3px;
+  margin-top: 12px !important;
+  font-size: 15px;
+  color: var(--tinta-2);
 }
 
-.monthNote[data-lit="true"] {
-  clip-path: inset(0 0 0 0);
+.dayDisc b {
+  font-size: clamp(22px, 1.9vw, 30px);
+  font-variation-settings: "wdth" 76, "wght" 720;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--tinta);
+}
+
+.dayDisc em {
+  margin-left: 10px;
+  font-style: normal;
+  letter-spacing: 0.06em;
+  color: var(--tinta);
+}
+
+.dayDisc a {
+  justify-self: start;
+  padding: 10px 0;
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.dayParts {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--tinta-2);
+}
+
+.dayParts i {
+  height: 5px;
+  margin-bottom: 6px;
+  transform-origin: 0 50%;
 }
 
 .dayFilter {
@@ -413,6 +544,18 @@
 }
 
 @media (max-width: 760px) {
+  .month {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .monthHead h2 {
+    min-height: 3.06em;
+  }
+
+  .dayPanel {
+    position: static;
+  }
+
   .top {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 36px;

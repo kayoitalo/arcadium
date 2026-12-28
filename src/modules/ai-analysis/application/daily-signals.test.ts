@@ -135,10 +135,10 @@ describe("os ângulos e a janela do dia", () => {
     const cover = { url: null, title: "Disco", artist: "Banda" };
     const moment = (evidence: Evidence) => ({ period: "1d", evidence }) as ConversationMoment;
     const nightOf = (when: string): Evidence => ({
-      kind: "night", from: "01:12", to: "03:40", plays: 4, steps: [{ artist: "Banda", track: "Faixa", when }], cover, previewUrl: null,
+      kind: "night", lastAt: "2026-11-08T03:00:00.000Z", from: "01:12", to: "03:40", plays: 4, steps: [{ artist: "Banda", track: "Faixa", when }], cover, previewUrl: null,
     });
     const bingeOf = (day: string): Evidence => ({
-      kind: "binge", artist: "Banda", plays: 9, dayTotal: 12, day, tracks: [], cover, previewUrl: null, previewTrack: null,
+      kind: "binge", lastAt: "2026-11-08T03:00:00.000Z", artist: "Banda", plays: 9, dayTotal: 12, day, tracks: [], cover, previewUrl: null, previewTrack: null,
     });
     expect(editorialKey(moment(nightOf("8 nov · 01:12")))).not.toBe(editorialKey(moment(nightOf("9 nov · 01:12"))));
     expect(editorialKey(moment(bingeOf("8 nov")))).not.toBe(editorialKey(moment(bingeOf("9 nov"))));

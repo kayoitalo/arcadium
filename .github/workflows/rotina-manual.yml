@@ -1,0 +1,34 @@
+name: Rotina à mão
+
+# Quem roda de hora em hora é o agendador da Vercel (`schedules` no vercel.json).
+# Isto é a reserva: se ele parar, dá pra disparar as duas rotinas daqui.
+# Os registros deste repositório são públicos: só o status sai neles, nunca a resposta.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rotina:
+    name: Escuta e acervo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Disparar as rotinas
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -uo pipefail
+          if [ -z "${APP_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "Faltam os secrets APP_URL e CRON_SECRET (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          failed=0
+          for rotina in escuta acervo; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 310 -X POST \
+              "${APP_URL%/}/api/rotina/${rotina}" -H "Authorization: Bearer ${CRON_SECRET}") || status=000
+            echo "${rotina}: HTTP ${status}"
+            if [ "${status}" -ge 400 ] || [ "${status}" = "000" ]; then failed=1; fi
+          done
+          exit "${failed}"

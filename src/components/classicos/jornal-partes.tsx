@@ -4,7 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { coverProxyUrl } from "@/lib/cover";
+import { coverProxyUrl, thumbProxyUrl } from "@/lib/cover";
 import { readTint } from "@/lib/cover-tint";
 import { albumFraction, discoNaOrdem, type AlbumState, type ClassicsView } from "@/modules/classics/application/classics-view";
 import { CONTEXTO_MAX_CHARS, FAMILIARIDADES, FAMILIARIDADE_LABEL, REVIEW_MAX_CHARS, type Critica as TextoDaCritica } from "@/modules/classics/domain/review";
@@ -218,7 +218,7 @@ export function Vitrola({ voltas }: { voltas: ClassicsView["voltas"] }) {
     <h3>De volta à vitrola</h3>
     <ul>{voltas.map((v, i) => (
       <motion.li key={v.albumKey} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...MOLA, delay: i * 0.06 }}>
-        <i style={{ backgroundImage: v.artworkUrl ? `url("${coverProxyUrl(v.artworkUrl)}")` : undefined }} aria-hidden="true" />
+        <i style={{ backgroundImage: v.artworkUrl ? `url("${thumbProxyUrl(v.artworkUrl)}")` : undefined }} aria-hidden="true" />
         <span><b>{v.title}</b> {v.fechou ? `fechou hoje, ${v.fechou.comecado ? "começado" : "saiu"} em ${dois(Number(v.fechou.dia.slice(8)))}/${v.fechou.dia.slice(5, 7)}` : v.inteiro ? "inteiro de novo" : v.faixas === 1 ? "uma faixa, hoje" : `${v.faixas} faixas, hoje`}</span>
       </motion.li>
     ))}</ul>

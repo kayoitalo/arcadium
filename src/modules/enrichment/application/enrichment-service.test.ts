@@ -10,11 +10,41 @@ vi.mock("@/lib/db/prisma", () => ({ prisma: {
   track: { count: mocks.trackCount, findMany: mocks.tracks, update: mocks.trackUpdate }, listeningEvent: { groupBy: mocks.recent },
 } }));
 import { EnrichmentService } from "./enrichment-service";
+import { ProviderUnavailableError } from "../domain/provider-errors";
+import type { MusicBrainzAdapter } from "../infrastructure/musicbrainz-adapter";
 import type { ItunesCatalogAdapter } from "../infrastructure/itunes-catalog-adapter";
 beforeEach(() => {
   vi.resetAllMocks();
   for (const count of [mocks.artistCount, mocks.albumCount, mocks.trackCount]) count.mockResolvedValue(0);
   for (const query of [mocks.artists, mocks.albums, mocks.recent]) query.mockResolvedValue([]);
+});
+describe("MusicBrainz fora do ar", () => {
+  const disco = (id: string) => ({ id, name: id, mbid: null, coverUrl: null, releaseYear: null, primaryType: null, enrichedAt: null, coverFetchedAt: null, artist: { mbid: "m", name: "Banda" } });
+  const caiu = () => { throw new ProviderUnavailableError("x"); };
+  it("um disco que não respondeu fica na fila, e os outros do lote seguem", async () => {
+    mocks.albums.mockResolvedValue([disco("a"), disco("b"), disco("c")]);
+    const searchAlbum = vi.fn().mockResolvedValue({ mbid: "r", releaseGroupMbid: "rg", releaseYear: 1990, primaryType: "Album" }).mockImplementationOnce(caiu);
+    const resumo = await new EnrichmentService({ searchAlbum } as unknown as MusicBrainzAdapter).enrichMissingReleaseGroups("owner", 3);
+    expect(resumo).toEqual({ processed: 2, resolved: 2 });
+    expect(mocks.albumUpdate.mock.calls.map(([args]) => args.where.id)).toEqual(["b", "c"]);
+  });
+  it("duas quedas seguidas param o MusicBrainz nesta rodada, sem marcar ninguém como não achado", async () => {
+    mocks.artists.mockResolvedValue(["a", "b", "c", "d"].map((id) => ({ id, name: id, mbid: null })));
+    const adapter = { searchArtist: vi.fn(caiu), searchAlbum: vi.fn() };
+    const resumo = await new EnrichmentService(adapter as unknown as MusicBrainzAdapter).enrichUnresolvedArtists("owner", 4);
+    expect(adapter.searchArtist).toHaveBeenCalledTimes(2);
+    expect(adapter.searchAlbum).not.toHaveBeenCalled();
+    expect(resumo).toMatchObject({ skipped: 2, failed: 0 });
+  });
+  it("passada a hora de parar, nenhum lote começa item novo", async () => {
+    mocks.albums.mockResolvedValue([disco("a")]);
+    const adapter = { searchAlbum: vi.fn() }, fonte = { findAlbumCover: vi.fn() }, catalogo = { searchAlbum: vi.fn(), lookupTracks: vi.fn() };
+    const service = new EnrichmentService(adapter as unknown as MusicBrainzAdapter, undefined, catalogo as unknown as ItunesCatalogAdapter, [fonte]);
+    await service.enrichMissingReleaseGroups("owner", 1, Date.now() - 1);
+    await service.enrichMissingAlbumCovers("owner", 1, Date.now() - 1);
+    expect((await service.enrichAlbumsFromCatalog("owner", 1, Date.now() - 1)).processed).toBe(0);
+    for (const chamada of [adapter.searchAlbum, fonte.findAlbumCover, catalogo.searchAlbum]) expect(chamada).not.toHaveBeenCalled();
+  });
 });
 describe("owner-scoped enrichment", () => {
   it("never includes another account in coverage totals", async () => {

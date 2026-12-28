@@ -7,6 +7,15 @@
 
 import { cleanTitle } from "@/lib/music/track-title";
 import { genreLabel } from "@/lib/format/genre";
+import type { AnoDeClassicos } from "@/modules/classics/application/ano-de-classicos";
+
+/** Uma porta do corredor: um mês, com o disco que ficou dele. */
+export interface YearDoor {
+  month: number; plays: number;
+  title: string; artist: string; coverUrl: string | null;
+  /** Os clássicos do mês; sem eles, o disco é o que mais tocou. */
+  classics: { inteiros: number; sairam: number; cinco: number } | null;
+}
 
 export interface YearFacts {
   year: number;
@@ -28,6 +37,9 @@ export interface YearFacts {
   monthPlays?: number[];
   /** A corrida dos gêneros no ano: a posição de cada um, mês a mês. */
   race?: { months: string[]; lanes: Array<{ genre: string; places: Array<number | null>; shares: number[] }> } | null;
+  /** Os meses que têm um disco pra mostrar, de janeiro em diante. */
+  doors?: YearDoor[];
+  classics?: AnoDeClassicos | null;
 }
 
 type ChapterProof =
@@ -36,6 +48,8 @@ type ChapterProof =
   | { kind: "cover"; title: string; artist: string; coverUrl: string | null; tally: number; tallyLabel: string }
   | { kind: "hour"; hour: number; plays: number; hours: number[] }
   | { kind: "months"; month: number; value: number; plays: number[] }
+  | { kind: "corridor"; doors: YearDoor[] }
+  | { kind: "classics"; inteiros: number; sairam: number; cinco: Array<{ title: string; artist: string; coverUrl: string | null }> }
   /** A classificação dos gêneros mês a mês; `genre` é o que mais subiu, de `from` a `to`. */
   | { kind: "race"; genre: string; from: number; to: number; months: string[]; lanes: Array<{ genre: string; places: Array<number | null>; shares: number[] }> };
 
@@ -72,12 +86,27 @@ const hourWords = (hour: number) => (hour === 0 ? "meia-noite" : hour === 12 ? "
 /** A hora com a preposição certa: "ao meio-dia", "à meia-noite", "à 1h", "às 19h". */
 const atHour = (hour: number) => (hour === 12 ? "ao meio-dia" : hour === 0 ? "à meia-noite" : hour === 1 ? "à 1h" : `às ${hour}h`);
 
+/** O que cada porta diz: os discos inteiros do mês, ou quanto tocou, e o disco que ficou. */
+export function doorWords(door: YearDoor): { month: string; headline: string; narrative: string } {
+  const month = MONTHS[door.month - 1], title = cleanTitle(door.title);
+  if (!door.classics?.inteiros) return { month, headline: `${count(door.plays)} ${door.plays === 1 ? "audição" : "audições"}`, narrative: `O disco foi ${title}, de ${door.artist}.` };
+  const { inteiros, cinco } = door.classics;
+  return { month, headline: `${count(inteiros)} ${inteiros === 1 ? "disco inteiro" : "discos inteiros"}`,
+    narrative: `${cinco ? `${count(cinco)} com cinco estrelas. ` : ""}O que ficou foi ${title}.` };
+}
+
 /** Os capítulos que o ano sustenta, na ordem em que ele conta. */
 export function yearChapters(facts: YearFacts): YearChapter[] {
   if (facts.plays === 0) return [];
   const chapters: YearChapter[] = [];
-  const span = facts.ongoing ? `${facts.year}, até aqui` : `${facts.year}`;
+  const span = facts.ongoing ? `${facts.year}, até aqui,` : `${facts.year}`;
 
+  if ((facts.doors?.length ?? 0) >= 2) {
+    chapters.push({
+      id: "corredor", title: "mês a mês", headline: `${facts.year}, mês a mês.`, mark: "mês a mês", narrative: "",
+      proof: { kind: "corridor", doors: facts.doors! },
+    });
+  }
   if (facts.topArtist) {
     chapters.push({
       id: "frase", title: "o ano numa frase",
@@ -92,7 +121,7 @@ export function yearChapters(facts: YearFacts): YearChapter[] {
       id: "chegou", title: "quem chegou",
       headline: `${facts.newcomer.name} nem existia pra ti antes de ${MONTHS[facts.newcomer.firstMonth - 1]}.`,
       mark: facts.newcomer.name,
-      narrative: `Chegou esse ano e já são ${count(facts.newcomer.plays)} audições. De todo mundo que apareceu pela primeira vez, ninguém ficou tanto.`,
+      narrative: `${facts.ongoing ? `Chegou esse ano e já são ${count(facts.newcomer.plays)}` : `Chegou em ${facts.year} e somou ${count(facts.newcomer.plays)}`} audições. De todo mundo que apareceu pela primeira vez, ninguém ficou tanto.`,
       proof: { kind: "number", value: facts.newcomer.plays, label: "audições desde que chegou", artist: facts.newcomer.name },
       month: facts.newcomer.firstMonth,
     });
@@ -102,7 +131,7 @@ export function yearChapters(facts: YearFacts): YearChapter[] {
       id: "hora", title: "a tua hora",
       headline: `O teu ano tocou mais ${atHour(facts.peakHour.hour)}.`,
       mark: hourWords(facts.peakHour.hour),
-      narrative: `${count(facts.peakHour.plays)} audições começaram nessa hora. É quando tu mais aperta o play.`,
+      narrative: `${count(facts.peakHour.plays)} audições começaram nessa hora. ${facts.ongoing ? "É quando tu mais aperta o play." : "Era quando tu mais apertava o play."}`,
       proof: { kind: "hour", hour: facts.peakHour.hour, plays: facts.peakHour.plays, hours: facts.hours ?? [] },
     });
   }
@@ -126,7 +155,7 @@ export function yearChapters(facts: YearFacts): YearChapter[] {
       id: "corrida", title: "a corrida dos gêneros",
       headline: `${label.charAt(0).toUpperCase()}${label.slice(1)} foi do ${climb.from}º ao ${climb.to}º lugar.`,
       mark: `${label.charAt(0).toUpperCase()}${label.slice(1)}`,
-      narrative: `De ${monthName(facts.race.months[0])} pra cá, nenhum gênero subiu tanto na tua classificação: ${climb.from - climb.to} ${climb.from - climb.to === 1 ? "posição" : "posições"}.`,
+      narrative: `De ${monthName(facts.race.months[0])} ${facts.ongoing ? "pra cá" : `a ${monthName(facts.race.months[facts.race.months.length - 1])}`}, nenhum gênero subiu tanto na tua classificação: ${climb.from - climb.to} ${climb.from - climb.to === 1 ? "posição" : "posições"}.`,
       proof: { kind: "race", genre: climb.genre, from: climb.from, to: climb.to, months: facts.race.months, lanes: facts.race.lanes },
     });
   }
@@ -142,6 +171,26 @@ export function yearChapters(facts: YearFacts): YearChapter[] {
         : `Apareceu em ${facts.topAlbum.months} ${facts.topAlbum.months === 1 ? "mês" : "meses"} diferentes e somou ${count(facts.topAlbum.plays)} faixas.`,
       proof: { kind: "cover", title: facts.topAlbum.name, artist: facts.topAlbum.artist, coverUrl: facts.topAlbum.coverUrl,
         tally: facts.topAlbum.months, tallyLabel: facts.topAlbum.months === 1 ? "1 mês" : `${facts.topAlbum.months} meses` },
+    });
+  }
+  const { classics } = facts;
+  if (classics?.inteiros) {
+    const { inteiros, sairam, cinco, favoritas } = classics;
+    chapters.push({
+      id: "classicos", title: "os clássicos",
+      headline: inteiros === 1 ? "1 clássico foi até o fim." : `${count(inteiros)} clássicos foram até o fim.`,
+      mark: `${count(inteiros)} ${inteiros === 1 ? "clássico" : "clássicos"}`,
+      narrative: [`${sairam === 1 ? "Saiu 1" : `Saíram ${count(sairam)}`}.`, cinco.length ? `${count(cinco.length)} ${cinco.length === 1 ? "levou" : "levaram"} cinco estrelas.` : "",
+        favoritas ? `${count(favoritas)} ${favoritas === 1 ? "faixa virou favorita" : "faixas viraram favoritas"}.` : ""].filter(Boolean).join(" "),
+      proof: { kind: "classics", inteiros, sairam, cinco },
+    });
+  }
+  if (classics?.volta) {
+    const { title, artist, coverUrl, dias, antes } = classics.volta;
+    chapters.push({
+      id: "volta", title: "a volta improvável", headline: `Ninguém esperava ${title}.`, mark: title,
+      narrative: `Antes de sair no Clássico, ${artist} ${antes === 0 ? "nunca tinha tocado aqui" : `só tinha tocado ${antes} ${antes === 1 ? "vez" : "vezes"} aqui`}. Depois do dia dele, tu voltou em ${dias} dias diferentes.`,
+      proof: { kind: "cover", title, artist, coverUrl, tally: dias, tallyLabel: `${dias} dias` },
     });
   }
   return chapters;

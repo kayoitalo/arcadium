@@ -45,8 +45,11 @@ import {
  * o amigo com opinião, ironia seca e o limite da mordida, mais as regras de
  * gênero e liderança só com a prova. Pacote da v12 fala com a voz antiga
  * por até um mês (o durável), então ele deixa de valer.
+ *
+ * v14: o disco do dia do Clássico saiu da conta. Os números da v13 contavam
+ * com ele e não bateriam com a prova, que agora mede sem.
  */
-const PACK_PROMPT_VERSION = "v13-voz";
+const PACK_PROMPT_VERSION = "v14-livre";
 
 /** Leituras completas por pacote. */
 const READINGS_PER_PACK = 4;

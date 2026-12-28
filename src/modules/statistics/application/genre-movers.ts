@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { audicoesDoDia } from "@/modules/classics/application/escuta";
 import { loadArtistGenres } from "@/modules/statistics/application/artist-genres";
 import { getPeriodRanges, type PeriodKey } from "@/modules/statistics/application/overview-service";
 
@@ -39,12 +40,14 @@ export function pickMovers(
 export async function loadGenreMovers(userId: string, period: PeriodKey, rising: string | null, falling: string | null, now = new Date()): Promise<GenreMovers> {
   const { current, previous } = getPeriodRanges(period, now);
   if (!previous || (!rising && !falling)) return { rising: null, falling: null };
+  // a mesma conta do "o que mudou": sem o disco do dia
+  const fora = (await audicoesDoDia(userId, previous.start, current.end)).map((play) => play.id);
   const rows = await prisma.$queryRaw<Array<{ album: string; artist: string; coverUrl: string | null; current: number; previous: number }>>`
     SELECT e."rawAlbumName" AS album, e."rawArtistName" AS artist, MAX(a."coverUrl") AS "coverUrl",
            COUNT(*) FILTER (WHERE e."playedAt" >= ${current.start})::int AS current,
            COUNT(*) FILTER (WHERE e."playedAt" < ${current.start})::int AS previous
     FROM "ListeningEvent" e LEFT JOIN "Album" a ON a.id = e."albumId"
-    WHERE e."userId" = ${userId} AND e."playedAt" >= ${previous.start} AND e."playedAt" < ${current.end} AND e."rawAlbumName" IS NOT NULL
+    WHERE e."userId" = ${userId} AND e."playedAt" >= ${previous.start} AND e."playedAt" < ${current.end} AND e."rawAlbumName" IS NOT NULL AND e."id" <> ALL(${fora}::text[])
     GROUP BY 1, 2`;
   const genres = await loadArtistGenres([...new Set(rows.map((row) => row.artist))]);
   const of = (artist: string) => genres.get(artist) ?? [];

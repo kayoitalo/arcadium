@@ -34,6 +34,9 @@ const LOOKUPS = new Set(["/api/artist-portrait"]);
 /** Na visita, o histórico só mostra o que tocou antes disso: nada de saber o que o dono ouve agora. */
 export const VISITOR_HISTORY_DELAY_MS = 12 * 60 * 60 * 1000;
 
+/** O "agora" de quem lê: pra visita, horas atrás. As telas de números param aí, como o histórico. */
+export const readingNow = (visitor: boolean, now = Date.now()) => new Date(visitor ? now - VISITOR_HISTORY_DELAY_MS : now);
+
 const clean = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 
 export function visitorMayCall(method: string, pathname: string): boolean {

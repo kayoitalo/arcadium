@@ -88,7 +88,7 @@ export function catalogoDoAmigo(inviteId: string, catalog = new ItunesCatalogAda
   return {
     searchEditions: async (artist, album, options) => (await pode() ? catalog.searchEditions(artist, album, options) : []),
     artistEditions: async (artist, album) => (await pode() ? catalog.artistEditions(artist, album) : []),
-    lookupEdition: (id) => catalog.lookupEdition(id),
+    lookupEdition: (id, options) => catalog.lookupEdition(id, options),
   };
 }
 

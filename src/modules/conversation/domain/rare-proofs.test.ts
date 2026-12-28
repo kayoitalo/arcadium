@@ -28,9 +28,9 @@ describe("formatDay", () => {
 });
 
 describe("as provas raras na conversa", () => {
-  const loop: Evidence = { kind: "loop", artist: "Banda", track: "Faixa", times: 5, plays: [], cover, previewUrl: null };
+  const loop: Evidence = { kind: "loop", lastAt: "2026-11-08T03:00:00.000Z", artist: "Banda", track: "Faixa", times: 5, plays: [], cover, previewUrl: null };
   const comeback: Evidence = {
-    kind: "comeback", artist: "Banda", awayFor: "9 meses", lastBefore: "1 jan 2026", firstBack: "3 nov 2026", plays: 7, cover, previewUrl: null, previewTrack: null,
+    kind: "comeback", lastAt: "2026-11-08T03:00:00.000Z", artist: "Banda", awayFor: "9 meses", lastBefore: "1 jan 2026", firstBack: "3 nov 2026", plays: 7, cover, previewUrl: null, previewTrack: null,
   };
   const outlier: Evidence = { kind: "outlier", artist: "Banda", genre: "Forró", plays: 3, dominant: [], cover, previewUrl: null, previewTrack: null };
 

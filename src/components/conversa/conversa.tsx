@@ -12,7 +12,7 @@ import { useSound } from "@/components/amigo/use-sound";
 import { useTabTitle } from "@/components/amigo/use-tab-title";
 import type { ConversationMoment } from "@/modules/conversation/domain/conversation.types";
 import { ProvaDecadas, ProvaLista, ProvaTransicao } from "./provas";
-import { ProvaEstreia, ProvaLoop, ProvaMadrugada, ProvaMaratona, ProvaSurpresa, ProvaVolta } from "./provas-raras";
+import { ProvaEstreia, ProvaLoop, ProvaMadrugada, ProvaMaratona, ProvaSurpresa, ProvaVolta, ProvaVoltaDoClassico } from "./provas-raras";
 import styles from "./conversa.module.css";
 import { privateFetch } from "@/lib/http/private-fetch";
 import { cardFromMoment, deliverCard, renderCard } from "./cartao";
@@ -595,6 +595,7 @@ export function Conversa({
             )}
             {evidence?.kind === "loop" && <ProvaLoop evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "comeback" && <ProvaVolta evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
+            {evidence?.kind === "volta" && <ProvaVoltaDoClassico evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "outlier" && <ProvaSurpresa evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "debut" && <ProvaEstreia evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "night" && <ProvaMadrugada evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}

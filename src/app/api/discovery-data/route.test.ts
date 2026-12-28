@@ -4,13 +4,14 @@ vi.mock("@/lib/security/api-auth", () => ({ authorizeApi: mocks.auth }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {
   recommendationSession: { findMany: mocks.rows }, recommendationItem: { findMany: mocks.rows }, recommendationFeedback: { findMany: mocks.rows },
   collectionEntry: { findMany: mocks.rows }, playlistExport: { findMany: mocks.rows }, editorialMemory: { findMany: mocks.rows }, discoveryEvent: { findMany: mocks.rows }, $transaction: mocks.transaction,
-  weeklyJourney: { findMany: mocks.rows }, weeklyJourneyEntry: { findMany: mocks.rows }, classicDay: { findMany: mocks.rows },
+  weeklyJourney: { findMany: mocks.rows }, weeklyJourneyEntry: { findMany: mocks.rows }, classicDay: { findMany: mocks.rows }, classicReview: { findMany: mocks.rows }, classicRevisita: { findMany: mocks.rows }, classicFavorita: { findMany: mocks.rows }, classicVolta: { findMany: mocks.rows },
 } }));
 import { DELETE, GET } from "./route";
+const CLASSICO = ["classicDay", "classicReview", "classicRevisita", "classicFavorita", "classicVolta", "classicMarca"];
 beforeEach(() => {
   vi.resetAllMocks(); mocks.auth.mockResolvedValue({ userId: "owner" }); mocks.rows.mockResolvedValue([]); mocks.lock.mockResolvedValue([]);
   mocks.pending.mockResolvedValue(null);
-  mocks.transaction.mockImplementation((task) => task({ $queryRaw: mocks.lock, collectionEntry: { deleteMany: mocks.collectionDelete }, recommendationFeedback: { deleteMany: mocks.responseDelete }, recommendationSession: { deleteMany: mocks.sessionDelete, findFirst: mocks.pending }, weeklyJourney: { deleteMany: mocks.weeklyDelete }, classicDay: { deleteMany: mocks.classicDelete }, classicVolta: { deleteMany: mocks.classicDelete }, classicFavorita: { deleteMany: mocks.classicDelete }, editorialMemory: { deleteMany: mocks.editorialDelete }, recommendationItem: { updateMany: mocks.itemsUpdate } }));
+  mocks.transaction.mockImplementation((task) => task({ $queryRaw: mocks.lock, collectionEntry: { deleteMany: mocks.collectionDelete }, recommendationFeedback: { deleteMany: mocks.responseDelete }, recommendationSession: { deleteMany: mocks.sessionDelete, findFirst: mocks.pending }, weeklyJourney: { deleteMany: mocks.weeklyDelete }, ...Object.fromEntries(CLASSICO.map((tabela) => [tabela, { deleteMany: (args: unknown) => mocks.classicDelete(tabela, args) }])), editorialMemory: { deleteMany: mocks.editorialDelete }, recommendationItem: { updateMany: mocks.itemsUpdate } }));
 });
 describe("full private discovery data", () => {
   it("rechecks reservations created between the session locks and user lock", async () => {
@@ -19,7 +20,7 @@ describe("full private discovery data", () => {
     expect(mocks.sessionDelete).not.toHaveBeenCalled(); expect(mocks.lock).toHaveBeenCalledTimes(2);
   });
   it("exports every section with owner scope and a continuation cursor", async () => {
-    for (let section = 0; section <= 8; section++) {
+    for (let section = 0; section <= 13; section++) {
       const cursor = Buffer.from(JSON.stringify({ section, after: "last" })).toString("base64url");
       const response = await GET(new Request(`https://app.test/api/discovery-data?cursor=${cursor}&userId=other`));
       expect(response.status).toBe(200);
@@ -43,6 +44,18 @@ describe("full private discovery data", () => {
     const response = await DELETE(new Request("https://app.test/api/discovery-data", { method: "DELETE", body: JSON.stringify({ scope: "DISCOVERY", confirmation: "APAGAR" }) }));
     expect(response.status).toBe(200);
     expect(mocks.weeklyDelete).toHaveBeenCalledWith({ where: { userId: "owner" } });
-    expect(mocks.classicDelete).toHaveBeenCalledWith({ where: { userId: "owner" } });
+    expect(mocks.classicDelete).not.toHaveBeenCalled();
+  });
+  it("o Clássico só sai quando é escolhido pelo nome, inteiro e sem levar as descobertas", async () => {
+    const response = await DELETE(new Request("https://app.test/api/discovery-data", { method: "DELETE", body: JSON.stringify({ scope: "CLASSIC", confirmation: "APAGAR" }) }));
+    expect(response.status).toBe(200);
+    expect(mocks.classicDelete.mock.calls).toEqual(CLASSICO.map((tabela) => [tabela, { where: { userId: "owner" } }]));
+    for (const outra of [mocks.sessionDelete, mocks.weeklyDelete, mocks.collectionDelete, mocks.editorialDelete, mocks.responseDelete]) expect(outra).not.toHaveBeenCalled();
+  });
+  it("a cópia termina nas voltas do Clássico, sem o que veio do Spotify", async () => {
+    const cursor = Buffer.from(JSON.stringify({ section: 13, after: "" })).toString("base64url");
+    const page = await (await GET(new Request(`https://app.test/api/discovery-data?cursor=${cursor}`))).json();
+    expect(page).toMatchObject({ section: "classic-replays", nextCursor: null });
+    expect(mocks.rows.mock.calls.at(-1)![0].select).not.toHaveProperty("spotify");
   });
 });

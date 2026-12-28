@@ -36,6 +36,14 @@ describe("account collection", () => {
     expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "owner" }, take: 200 }));
     expect(mocks.remove).toHaveBeenCalledWith({ where: { userId: "owner", key: collectionKey(track) } });
   });
+  it("keeps a door with its own cover, under the owner lock", async () => {
+    const door = { id: "dummy:ikes-rap-ii", artistName: "Isaac Hayes", trackName: "Ike’s Rap II", action: "saved" as const };
+    await new CollectionService().keep("owner", door);
+    expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(mocks.upsert.mock.invocationCallOrder[0]);
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { userId_key: { userId: "owner", key: collectionKey(door) } } }));
+    mocks.list.mockResolvedValueOnce([{ ...door, sourceItemId: door.id }]); mocks.covers.mockResolvedValueOnce([]);
+    expect((await new CollectionService().list("owner"))[0].coverUrl).toContain("coverartarchive.org");
+  });
   it("preserves a newer selection from another source when retracting an older assessment", async () => {
     mocks.entry.mockResolvedValue({ sourceItemId: "newer-item" });
     await collectFeedback(tx() as never, "owner", track, {}, "preference", "RETRACTED");

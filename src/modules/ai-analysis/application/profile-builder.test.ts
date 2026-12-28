@@ -4,6 +4,9 @@ import { prisma } from "@/lib/db/prisma";
 
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
+    classicDay: {
+      findMany: vi.fn(async () => []),
+    },
     listeningEvent: {
       count: vi.fn(),
       groupBy: vi.fn(),
