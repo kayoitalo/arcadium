@@ -11,6 +11,7 @@ import type { ClassicTrack, DayProgress } from "../domain/progress";
 import type { ClassicStory } from "../domain/story";
 import type { ClassicReview } from "../domain/review";
 import type { EdicaoOriginal } from "../domain/edicoes-originais";
+import type { Ficha } from "../domain/portas";
 
 /** O Spotify da pessoa no Clássico: conta o disco, ou está ligado sem as permissões dele (reconectar). */
 export type SpotifyConta = "conta" | "reconectar" | null;
@@ -55,6 +56,8 @@ export interface ClassicsView {
     favoritas: Favorita[];
     /** As imagens da edição original no Cover Art Archive: verso, selo e a parte de dentro da capa dupla. */
     originais: EdicaoOriginal | null;
+    /** Quem produziu, gravou e tocou, da coleta revisada. */
+    creditos: Ficha | null;
   };
   /** A outra edição do dia: com a 2ª na folha, a 1ª, pra alternar entre os dois discos. */
   outra: ClassicsView["today"] | null;

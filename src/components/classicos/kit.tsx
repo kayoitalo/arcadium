@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion, useAnimationFrame, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from "framer-motion";
+import type { Ficha } from "@/modules/classics/domain/portas";
 import styles from "./kit.module.css";
 
 /*
@@ -188,6 +189,23 @@ export function Contracapa({ titulo, artista, ano, faixas, ficha }: {
       </div>
       <dl className={styles.ccFicha}>{ficha.map(([dt, dd]) => <div key={dt}><dt>{dt}</dt><dd>{dd}</dd></div>)}</dl>
     </div>
+  );
+}
+
+/** Os créditos em linhas, na ordem de quem lê um encarte; o que a coleta não achou não vira linha. */
+export function linhasDaFicha(ficha: Ficha | null): Array<[string, string]> {
+  if (!ficha) return [];
+  const linhas: Array<[string, string[]]> = [["Produção", ficha.producao], ["Estúdio", ficha.estudios], ["Gravação", ficha.gravacao], ["Mixagem", ficha.mixagem]];
+  return linhas.flatMap(([nome, gente]) => gente.length ? [[nome, gente.join(", ")] as [string, string]] : []);
+}
+
+/** Quem fez o disco, na matéria do jornal: os créditos e quem tocou o quê. */
+export function FichaTecnica({ ficha, className }: { ficha: Ficha; className?: string }) {
+  return (
+    <div className={className}><h3>Ficha técnica</h3><dl>
+      {linhasDaFicha(ficha).map(([dt, dd]) => <div key={dt}><dt>{dt}</dt><dd>{dd}</dd></div>)}
+      {ficha.musicos.map((m) => <div key={m.nome}><dt>{m.toca}</dt><dd>{m.nome}</dd></div>)}
+    </dl></div>
   );
 }
 

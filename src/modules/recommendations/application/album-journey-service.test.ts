@@ -6,6 +6,8 @@ vi.mock("@/lib/db/prisma", () => {
   return { prisma: { ...client, $transaction: (task: any) => task(client) } };
 });
 vi.mock("./recommendation-service", () => ({ RecommendationService: class { getSession = db.result; } }));
+const porta = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/classics/application/portas", () => ({ portaDoLeitor: porta }));
 import { AlbumJourneyService } from "./album-journey-service";
 import { CARTOLA_1976 } from "../domain/curated-albums";
 const summary = { provider: "itunes" as const, collectionId: "42", storefront: "BR", artistName: "Banda", albumName: "Disco (Ao vivo)", trackCount: 2,
@@ -25,6 +27,18 @@ const curatedEdition = () => ({
     sourceUrl: `https://music.apple.com/br/album/${CARTOLA_1976.collectionId}`, releaseDate: "1976-01-01T00:00:00Z", trackCount: CARTOLA_1976.trackIds.length },
   tracks: CARTOLA_1976.trackIds.map((trackId, index) => ({ trackId, trackName: index === 0 ? "O Mundo É um Moinho" : `Faixa ${index + 1}`,
     artistName: CARTOLA_1976.artistName, disc: 1, number: index + 1, durationMs: null, previewUrl: null, sourceUrl: null })),
+});
+
+describe("a door from a loved classic", () => {
+  it("looks for the record behind the door, and only for whoever can open it", async () => {
+    const api = provider(), door = { kind: "door" as const, id: "dummy:ikes-rap-ii" };
+    porta.mockResolvedValueOnce({ artista: "Banda", disco: "Disco (Ao vivo)" });
+    await expect(new AlbumJourneyService(api).editions("owner", door)).resolves.toMatchObject({ editions: [summary] });
+    expect(porta).toHaveBeenCalledWith("owner", door.id);
+    porta.mockResolvedValueOnce(null);
+    await expect(new AlbumJourneyService(api).editions("owner", door)).rejects.toMatchObject({ status: 404 });
+    expect(api.searchEditions).toHaveBeenCalledOnce();
+  });
 });
 
 describe("published album journeys", () => {

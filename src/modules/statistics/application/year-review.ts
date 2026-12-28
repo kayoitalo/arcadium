@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
+import { anoDeClassicos } from "@/modules/classics/application/ano-de-classicos";
 import { localDay, localDayBounds } from "@/modules/statistics/domain/month-calendar";
-import { yearChapters, type YearChapter, type YearFacts } from "@/modules/statistics/domain/year-chapters";
+import { yearChapters, type YearChapter, type YearDoor, type YearFacts } from "@/modules/statistics/domain/year-chapters";
 import { loadGenreRace } from "@/modules/statistics/application/genre-race";
 
 /*
@@ -92,7 +93,10 @@ export async function loadYearReview(userId: string, now = new Date(), asked?: n
   // num ano fechado, o último instante dele: a meia-noite seguinte já é janeiro do outro
   const raceUntil = now < end ? until : new Date(end.getTime() - 1);
   const throughMonth = now < end ? Number(localDay(now, timezone).slice(5, 7)) : 12;
-  const race = await loadGenreRace(userId, raceUntil, [], throughMonth).catch(() => null);
+  const [race, classics] = await Promise.all([
+    loadGenreRace(userId, raceUntil, [], throughMonth).catch(() => null),
+    anoDeClassicos(userId, year, timezone, now).catch(() => null),
+  ]);
   const n = (value: unknown) => Number(value ?? 0);
   // o nome do ano já tem o capítulo dele: "quem chegou" é o novato seguinte, se o do ano também for novo
   // no primeiro ano do histórico todo mundo é novo pra ele, não pra quem ouve: aí ninguém "chegou"
@@ -113,6 +117,13 @@ export async function loadYearReview(userId: string, now = new Date(), asked?: n
     const month = index + 1;
     const album = monthAlbums.find((row) => n(row.month) === month);
     return { month, plays: facts.monthPlays![index], album: album ? { name: album.name, artist: album.artist, coverUrl: album.coverUrl } : null };
+  });
+  // o corredor: o clássico que ficou do mês ou, sem clássico, o disco que mais tocou nele
+  facts.classics = classics;
+  facts.doors = yearMonths.flatMap(({ month, plays, album }): YearDoor[] => {
+    const mes = classics?.meses.find((row) => row.month === month);
+    if (mes) return [{ month, plays, ...mes.ficou, classics: { inteiros: mes.inteiros, sairam: mes.sairam, cinco: mes.cinco } }];
+    return album ? [{ month, plays, title: album.name, artist: album.artist, coverUrl: album.coverUrl, classics: null }] : [];
   });
   return { year, ongoing: facts.ongoing, years, chapters: yearChapters(facts), months: yearMonths };
 }

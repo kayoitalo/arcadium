@@ -7,7 +7,7 @@ import { ArrowUpRight, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Aviso } from "@/components/amigo/aviso";
 import { Capa, Fala, PenLayer, Resposta, Respostas } from "@/components/amigo/fala";
-import { band, circle } from "@/components/amigo/gestures";
+import { band } from "@/components/amigo/gestures";
 import { boxOf, textLines } from "@/components/amigo/measure";
 import type { TraceGesture, WaveSpec } from "@/components/amigo/trace";
 import { usePen, type PenDrawing } from "@/components/amigo/use-pen";
@@ -78,6 +78,9 @@ export function Historico({ initialSearch = "" }: { initialSearch?: string } = {
   const [loadedPage, setLoadedPage] = useState(1);
   /** O mês em capas: prova à parte, que não segura a tela se demorar ou falhar. */
   const [month, setMonth] = useState<MonthCovers | null>(null);
+  /** O mês pedido nas setas; `null` é o de agora. */
+  const [monthKey, setMonthKey] = useState<string | null>(null);
+  const [monthBusy, setMonthBusy] = useState(false);
   /** O dia do calendário que recorta o registro. */
   const [day, setDay] = useState<string | null>(null);
   const [loadedDay, setLoadedDay] = useState<string | null>(null);
@@ -146,17 +149,24 @@ export function Historico({ initialSearch = "" }: { initialSearch?: string } = {
 
   useEffect(() => {
     const controller = new AbortController();
-    privateFetch("/api/month-covers", { signal: controller.signal, cache: "no-store" })
+    setMonthBusy(true);
+    privateFetch(`/api/month-covers${monthKey ? `?mes=${monthKey}` : ""}`, { signal: controller.signal, cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<MonthCovers>) : null))
       .then((payload) => { if (payload && !controller.signal.aborted) setMonth(payload); })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => { if (!controller.signal.aborted) setMonthBusy(false); });
     return () => controller.abort();
-  }, []);
+  }, [monthKey]);
 
   const pickDay = useCallback((next: string | null) => {
     setDay(next);
     setPage(1);
   }, []);
+  // o dia escolhido mora no mês que está na tela: trocar de mês devolve o registro inteiro
+  const pickMonth = useCallback((next: string) => {
+    setMonthKey(next);
+    pickDay(null);
+  }, [pickDay]);
 
   const format = useMemo(() => formatters(data?.timezone ?? "America/Sao_Paulo"), [data?.timezone]);
 
@@ -205,7 +215,7 @@ export function Historico({ initialSearch = "" }: { initialSearch?: string } = {
     const words = dayWords(loadedDay);
     const said = words.charAt(0).toUpperCase() + words.slice(1);
     headline = found === 0 ? `${said} ficou em silêncio.` : `${said} teve ${plays(found)}.`;
-    narrative = dayEntry?.album ? `O disco do dia foi ${dayEntry.album}${dayEntry.artist ? `, de ${dayEntry.artist}` : ""}.` : "";
+    narrative = dayEntry?.album ? `O que mais tocou foi ${dayEntry.album}${dayEntry.artist ? `, de ${dayEntry.artist}` : ""}.` : "";
     mark = [said];
   } else if (loadedQuery && found === 0) {
     headline = `Nada com “${loadedQuery}”.`;
@@ -228,8 +238,7 @@ export function Historico({ initialSearch = "" }: { initialSearch?: string } = {
   // ---------- onde o traço vai ----------
 
   const peakId = `pico:${peak}:${query}:${loadedDay ?? ""}`;
-  const showMonth = Boolean(month && month.days.length > 0 && !loadedQuery && !query);
-  const fullestId = `dia-cheio:${month?.month ?? ""}`;
+  const showMonth = Boolean(month && (month.days.length > 0 || monthKey) && !loadedQuery && !query);
   const live = data?.events.find((event) => sounding(event)) ?? null;
 
   useTabTitle(live ? `${splitTrackTitle(live.rawTrackName).title} · ${live.rawArtistName}` : null);
@@ -244,11 +253,6 @@ export function Historico({ initialSearch = "" }: { initialSearch?: string } = {
         const { strokes, width } = band(lines, size);
         gestures.push({ id: `grifo:${headline}`, layer: "under", strokes, width, cap: "butt" });
       }
-    }
-    const fullest = parts.current.get("dia-cheio");
-    if (fullest) {
-      // o dia mais cheio do mês: um círculo de cantos cheios, que abraça o quadrado sem cortar a capa
-      gestures.push({ id: fullestId, layer: "over", strokes: [circle(boxOf(fullest, origin), fullestId, 7, { exponent: 4 })], width: 2, cap: "round" });
     }
     const bar = parts.current.get("pico");
     if (bar) {
@@ -371,7 +375,7 @@ export function Historico({ initialSearch = "" }: { initialSearch?: string } = {
       </div>
 
       {/* o mês em capas: some enquanto você procura por nome, que aí o assunto é outro */}
-      {showMonth && month && <MesEmCapas data={month} selected={day} onSelect={pickDay} registerPeak={register("dia-cheio")} lit={pen.done.has(fullestId)} />}
+      {showMonth && month && <MesEmCapas data={month} selected={day} onSelect={pickDay} onMonth={pickMonth} busy={monthBusy} reduced={reduced} />}
       {day && <p className={styles.dayFilter}>
         <button type="button" className={styles.clear} onClick={() => pickDay(null)}>voltar pra tudo que tocou ↑</button>
       </p>}

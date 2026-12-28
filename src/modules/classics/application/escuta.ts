@@ -23,7 +23,7 @@ export interface AudicaoDoDia { id: string; artist: string; at: Date }
 /** O banco aceita uns 32 mil valores por consulta: as mais novas ficam, com folga pro resto da pergunta. */
 const MAX_FORA = 20_000;
 
-const edicaoDe = (raw: unknown): ClassicEdition | null => {
+export const edicaoDe = (raw: unknown): ClassicEdition | null => {
   const edition = raw && typeof raw === "object" ? (raw as ClassicEdition) : null;
   return edition?.tracks?.length ? edition : null;
 };

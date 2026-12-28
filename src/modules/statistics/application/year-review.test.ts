@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({ user: vi.fn(), sql: vi.fn() }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { user: { findUnique: mocks.user }, $queryRaw: mocks.sql,
   $transaction: (queries: Promise<unknown>[], options: unknown) => { expect(options).toEqual({ isolationLevel: "RepeatableRead" }); return Promise.all(queries); } } }));
 
+const classicos = vi.hoisted(() => vi.fn(async (): Promise<any> => null));
+vi.mock("@/modules/classics/application/ano-de-classicos", () => ({ anoDeClassicos: classicos }));
 import { loadYearReview } from "./year-review";
 
 describe("teu ano, medido no banco", () => {
@@ -55,6 +57,20 @@ describe("teu ano, medido no banco", () => {
     expect(mocks.sql.mock.calls.at(-1)).toContainEqual(new Date("2025-01-01T03:00:00.000Z"));
     // ano sem escuta não abre: cai no da vez
     expect((await reviewWith([2026], "2026-11-12T15:00:00Z", 1999)).year).toBe(2026);
+  });
+
+  it("abre o corredor com o clássico que ficou no mês dele e, nos outros, o disco que mais tocou", async () => {
+    mocks.user.mockResolvedValue({ timezone: "America/Sao_Paulo" });
+    mocks.sql.mockReset().mockResolvedValue([])
+      .mockResolvedValueOnce([{ year: 2026 }]).mockResolvedValueOnce([{ plays: 40, artists: 3 }]).mockResolvedValueOnce([{ name: "Milton", plays: 22 }])
+      .mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ month: 10, plays: 13 }, { month: 11, plays: 27 }]).mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ month: 10, name: "Clube", artist: "Milton", plays: 9, coverUrl: "https://capa" }, { month: 11, name: "Outro", artist: "X", plays: 9, coverUrl: null }]);
+    classicos.mockResolvedValueOnce({ sairam: 5, inteiros: 4, favoritas: 0, cinco: [], volta: null, meses: [{ month: 11, sairam: 5, inteiros: 4, cinco: 1, ficou: { title: "Dummy", artist: "Portishead", coverUrl: null } }] });
+    const { chapters } = await loadYearReview("owner", new Date("2026-11-12T15:00:00Z"));
+    expect(chapters[0].proof).toEqual({ kind: "corridor", doors: [
+      { month: 10, plays: 13, title: "Clube", artist: "Milton", coverUrl: "https://capa", classics: null },
+      { month: 11, plays: 27, title: "Dummy", artist: "Portishead", coverUrl: null, classics: { inteiros: 4, sairam: 5, cinco: 1 } }] });
+    expect(chapters.at(-1)!.id).toBe("classicos");
   });
 
   it("has no chapters for a year without plays", async () => {

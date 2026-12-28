@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import { ItunesCatalogAdapter } from "@/modules/enrichment/infrastructure/itunes-catalog-adapter";
 import { sameRecordingText } from "@/lib/music/recording-match";
 import type { AlbumSource, AlbumEditionProvider } from "../domain/album-journey";
+import { portaDoLeitor } from "@/modules/classics/application/portas";
 import { DiscoveryConflict } from "../domain/feedback";
 import { RecommendationService } from "./recommendation-service";
 import { curatedRecordingCue, findCuratedAlbum, matchesCuratedEdition } from "../domain/curated-albums";
@@ -33,7 +34,10 @@ export class AlbumJourneyService {
       if (!curation) throw new DiscoveryConflict("Curadoria indisponível.", 404);
       return { artistName: curation.artistName, albumName: curation.albumName };
     }
-    if (source.kind === "library") {
+    if (source.kind === "door") {
+      const porta = await portaDoLeitor(userId, source.id);
+      if (porta?.disco) return { artistName: porta.artista, albumName: porta.disco };
+    } else if (source.kind === "library") {
       const album = await prisma.album.findFirst({ where: { id: source.id, listeningEvents: { some: { userId } } }, select: { name: true, artist: { select: { name: true } } } });
       if (album) return { artistName: album.artist.name, albumName: album.name };
     } else {

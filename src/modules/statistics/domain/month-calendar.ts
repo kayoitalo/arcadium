@@ -1,8 +1,10 @@
 /*
  * O mês em capas, na parte que é só conta: dia de calendário no fuso de
- * quem ouve, a grade do mês e o dia mais cheio. Sem banco: serve à tela
+ * quem ouve e a grade do mês. Sem banco: serve à tela
  * e ao servidor.
  */
+
+import type { DiscoDoDia, EscutaDoDia } from "@/modules/classics/domain/dia-de-escuta";
 
 export interface MonthDay {
   /** "2026-11-07", no fuso do usuário. */
@@ -12,6 +14,10 @@ export interface MonthDay {
   album: string | null;
   artist: string | null;
   coverUrl: string | null;
+  /** Os discos do Clássico desse dia, o do dia e a 2ª edição; vazio sem edição. */
+  classicos: DiscoDoDia[];
+  /** As audições separadas em do dia, volta e livre; `null` pra quem não tem Clássico. */
+  escuta: EscutaDoDia | null;
 }
 
 export interface MonthCovers {
@@ -20,6 +26,8 @@ export interface MonthCovers {
   /** Hoje, no fuso do usuário: os dias depois dele ainda não aconteceram. */
   today: string;
   timezone: string;
+  /** O primeiro mês com audição: até onde dá pra voltar. */
+  first: string;
   days: MonthDay[];
 }
 
@@ -89,9 +97,4 @@ export function monthGrid(month: string, today: string, days: MonthDay[]): Month
     cells.push({ day, number, future: day > today, entry: byDay.get(day) ?? null });
   }
   return cells;
-}
-
-/** O dia mais cheio do mês; no empate, o mais recente. */
-export function fullestDay(days: MonthDay[]): MonthDay | null {
-  return days.reduce<MonthDay | null>((best, entry) => (!best || entry.plays >= best.plays ? entry : best), null);
 }

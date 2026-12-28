@@ -12,9 +12,10 @@ import { usePen } from "@/components/amigo/use-pen";
 import { deliverCard, renderCard } from "@/components/conversa/cartao";
 import { privateFetch } from "@/lib/http/private-fetch";
 import type { YearReview } from "@/modules/statistics/application/year-review";
-import type { YearChapter } from "@/modules/statistics/domain/year-chapters";
+import { doorWords, type YearChapter } from "@/modules/statistics/domain/year-chapters";
 import styles from "./teu-ano.module.css";
-import { ClassificacaoDoAno, FitaDoAno, FotoDoArtista, ReguaMeses, Relogio } from "./desenhos";
+import { ClassificacaoDoAno, Classicos, FitaDoAno, FotoDoArtista, ReguaMeses, Relogio } from "./desenhos";
+import { Corredor } from "./corredor";
 import { cleanTitle } from "@/lib/music/track-title";
 
 const count = (value: number) => value.toLocaleString("pt-BR");
@@ -33,6 +34,8 @@ export function TeuAno() {
   /** O ano escolhido; null deixa o servidor abrir no da vez. */
   const [ano, setAno] = useState<number | null>(null);
   const [at, setAt] = useState(0);
+  /** Em que porta do corredor a pessoa está. */
+  const [door, setDoor] = useState(0);
   const [card, setCard] = useState<"idle" | "busy" | "saved" | "failed">("idle");
   const stage = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
@@ -53,12 +56,14 @@ export function TeuAno() {
   const trocarAno = (next: number) => {
     setData(null);
     setAt(0);
+    setDoor(0);
     setCard("idle");
     setAno(next);
   };
 
   const chapters = data?.chapters ?? [];
   const chapter: YearChapter | undefined = chapters[at];
+  const corridor = chapter?.proof.kind === "corridor" ? chapter.proof : null;
   const last = at >= chapters.length - 1;
   const ink = `ano:${data?.year ?? ""}:${chapter?.id ?? ""}`;
 
@@ -87,6 +92,11 @@ export function TeuAno() {
     requestAnimationFrame(() => headline.current?.focus({ preventScroll: true }));
   }, [chapters.length]);
 
+  const walk = useCallback((next: number) => {
+    setDoor(next);
+    setCard("idle");
+  }, []);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
@@ -103,14 +113,16 @@ export function TeuAno() {
     if (!chapter || !data || card === "busy") return;
     setCard("busy");
     try {
-      const covers = chapter.proof.kind === "cover" ? [{ url: chapter.proof.coverUrl, title: chapter.proof.title, artist: chapter.proof.artist }] : [];
-      const file = await renderCard({ window: `${data.year} · ${chapter.title}`, headline: chapter.headline, narrative: chapter.narrative, marks: [chapter.mark], covers },
+      // no corredor, o cartão é da porta em que se está
+      const here = corridor?.doors[door], words = here && doorWords(here);
+      const covers = here ? [{ url: here.coverUrl, title: here.title, artist: here.artist }] : chapter.proof.kind === "classics" ? chapter.proof.cinco.slice(0, 2).map((disco) => ({ url: disco.coverUrl, title: disco.title, artist: disco.artist })) : chapter.proof.kind === "cover" ? [{ url: chapter.proof.coverUrl, title: chapter.proof.title, artist: chapter.proof.artist }] : [];
+      const file = await renderCard({ window: `${data.year} · ${words?.month ?? chapter.title}`, headline: words?.headline ?? chapter.headline, narrative: words?.narrative ?? chapter.narrative, marks: words ? [] : [chapter.mark], covers },
         getComputedStyle(document.body).fontFamily);
       setCard((await deliverCard(file)) === "saved" ? "saved" : "idle");
     } catch {
       setCard("failed");
     }
-  }, [card, chapter, data]);
+  }, [card, chapter, corridor, data, door]);
 
   if (failed && !data) {
     return <Aviso headline="Me perdi no teu ano." narrative="Deu erro do meu lado juntando os meses. Tenta de novo?">
@@ -135,14 +147,16 @@ export function TeuAno() {
         </nav>
       )}
       {/* a fita do ano no lugar das barrinhas: o disco de cada mês, e o mês do capítulo aceso */}
-      {data.months?.length > 0 && <FitaDoAno months={data.months} lit={chapter.month} />}
+      {data.months?.length > 0 && <FitaDoAno months={data.months} lit={corridor ? corridor.doors[door]?.month : chapter.month} />}
       <nav className={styles.capitulos} aria-label={`Capítulo ${at + 1} de ${chapters.length}`}>
         {chapters.map((item, index) => (
           <button key={item.id} type="button" onClick={() => go(index)} aria-current={index === at ? "step" : undefined}
             data-state={index < at ? "lido" : index === at ? "agora" : "depois"}>{item.title}</button>
         ))}
       </nav>
-      <section key={chapter.id} className={styles.chapter} aria-live="polite">
+      {corridor ? <section aria-live="polite">
+        <Corredor year={String(data.year)} doors={corridor.doors} at={Math.min(door, corridor.doors.length - 1)} onWalk={walk} headlineRef={headline} reduced={reduced} />
+      </section> : <section key={chapter.id} className={styles.chapter} aria-live="polite">
         <Fala level={1} window={`${data.year}${data.ongoing ? ", até aqui" : ""} · ${chapter.title}`} headline={chapter.headline} narrative={chapter.narrative}
           mark={[chapter.mark]} markRef={mark} headlineRef={headline} marked={pen.started.has(`${ink}:grifo`)} className={styles.fala} />
         <div className={styles.proof}>
@@ -170,8 +184,9 @@ export function TeuAno() {
               </span>
             </figcaption>
           </figure>}
+          {evidence.kind === "classics" && <Classicos {...evidence} proofRef={proof} />}
         </div>
-      </section>
+      </section>}
       <Respostas label="Capítulos">
         {at > 0 && <Resposta onClick={() => go(at - 1)} hint="←">volta</Resposta>}
         {last

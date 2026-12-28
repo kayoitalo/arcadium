@@ -19,6 +19,7 @@ import { manchetesDoDisco, materiaDoDisco } from "../domain/materias";
 import { cleanReview, lerCritica, type ClassicReview, type Critica } from "../domain/review";
 import { ganchosDe } from "../domain/pontes";
 import { edicaoOriginal } from "../domain/edicoes-originais";
+import { fichaDe } from "../domain/portas";
 import { comSpotify, juntarOuvidas, pickSpotifyAlbum, readDaySpotify, spotifyOuvidas, type DaySpotify, type SpotifyAlbumCandidate, type SpotifyPlay } from "../domain/spotify";
 import { cadernosValidos } from "../domain/guia";
 import { getConnectionStatus } from "@/modules/spotify/application/spotify-connection";
@@ -239,7 +240,7 @@ export class ClassicsService {
         podeTrocar: row.id === today.id && progress.heard.length === 0 && !jaTrocou,
         devolvido: row.devolvido, podeDevolver: progress.heard.length > 0, depois: null,
         album: albumOf(album), edition, progress, playing, spotify, headline,
-        story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key),
+        story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key), creditos: fichaDe(album.key),
         ganchos: puxarFio(album.key, rows), favoritas: favoritasDoDisco(favoritas.get(album.key) ?? [], edition?.tracks.length ?? 0),
       };
     };
@@ -597,7 +598,7 @@ export class ClassicsService {
         devolvido: row.devolvido, podeDevolver: progress.heard.length > 0 && saidas.findLast((other) => other.albumKey === row.albumKey)?.id === row.id, depois: depoisDe(row),
         album: albumOf(album), edition, progress, playing: null, spotify: spotifyLink(row),
         headline: pastManchete(album.title, result, manchetesDoDisco(album.key), edition?.tracks ?? []),
-        story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key),
+        story, nextGenre, review: reviews.get(album.key) ?? null, originais: edicaoOriginal(album.key), creditos: fichaDe(album.key),
         ganchos: puxarFio(album.key, sairam), favoritas: favoritasDoDisco(favoritas.get(album.key) ?? [], edition?.tracks.length ?? 0),
       };
     });

@@ -1,0 +1,147 @@
+/* o ano em perspectiva: as capas nas paredes, a luz na cor do disco do mês */
+.corredor {
+  position: relative;
+  container-type: inline-size;
+  height: clamp(540px, 72dvh, 860px);
+  margin-inline: calc(-1 * var(--gutter));
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.clarao {
+  position: absolute;
+  inset: 0;
+  opacity: 0.3;
+  mask: radial-gradient(48% 46% at 50% 44%, #000, transparent);
+}
+
+.tunel {
+  position: absolute;
+  inset: 0;
+  perspective: 760px;
+  overflow: clip;
+  mask: linear-gradient(transparent, #000 9%, #000 78%, transparent);
+}
+
+.trilho {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.porta {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: min(38cqw, 400px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.4s var(--glide);
+}
+
+.porta .capa {
+  width: 100%;
+  aspect-ratio: 1 / 1.35;
+  box-shadow: 0 0 90px rgb(var(--luz) / 0.6);
+}
+
+.porta .capa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.porta b {
+  display: block;
+  margin-top: 12px;
+  font-size: clamp(28px, 5cqw, 62px);
+  font-variation-settings: "wdth" 70, "wght" 800;
+  line-height: 1;
+}
+
+.placar {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  width: min(420px, 74cqw);
+  translate: -50% 0;
+  text-align: center;
+  text-shadow: 0 0 24px #000, 0 0 60px #000;
+  pointer-events: none;
+}
+
+.placar p {
+  margin: 14px 0 0;
+  font-size: clamp(16px, 1.3cqw, 19px);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.placar .mes {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--tinta-2);
+}
+
+.placar h1 {
+  margin: 0;
+  font-size: clamp(40px, 5.4cqw, 78px);
+  font-variation-settings: "wdth" 68, "wght" 800;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  outline: none;
+}
+
+.passo {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: min(520px, 78%);
+  height: 44px;
+  margin: 0;
+  translate: -50% 0;
+  appearance: none;
+  /* o chão do corredor visto de cima: um fio, e o traço amarelo é onde tu tá */
+  background: linear-gradient(90deg, transparent, var(--tinta-3) 12% 88%, transparent) center / 100% 1px no-repeat;
+  cursor: grab;
+}
+
+.passo:active {
+  cursor: grabbing;
+}
+
+.passo::-webkit-slider-thumb {
+  appearance: none;
+  width: 5px;
+  height: 26px;
+  background: var(--marca);
+  rotate: 7deg;
+}
+
+.passo::-moz-range-thumb {
+  width: 5px;
+  height: 26px;
+  border: 0;
+  border-radius: 0;
+  background: var(--marca);
+  rotate: 7deg;
+}
+
+@media (max-width: 760px) {
+  .corredor {
+    height: 560px;
+  }
+
+  .porta {
+    top: 38%;
+    width: 46cqw;
+  }
+
+  .placar {
+    top: 54%;
+  }
+}

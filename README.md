@@ -72,7 +72,7 @@ Every handler goes through `authorizeApi` (session, or `CRON_SECRET` where noted
 |---|---|
 | Listening | `/api/sync` · `/api/history` · `/api/overview` · `/api/month-covers` · `/api/year` · `/api/genre-movers` · `/api/listening-cues` · `/api/now-playing` |
 | Conversation and readings | `/api/conversation` · `/api/editorial` · `/api/ai/lines` · `/api/ai/refresh` · `/api/portrait` · `/api/portrait/trilha` · `/api/artist-portrait` |
-| O Clássico | `/api/classics` (the day, a month, a day, the shelf; choose, shuffle, 2nd edition, review, favourite track) · `/api/classics/spotify` |
+| O Clássico | `/api/classics` (the day, a month, a day, the shelf; choose, shuffle, 2nd edition, review, favourite track) · `/api/classics/spotify` · `/api/portas` (what a loved record opens: samples, covers, same producer; keep, preview) |
 | Discovery | `/api/recommendations` · `/api/recommendations/[sessionId]` · `…/feedback` · `…/media` · `/api/recommendations/experiment` (off unless `ARCADIUM_LISTENBRAINZ_EXPERIMENT`) · `/api/album-journeys` · `/api/weekly-journey` · `/api/discovery-context` · `/api/discovery-data` · `/api/discovery-events` · `/api/discovery-health` · `/api/discovery-memory` · `/api/discovery-territories` · `/api/collection` · `/api/fresh-releases` · `/api/preview/[trackId]` |
 | Enrichment and media | `/api/enrichment` · `/api/cover` |
 | Hourly routine (scheduler only) | `/api/rotina/escuta` · `/api/rotina/acervo` |

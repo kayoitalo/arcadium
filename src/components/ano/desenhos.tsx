@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useState, type CSSProperties, type Ref } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { genreLabel } from "@/lib/format/genre";
 import { GLIDE, TEMPO } from "@/lib/motion";
@@ -160,6 +160,21 @@ export function ClassificacaoDoAno({ genre, from, to, months, lanes, proofRef }:
           </motion.li>
         ))}
       </ol>
+    </figure>
+  );
+}
+
+/** Os clássicos do ano: quantos foram inteiros, e os de cinco estrelas em pé, como na estante. */
+export function Classicos({ inteiros, cinco, proofRef }: { inteiros: number; cinco: Array<{ title: string; artist: string; coverUrl: string | null }>; proofRef: Ref<HTMLElement> }) {
+  return (
+    <figure className={styles.classicos}>
+      <strong ref={proofRef}>{count(inteiros)}</strong>
+      {cinco.length > 0 && <>
+        <ul style={{ "--n": Math.min(cinco.length, 12) } as CSSProperties}>
+          {cinco.slice(0, 12).map((disco) => <li key={disco.title} title={`${disco.title}, de ${disco.artist}`}><Capa cover={{ url: disco.coverUrl, title: disco.title, artist: disco.artist }} label={false} /></li>)}
+        </ul>
+        <figcaption>{cinco.length === 1 ? "o de cinco estrelas" : "os de cinco estrelas"}</figcaption>
+      </>}
     </figure>
   );
 }

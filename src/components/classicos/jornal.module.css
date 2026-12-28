@@ -157,7 +157,7 @@
 .foto figcaption { font-family: var(--texto); font-style: italic; font-size: 13.5px; line-height: 1.4; color: var(--cinza); margin-top: 8px; border-bottom: 1px solid color-mix(in srgb, var(--preto) 25%, transparent); padding-bottom: 8px; }
 .foto figcaption a { color: inherit; }
 .naoperde { margin-top: 18px; border-top: 3px solid var(--preto); padding-top: 8px; }
-.naoperde h3, .materia h3 { font-family: var(--titulo); font-weight: inherit; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 3px; font-variation-settings: "wdth" 86, "wght" 800; color: var(--preto); }
+.naoperde h3, .fichaTecnica h3, .materia h3 { font-family: var(--titulo); font-weight: inherit; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 3px; font-variation-settings: "wdth" 86, "wght" 800; color: var(--preto); }
 .naoperde h3 { margin: 0 0 6px; }
 .naoperde ol { list-style: none; margin: 0; padding: 0; }
 .naoperde li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--preto) 20%, transparent); }
@@ -178,6 +178,12 @@
 .abre::first-letter { float: left; font-family: var(--titulo); font-size: 4.3em; line-height: .78; margin: .05em .06em 0 -.02em; font-variation-settings: "wdth" 62, "wght" 900; }
 .assina { font-family: var(--titulo); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--cinza) !important; margin: 0 0 8px; }
 .cita { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-decoration-thickness: 1.5px; text-underline-offset: 3px; font-variation-settings: "wdth" 100, "wght" 680; text-align: inherit; }
+.fichaTecnica { margin-top: 22px; font-family: var(--texto); color: var(--preto); }
+.fichaTecnica dl { margin: 6px 0 0; font-size: 15px; line-height: 1.4; }
+.fichaTecnica dl > div { display: grid; grid-template-columns: minmax(96px, 34%) 1fr; gap: 12px; padding: 4px 0; border-top: 1px solid color-mix(in srgb, var(--preto) 18%, transparent); }
+.fichaTecnica dt { font-style: italic; }
+.fichaTecnica dt::first-letter { text-transform: uppercase; }
+.fichaTecnica dd { margin: 0; overflow-wrap: anywhere; }
 .materia .cita, .naoperde .cita { font-style: italic; font-variation-settings: normal; font-weight: 600; }
 .bolha { position: absolute; z-index: 6; max-width: 260px; background: var(--preto); color: var(--folha); font-size: 13px; line-height: 1.35; padding: 8px 10px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--preto) 25%, transparent); }
 .bolha b { font-weight: inherit; font-variation-settings: "wdth" 90, "wght" 760; display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }

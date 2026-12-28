@@ -25,7 +25,7 @@ import { buscaNoSpotify, useNoAr } from "./no-spotify";
 import { Boletim } from "./boletim";
 import { CapaEstudio } from "./capa-estudio";
 import { CartaoMes, MESES, chaveDoMes, type Navega } from "./cartao-mes";
-import { Carimbo, Contracapa, Filtros, Roda, VersoReal, dois, familia, mmss, reduzido } from "./kit";
+import { Carimbo, Contracapa, FichaTecnica, Filtros, Roda, VersoReal, dois, familia, linhasDaFicha, mmss, reduzido } from "./kit";
 import { entregaNaPorta, guardarFolha, lerFolha } from "./chegada";
 import { Espera } from "./espera";
 import { CURTA, prensa } from "./prensa";
@@ -54,7 +54,7 @@ const fizeram = (n: number) => (n === 1 ? "A que fez o disco" : n === 2 ? "As du
 type Abertura = "rasgo" | "prensa" | "volta" | "nenhuma";
 
 /** A aba dos clássicos: busca o jornal do dia uma vez, a cada entrada na aba ou recarga da página; sem ficar perguntando de novo. */
-export function Jornal() {
+export function Jornal({ abrirEm }: { abrirEm?: { dayKey: string; slot?: number } } = {}) {
   // o amigo convidado: sem cadernos escolhidos, a primeira coisa é o guia de entrada
   const amigo = useAmigo();
   const router = useRouter();
@@ -197,6 +197,14 @@ export function Jornal() {
     } catch { if (pedido.current === este) setNaoAbriu(dayKey); }
     finally { if (pedido.current === este) setAbrindo(null); }
   }, [view, antiga, mes, irMes]);
+  // veio do calendário do histórico: a folha já abre na edição daquele dia, uma vez só
+  const pedida = useRef(abrirEm);
+  useEffect(() => {
+    if (!view || !pedida.current) return;
+    const { dayKey, slot } = pedida.current;
+    pedida.current = undefined;
+    void abrir(dayKey, slot);
+  }, [view, abrir]);
 
   // a folha mostra a edição escolhida; a outra fica nas abas e na pilha
   const mostrada = useMemo(() => {
@@ -538,7 +546,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
   const originais = today.originais;
   const verso = <VersoReal src={coverProxyUrl(originais?.verso)} alt={`Verso de ${today.album.title}${originais ? `, ${originais.edicao}` : ""}`}
     reserva={<Contracapa titulo={today.album.title} artista={today.album.artist} ano={today.album.year} faixas={tracks}
-      ficha={[["Gênero", today.album.genre], ["Faixas", String(tracks.length)], ["Duração", mmss(total)], ["Edição", originais?.edicao ?? today.edition?.albumName ?? today.album.title]]} />} />;
+      ficha={[["Gênero", today.album.genre], ["Faixas", String(tracks.length)], ["Duração", mmss(total)], ["Edição", originais?.edicao ?? today.edition?.albumName ?? today.album.title], ...linhasDaFicha(today.creditos).slice(0, 3)]} />} />;
   const rotulo = tint ? `rgb(${tint.split(" ").join(",")})` : "#c9a33a";
 
   // ── a sala: a capa é recortada do papel e voa pro lugar dela na Sala; a folha afunda ──
@@ -665,6 +673,7 @@ function Folha({ abertura, view, leitura, cal, onVer, semSinal, atualizando, onG
                       {today.story.tres.map((t) => <li key={t.faixa}><span className={styles.nn}>{dois(t.faixa)}</span><p><button type="button" className={styles.cita} onClick={(e) => cita(t.faixa - 1, e.currentTarget)}>{tracks[t.faixa - 1]?.name}</button>, {t.por.replace(/\.$/, "")}.</p></li>)}
                     </ol></aside>
                   )}
+                  {today.creditos && <FichaTecnica ficha={today.creditos} className={styles.fichaTecnica} />}
                 </div>
                 <div className={styles.materia} data-prensa="corpo">
                   {today.story ? <>

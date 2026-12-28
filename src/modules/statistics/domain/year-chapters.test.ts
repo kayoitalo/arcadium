@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { yearChapters, type YearFacts } from "./year-chapters";
+import { doorWords, yearChapters, type YearDoor, type YearFacts } from "./year-chapters";
 
 const facts: YearFacts = {
   year: 2026, ongoing: false, throughMonth: 12, plays: 18432, artists: 640,
@@ -44,5 +44,32 @@ describe("teu ano, em capítulos", () => {
   it("counts months for an album that did not appear all year", () => {
     const disco = yearChapters({ ...facts, topAlbum: { ...facts.topAlbum!, months: 1 } }).find((chapter) => chapter.id === "disco")!;
     expect(disco.narrative).toContain("1 mês");
+  });
+
+  const porta = (month: number, classics: YearDoor["classics"] = null): YearDoor => ({ month, plays: 1200, title: "Clube da Esquina (Remastered)", artist: "Milton Nascimento", coverUrl: null, classics });
+
+  it("abre no corredor quando há pelo menos dois meses pra andar", () => {
+    expect(yearChapters({ ...facts, doors: [porta(3)] })[0].id).toBe("frase");
+    const [corredor] = yearChapters({ ...facts, doors: [porta(3), porta(4)] });
+    expect(corredor.proof).toMatchObject({ kind: "corridor", doors: [{ month: 3 }, { month: 4 }] });
+    expect(corredor.headline).toContain(corredor.mark);
+  });
+
+  it("a porta conta os discos inteiros do mês ou, sem clássico, quanto tocou", () => {
+    expect(doorWords(porta(3))).toEqual({ month: "março", headline: "1.200 audições", narrative: "O disco foi Clube da Esquina, de Milton Nascimento." });
+    expect(doorWords(porta(12, { inteiros: 1, sairam: 4, cinco: 0 }))).toEqual({ month: "dezembro", headline: "1 disco inteiro", narrative: "O que ficou foi Clube da Esquina." });
+    expect(doorWords(porta(12, { inteiros: 9, sairam: 12, cinco: 2 })).narrative).toBe("2 com cinco estrelas. O que ficou foi Clube da Esquina.");
+    expect(doorWords(porta(12, { inteiros: 0, sairam: 2, cinco: 0 })).headline).toBe("1.200 audições");
+  });
+
+  it("conta os clássicos e a volta improvável, e cala quando não há", () => {
+    const disco = { title: "Dummy", artist: "Portishead", coverUrl: null };
+    const classics = { sairam: 28, inteiros: 21, favoritas: 1, cinco: [disco], meses: [], volta: { ...disco, dias: 4, antes: 0 } };
+    const [classicos, volta] = yearChapters({ ...facts, classics }).slice(-2);
+    expect(classicos).toMatchObject({ id: "classicos", headline: "21 clássicos foram até o fim.", narrative: "Saíram 28. 1 levou cinco estrelas. 1 faixa virou favorita." });
+    expect(volta).toMatchObject({ id: "volta", headline: "Ninguém esperava Dummy.", proof: { tally: 4 } });
+    expect(volta.narrative).toContain("nunca tinha tocado aqui");
+    for (const chapter of [classicos, volta]) expect(chapter.headline).toContain(chapter.mark);
+    expect(yearChapters({ ...facts, classics: { ...classics, inteiros: 0, volta: null } }).some((chapter) => ["classicos", "volta"].includes(chapter.id))).toBe(false);
   });
 });

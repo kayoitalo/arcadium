@@ -14,7 +14,7 @@ import { CONTEXTO_MAX_CHARS, FAMILIARIDADES, FAMILIARIDADE_LABEL, REVIEW_MAX_CHA
 import { useRascunho, type SalvaCritica } from "./critica";
 import { FAVORITA_NOTA_MAX, type Favorita } from "@/modules/classics/domain/favoritas";
 import { carrega, tintaDe } from "./foto";
-import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, mmss, molaPesada, reduzido as menosMovimento } from "./kit";
+import { Capa, Carimbo, Contracapa, Filtros, MOLA, Manga, NOTAS, Relogio, Tinta, VersoReal, Vinil, dois, grao, linhasDaFicha, mmss, molaPesada, reduzido as menosMovimento } from "./kit";
 import { PLAY_TEXTO, buscaNoSpotify, pedeAoSpotify, useNoAr } from "./no-spotify";
 import { esqueceNaPorta, lerFolha, recebeNaPorta } from "./chegada";
 import { capaPronta, cobre, criaVoo, largaVoo, pegaVoo, soltaCapa, temVoo, voa } from "./voo";
@@ -268,7 +268,7 @@ function Camara({ ed, conta, passado, marcavel, tracks, onRecarregar, onAvaliar,
   const selo = seloDoLado(originais, index, tracks.length);
   const seloSrc = coverProxyUrl(selo);
 
-  const fichaDe: Array<[string, string]> = [["Gênero", ed.album.genre], ["Faixas", String(tracks.length)], ["Duração", mmss(total)], ...(originais ? [["Edição", originais.edicao] as [string, string]] : [])];
+  const fichaDe: Array<[string, string]> = [["Gênero", ed.album.genre], ["Faixas", String(tracks.length)], ["Duração", mmss(total)], ...(originais ? [["Edição", originais.edicao] as [string, string]] : []), ...linhasDaFicha(ed.creditos).slice(0, 3)];
   const versoEl = <VersoReal src={verso} alt={`Verso de ${ed.album.title}`} reserva={<Contracapa titulo={ed.album.title} artista={ed.album.artist} ano={ed.album.year} faixas={tracks} ficha={fichaDe} />} />;
   // a sala ocupa a tela que sobra embaixo da barra, medida de verdade: a barra muda de altura com a largura
   const salaRef = useRef<HTMLDivElement>(null);
@@ -507,6 +507,7 @@ function PapelEncarte({ ed, tracks, index, ouvidas, notas, tres, favs, onIr, onE
       <dl className={styles.papelFicha}>
         <div><dt>Gênero</dt><dd>{ed.album.genre}</dd></div>
         {ed.originais && <div><dt>Edição</dt><dd>{ed.originais.edicao}</dd></div>}
+        {linhasDaFicha(ed.creditos).slice(0, 2).map(([dt, dd]) => <div key={dt}><dt>{dt}</dt><dd>{dd}</dd></div>)}
         <div><dt>No jornal</dt><dd>edição nº {ed.editionNo}, {curta(ed.dayKey)}</dd></div>
       </dl>
     </div>
