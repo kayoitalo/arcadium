@@ -37,12 +37,12 @@ export function MemoryTools() {
     finally { running.current = false; setBusy(false); }
   };
   return <section className={styles.tools}><h2>Levar ou apagar a memória</h2>
-    <p>Uma cópia, em JSON, de tudo que eu guardei das tuas descobertas: buscas, respostas, coleção e semanas.</p>
+    <p>Uma cópia, em JSON, de tudo que eu guardei das tuas descobertas: buscas, respostas, coleção e semanas. O Clássico vai junto, com as edições, críticas, favoritas e voltas.</p>
     <button disabled={busy} onClick={() => void exportMemory()}>{checkpoint ? "continuar a cópia" : "baixar toda a memória"}</button>
     {message && <p role="status">{message}</p>}
     <details><summary>apagar parte da memória</summary><p>Não tem volta. O que veio do Last.fm e as leituras que eu escrevi continuam.</p>
       <label>O que apagar <select disabled={busy} value={scope} onChange={(event) => { setScope(event.target.value); setConfirmation(""); }}>
-        <option value="COLLECTION">somente coleção</option><option value="RESPONSES">somente respostas das descobertas</option><option value="EDITORIAL">escolhas editoriais (vistos e silenciados)</option><option value="DISCOVERY">toda a memória de descobertas e escolhas editoriais</option>
+        <option value="COLLECTION">somente coleção</option><option value="RESPONSES">somente respostas das descobertas</option><option value="EDITORIAL">escolhas editoriais (vistos e silenciados)</option><option value="DISCOVERY">toda a memória de descobertas e escolhas editoriais (o Clássico fica)</option><option value="CLASSIC">o Clássico inteiro: edições, críticas, favoritas e voltas</option>
       </select></label><label>Digite APAGAR para confirmar <input disabled={busy} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>
       <button disabled={busy || confirmation !== "APAGAR"} onClick={() => void erase()}>apagar o escopo escolhido</button>
     </details>

@@ -500,6 +500,67 @@ describe("a data pedida ao calendário", () => {
 });
 
 describe("na visita", () => {
+  // 12h de atraso: às 20h, a visita sabe o que tocou até as 8h
+  const hoje = "2026-12-10", ontem = "2026-12-09", agora = new Date(`${hoje}T20:00:00Z`);
+  const [album, outro] = CLASSICS;
+  const edicao = (disco: typeof album) => ({ collectionId: disco.key, albumName: disco.title, artistName: disco.artist, artworkUrl: null, sourceUrl: null, tracks: [{ name: "Faixa A", durationSec: 300 }, { name: "Faixa B", durationSec: 300 }] });
+  const s = (iso: string) => Date.parse(iso) / 1000;
+  const linha = (over: Record<string, unknown> = {}) => ({ id: "d0", userId: "u1", dayKey: hoje, slot: 0, timezone: "UTC", albumKey: album.key, genre: "mistura", nextGenre: null, anunciado: null, pulado: null, devolvido: false, edition: edicao(album), spotify: null, story: null, result: null, createdAt: new Date(`${hoje}T05:00:00Z`), updatedAt: agora, ...over });
+  const monta = async (rows: Array<ReturnType<typeof linha>>, ouvidas: Array<{ track: string; at: string; artist?: string }> = [], voltas: unknown[] = []) => {
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: Record<string, unknown> };
+    // qualquer escrita derruba o teste
+    const leitura = (metodos: Record<string, unknown>) => new Proxy(metodos, { get: (alvo, nome: string) => alvo[nome] ?? (() => { throw new Error(`a visita chamou ${nome}`); }) });
+    type Filtro = { dayKey?: string | { lt?: string; gte?: string; lte?: string } };
+    const passa = (row: ReturnType<typeof linha>, { dayKey: f }: Filtro = {}) => f === undefined || (typeof f === "string" ? row.dayKey === f : (!f.lt || row.dayKey < f.lt) && (!f.gte || row.dayKey >= f.gte) && (!f.lte || row.dayKey <= f.lte));
+    prisma.user = leitura({ findUnique: async () => ({ timezone: "UTC", classicCadernos: [] }) });
+    prisma.classicDay = leitura({ findMany: async ({ where }: { where?: Filtro } = {}) => rows.filter((row) => passa(row, where)), findFirst: async () => rows[0] ?? null, count: async ({ where }: { where?: Filtro } = {}) => rows.filter((row) => passa(row, where)).length });
+    for (const tabela of ["classicReview", "classicRevisita", "classicFavorita"]) prisma[tabela] = leitura({ findMany: async () => [] });
+    prisma.classicVolta = leitura({ findMany: async () => voltas });
+    prisma.listeningEvent = leitura({ findMany: async ({ where }: { where: { playedAt: { gte: Date; lt: Date } } }) => ouvidas.filter((o) => new Date(o.at) >= where.playedAt.gte && new Date(o.at) < where.playedAt.lt).map((o) => ({ rawArtistName: o.artist ?? album.artist, rawTrackName: o.track, playedAt: new Date(o.at) })) });
+    prisma.providerConnection = leitura({});
+    const nada = () => { throw new Error("a visita chamou um provedor"); };
+    return new ClassicsService({ searchEditions: nada, lookupEdition: nada } as never, { catalogo: () => true, conta: nada, recentes: nada, agora: nada, procurar: nada, guardado: nada } as never, false);
+  };
+
+  it("lê a folha sem gravar nada e sem contar as últimas horas", async () => {
+    const service = await monta([linha({ spotify: { albumId: null, uri: null, url: null, ouvidas: [{ i: 1, at: s(`${hoje}T19:00:00Z`) }], procurado: true } })], [{ track: "Faixa A", at: `${hoje}T07:00:00Z` }, { track: "Faixa B", at: `${hoje}T18:00:00Z` }]);
+    const folha = await service.view("u1", agora);
+    expect(folha.today).toMatchObject({ dayKey: hoje, playing: null });
+    expect(folha.today.progress.heard).toEqual([0]);
+    expect(folha.today.progress.complete).toBe(false);
+  });
+  it("se o dono ainda não abriu o jornal de hoje, lê a última edição, sem tirar a de hoje", async () => {
+    const fechou = { heard: 2, total: 2, last: 1, breaks: 0, complete: true, tacada: true, contagem: 3 };
+    const service = await monta([linha({ dayKey: "2026-12-08", result: fechou })], [{ track: "Faixa A", at: "2026-12-08T10:00:00Z" }, { track: "Faixa B", at: "2026-12-08T10:05:00Z" }]);
+    const folha = await service.view("u1", agora);
+    expect(folha.today.dayKey).toBe("2026-12-08");
+    expect(folha.month.hoje).toBe("2026-12-08");
+    expect(folha.today.progress.complete).toBe(true);
+    expect(folha.today.headline.chapeu).not.toBe("hoje nas bancas");
+  });
+  it("sem edição nenhuma, não abre a primeira", async () => {
+    const { SemEdicao } = await import("./classics-service");
+    await expect((await monta([])).view("u1", agora)).rejects.toBeInstanceOf(SemEdicao);
+  });
+  it("a 2ª edição que acabou de sair não aparece, nem o placar que ela congelou", async () => {
+    const fechou = { heard: 2, total: 2, last: 1, breaks: 0, complete: true, tacada: true };
+    const rows = [linha({ result: fechou }), linha({ id: "d1", slot: 1, albumKey: outro.key, edition: edicao(outro), createdAt: new Date(`${hoje}T19:00:00Z`) })];
+    const service = await monta(rows, [{ track: "Faixa A", at: `${hoje}T18:00:00Z` }]);
+    const folha = await service.view("u1", agora);
+    expect(folha.today.slot).toBe(0);
+    expect(folha.today.progress.heard).toEqual([]);
+    expect((await service.month("u1", "2026-12", agora)).days[0]).toMatchObject({ state: null, segunda: false });
+    expect((await service.estante("u1", agora)).discos.find((d) => d.key === album.key)?.state).toBeNull();
+    // passadas as horas, a visita lê as duas
+    expect((await service.view("u1", new Date("2026-12-11T08:00:00Z"))).today).toMatchObject({ dayKey: hoje, slot: 1 });
+  });
+  it("a edição de ontem e as voltas também param horas atrás", async () => {
+    const volta = { albumKey: album.key, ouvidas: [{ i: 0, at: s(`${hoje}T07:30:00Z`) }, { i: 1, at: s(`${hoje}T19:30:00Z`) }], spotify: [] };
+    const service = await monta([linha({ dayKey: ontem })], [{ track: "Faixa A", at: `${ontem}T10:00:00Z` }], [volta]);
+    const [dia] = await service.day("u1", ontem, agora);
+    expect(dia.progress.heard).toEqual([0]);
+    expect(dia.depois?.faixas).toEqual([0]);
+  });
   it("a folha sai sem a conta do Spotify do dono e sem o que toca agora", async () => {
     const port = { catalogo: () => false, conta: vi.fn(async () => "conta" as const), recentes: vi.fn(), agora: vi.fn(), procurar: vi.fn(), guardado: vi.fn() };
     const visita = new ClassicsService({} as never, port as never, false);

@@ -14,6 +14,10 @@ describe("editorial presentation", () => {
     expect(mocks.register).toHaveBeenCalledWith({ data: [{ userId: "owner", key: editorialKey(first), headline: "Band · destaques de reprodução" }], skipDuplicates: true });
     expect(mocks.read).toHaveBeenCalledWith({ where: { userId: "owner", key: { in: [editorialKey(first)] } } });
   });
+  it("na visita lê a memória do dono sem gravar", async () => {
+    await new EditorialService().present("owner", { moments: [first], writing: false, hasHistory: true }, false, false);
+    expect(mocks.register).not.toHaveBeenCalled(); expect(mocks.read).toHaveBeenCalled();
+  });
   it("keeps seen topics visible on initial load and preserves versions; only explicit silence makes it quiet", async () => {
     mocks.read.mockResolvedValue([{ key: editorialKey(first), dismissed: false, seenAt: new Date(), version: 2 }]);
     const view = { moments: [first], writing: false, hasHistory: true };

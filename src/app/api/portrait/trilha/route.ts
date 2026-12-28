@@ -1,4 +1,5 @@
 import { authorizeApi } from "@/lib/security/api-auth";
+import { readingNow } from "@/lib/security/visitor-policy";
 import { json, fail } from "@/lib/http/api";
 import { loadArtistTrail } from "@/modules/conversation/application/artist-trail";
 
@@ -11,7 +12,7 @@ export async function GET(request: Request) {
   const artist = new URL(request.url).searchParams.get("artista")?.trim().slice(0, 300);
   if (!artist) return fail("Faltou o nome.", 400);
   try {
-    return json(await loadArtistTrail(access.userId, artist));
+    return json(await loadArtistTrail(access.userId, artist, readingNow(access.visitor)));
   } catch {
     return fail("Não consegui seguir a trilha desse nome.", 503);
   }

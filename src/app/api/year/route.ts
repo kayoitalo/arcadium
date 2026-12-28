@@ -1,4 +1,5 @@
 import { authorizeApi } from "@/lib/security/api-auth";
+import { readingNow } from "@/lib/security/visitor-policy";
 import { json, fail } from "@/lib/http/api";
 import { loadYearReview } from "@/modules/statistics/application/year-review";
 
@@ -10,7 +11,7 @@ export async function GET(request: Request) {
   if (access.response) return access.response;
   const asked = Number(new URL(request.url).searchParams.get("ano") ?? NaN);
   try {
-    return json(await loadYearReview(access.userId, new Date(), Number.isInteger(asked) ? asked : undefined));
+    return json(await loadYearReview(access.userId, readingNow(access.visitor), Number.isInteger(asked) ? asked : undefined));
   } catch {
     return fail("Não consegui juntar o teu ano.", 503);
   }

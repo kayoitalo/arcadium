@@ -33,7 +33,9 @@ export async function GET(request: Request) {
       after(() => new AIAnalysisService().refreshPack(userId, refresh).catch((error) =>
         logAi("ai.background_failed", { kind: `PACK:${refresh}`, message: String(error).slice(0, 200) }, "error")));
     }
-    const presented = await new EditorialService().present(userId, view, params.get("revisit") === "1");
+    // "o dia" conta as últimas 24 horas do dono, com hora e tudo: na visita, fica de fora
+    const aberta = access.visitor ? { ...view, moments: view.moments.filter((moment) => moment.period !== "1d") } : view;
+    const presented = await new EditorialService().present(userId, aberta, params.get("revisit") === "1", !access.visitor);
     return json(writing ? presented : { ...presented, writing: false });
   } catch (error) {
     logAi("ai.route_failed", { route: "conversation", message: String(error).slice(0, 200) }, "error");

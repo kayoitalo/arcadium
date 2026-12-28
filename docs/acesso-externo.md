@@ -22,7 +22,7 @@ o link vê uma porta explicando de quem é a sala e, ao entrar, cai no jornal do
 
 | Fora da visita | Motivo |
 |---|---|
-| o que toca agora (Last.fm, Spotify) e as últimas 12 horas do histórico | ninguém de fora deve saber o que o dono está fazendo agora, nem quando está em casa |
+| o que toca agora (Last.fm, Spotify) e as últimas 12 horas de escuta, em toda tela que conta audições | ninguém de fora deve saber o que o dono está fazendo agora, nem quando está em casa |
 | descobrir | cada busca chama provedores e cada resposta ensina o motor: visita mexeria no gosto do dono |
 | ajustes, sync, enriquecimento, IA, exportações, apagar | custam cota ou expõem dados brutos |
 | notas, favoritas, caderno de amanhã, 2ª edição, "nada a ver" | mudam o estado do dono |
@@ -42,7 +42,11 @@ o link vê uma porta explicando de quem é a sala e, ao entrar, cai no jornal do
   (que vão ao Spotify com as credenciais do app), 30 visitas novas por convite por hora e 300 no total.
   Não usa IP: cabeçalho de IP é forjável, e a sessão e o convite são do servidor.
 - As rotas que a visita lê e que tinham efeito colateral ganharam um ramo de visita: a conversa não agenda IA,
-  o Clássico sai sem a conta do Spotify e sem o "tocando agora", o histórico corta as últimas 12 horas.
+  não registra assunto e deixa de fora a leitura do último dia; o histórico, o retrato e as estatísticas cortam as últimas
+  12 horas.
+- **No Clássico a visita só lê.** Quem abre o dia, fecha a conta, anuncia o de amanhã e guarda as voltas é o dono. Se ele
+  ainda não abriu o jornal de hoje, a visita lê a última edição. Nada vai a provedor, e as últimas 12 horas não entram
+  nem no placar, nem nas voltas, nem na 2ª edição que acabou de sair.
 
 **Deploy:** a migração `20261219000000_visitor_invites` é aditiva (uma tabela nova e uma coluna nula em `AppSession`).
 Nada novo no ambiente.

@@ -4,7 +4,8 @@ import { authorizeApi } from "@/lib/security/api-auth";
 import { json, fail } from "@/lib/http/api";
 import { sourceSnapshots } from "@/modules/recommendations/domain/source-snapshots";
 import { weeklyEntrySchema } from "@/modules/recommendations/domain/weekly-journey";
-const sections = ["sessions", "items", "responses", "collection", "exports", "editorial", "preview-starts", "weekly-journeys", "weekly-entries", "classic-days"];
+const sections = ["sessions", "items", "responses", "collection", "exports", "editorial", "preview-starts", "weekly-journeys", "weekly-entries", "classic-days",
+  "classic-reviews", "classic-past-reviews", "classic-favorites", "classic-replays"];
 const cursorSchema = z.object({ section: z.number().int().min(0).max(sections.length - 1), after: z.string().max(200) }).strict();
 export async function GET(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
@@ -28,7 +29,12 @@ export async function GET(request: Request) {
         startsAt: true, endsAt: true, status: true, selectorVersion: true, personalized: true, createdAt: true } })
       : cursor.section === 8 ? await prisma.weeklyJourneyEntry.findMany({ ...page, where: { createdAt: { lte: until }, ...(cursor.after ? { id: { gt: cursor.after } } : {}),
         journey: { userId: access.userId } }, select: { id: true, journeyId: true, position: true, snapshot: true, exposedAt: true, sessionId: true, createdAt: true } })
-      : await prisma.classicDay.findMany({ ...page, where: own, select: { id: true, dayKey: true, slot: true, timezone: true, albumKey: true, genre: true, nextGenre: true, anunciado: true, pulado: true, devolvido: true, edition: true, story: true, result: true, createdAt: true } });
+      : cursor.section === 9 ? await prisma.classicDay.findMany({ ...page, where: own, select: { id: true, dayKey: true, slot: true, timezone: true, albumKey: true, genre: true, nextGenre: true, anunciado: true, pulado: true, devolvido: true, edition: true, story: true, result: true, createdAt: true } })
+      : cursor.section === 10 ? await prisma.classicReview.findMany({ ...page, where: own, select: { id: true, albumKey: true, rating: true, comment: true, familiaridade: true, contexto: true, createdAt: true, updatedAt: true } })
+      : cursor.section === 11 ? await prisma.classicRevisita.findMany({ ...page, where: own, select: { id: true, albumKey: true, rating: true, comment: true, familiaridade: true, contexto: true, escritaEm: true, createdAt: true } })
+      : cursor.section === 12 ? await prisma.classicFavorita.findMany({ ...page, where: own, select: { id: true, albumKey: true, faixa: true, nome: true, nota: true, createdAt: true, updatedAt: true } })
+      // as voltas do histórico; as que vieram do Spotify são só da camada ao vivo e não saem na cópia
+      : await prisma.classicVolta.findMany({ ...page, where: own, select: { id: true, albumKey: true, ouvidas: true, createdAt: true, updatedAt: true } });
     const records = rows.slice(0, 100).map((row) => {
       if (cursor.section === 8 && "snapshot" in row) {
         const { snapshot, ...record } = row;
@@ -45,7 +51,7 @@ export async function GET(request: Request) {
 }
 export async function DELETE(request: Request) {
   const access = await authorizeApi(request); if (access.response) return access.response;
-  const parsed = z.object({ scope: z.enum(["COLLECTION", "RESPONSES", "DISCOVERY", "EDITORIAL"]), confirmation: z.literal("APAGAR") }).strict().safeParse(await request.json().catch(() => null));
+  const parsed = z.object({ scope: z.enum(["COLLECTION", "RESPONSES", "DISCOVERY", "EDITORIAL", "CLASSIC"]), confirmation: z.literal("APAGAR") }).strict().safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("Escolha o escopo e confirme a exclusão.", 400);
   try {
     const result = await prisma.$transaction(async (tx) => {
@@ -63,10 +69,16 @@ export async function DELETE(request: Request) {
       }
       if (parsed.data.scope === "DISCOVERY") {
         await tx.weeklyJourney.deleteMany({ where });
-        await tx.classicDay.deleteMany({ where });
-        await tx.classicVolta.deleteMany({ where });
-        await tx.classicFavorita.deleteMany({ where });
         await tx.recommendationSession.deleteMany({ where });
+      }
+      // o Clássico é outra coisa: só sai quando a pessoa escolhe ele pelo nome, e aí sai inteiro
+      if (parsed.data.scope === "CLASSIC") {
+        await tx.classicDay.deleteMany({ where });
+        await tx.classicReview.deleteMany({ where });
+        await tx.classicRevisita.deleteMany({ where });
+        await tx.classicFavorita.deleteMany({ where });
+        await tx.classicVolta.deleteMany({ where });
+        await tx.classicMarca.deleteMany({ where });
       }
       if (["EDITORIAL", "DISCOVERY"].includes(parsed.data.scope)) await tx.editorialMemory.deleteMany({ where });
       return true;

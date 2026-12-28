@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { authorizeApi } from "@/lib/security/api-auth";
 import { json, fail, serverError } from "@/lib/http/api";
-import { ClassicsService } from "@/modules/classics/application/classics-service";
+import { ClassicsService, SemEdicao } from "@/modules/classics/application/classics-service";
 import { isDayKey, isMonthKey } from "@/modules/classics/domain/calendar";
 import { CLASSIC_GENRES } from "@/modules/classics/domain/catalog";
 import { CONTEXTO_MAX_CHARS, FAMILIARIDADES, REVIEW_MAX_CHARS } from "@/modules/classics/domain/review";
@@ -64,6 +64,7 @@ export async function GET(request: Request) {
     }
     return json(await service.view(access.userId));
   } catch (error) {
+    if (error instanceof SemEdicao) return fail("O Clássico daqui ainda não teve a primeira edição.", 404);
     return serverError("classics", error, "O jornal não saiu agora. Tenta de novo em instantes.");
   }
 }

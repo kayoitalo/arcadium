@@ -157,7 +157,7 @@ export class OverviewService {
     const [connection, totalStoredEvents, linkedEvents, totalArtists, enrichedArtists, totalAlbums, coveredAlbums] = await Promise.all([
       // a fonte que trouxe a última música: Last.fm até 1º/dez/2026, ListenBrainz depois
       prisma.providerConnection.findFirst({ where: { userId, provider: { in: ["lastfm", "listenbrainz"] } }, orderBy: { lastSyncedAt: { sort: "desc", nulls: "last" } } }),
-      prisma.listeningEvent.count({ where: { userId } }),
+      prisma.listeningEvent.count({ where: { userId, playedAt: { lte: current.end } } }),
       prisma.listeningEvent.count({ where: { userId, artistId: { not: null } } }),
       prisma.artist.count(),
       prisma.artist.count({ where: { metadataStatus: "RESOLVED" } }),
@@ -172,7 +172,7 @@ export class OverviewService {
     };
     if (totalStoredEvents === 0) return empty;
 
-    const currentWhere = period === "all" ? { userId } : { userId, playedAt: { gte: current.start, lte: current.end } };
+    const currentWhere = period === "all" ? { userId, playedAt: { lte: current.end } } : { userId, playedAt: { gte: current.start, lte: current.end } };
     const currentPlays = await prisma.listeningEvent.count({ where: currentWhere });
     if (currentPlays === 0) return empty;
 
@@ -227,7 +227,7 @@ export class OverviewService {
       previousArtistGroups.map((item) => ({ name: item.rawArtistName, plays: item._count.id, tags: genresByArtist.get(item.rawArtistName) ?? [] })),
     ) : { rising: [], declining: [] };
     const firstListens = await prisma.listeningEvent.groupBy({
-      by: ["rawArtistName"], where: { userId }, _min: { playedAt: true }, _count: { id: true },
+      by: ["rawArtistName"], where: { userId, playedAt: { lte: current.end } }, _min: { playedAt: true }, _count: { id: true },
       orderBy: { _min: { playedAt: "desc" } }, take: 100,
     });
     const discoverySeeds = firstListens
@@ -295,7 +295,7 @@ export class OverviewService {
    */
   private async loadTopAlbums(
     albumGroups: Array<{ rawArtistName: string; rawAlbumName: string | null; _count: { id: number } }>,
-    currentWhere: { userId: string; playedAt?: { gte: Date; lte: Date } },
+    currentWhere: { userId: string; playedAt?: { gte?: Date; lte: Date } },
   ): Promise<AlbumItem[]> {
     const albumKeys = albumGroups.filter((item) => item.rawAlbumName);
     if (albumKeys.length === 0) return [];
