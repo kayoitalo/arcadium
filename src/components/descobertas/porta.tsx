@@ -19,7 +19,7 @@ import type { PortaNaTela, PortasDoDisco } from "@/modules/classics/application/
 import type { TipoDePorta } from "@/modules/classics/domain/portas";
 import styles from "./porta.module.css";
 
-const TIPO: Record<TipoDePorta, string> = { trecho: "o trecho veio daqui", usou: "usou um pedaço", regravou: "regravou", antes: "gravou antes", mesmo: "saiu do mesmo pedaço", parecida: "soa parecido", mesa: "o mesmo produtor" };
+const TIPO: Record<TipoDePorta, string> = { trecho: "o trecho veio daqui", usou: "usou um pedaço", regravou: "também gravou", antes: "gravou antes", mesmo: "saiu do mesmo pedaço", parecida: "soa parecido", mesa: "o mesmo produtor" };
 const NUMEROS = ["", "uma", "duas", "três", "quatro", "cinco", "seis", "sete"];
 const SEM_COR = "118 110 96";
 // rolar a página por baixo do mouse parado não troca de porta
