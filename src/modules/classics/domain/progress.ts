@@ -45,16 +45,23 @@ const MESMA_TOCADA_SEC = 90;
 /** A primeira faixa do Lado B: a metade de cima, como no encarte. */
 export const ladoB = (faixas: number) => Math.ceil(faixas / 2);
 
-const titleKey = (title: string) => recordingText(editionlessTitle(title));
+/**
+ * Acento, "&" no lugar de "and" ou "e", e "Pt." no lugar de "Part" são jeitos de
+ * escrever, não outra música: cada fonte grafa de um.
+ */
+const semGrafia = (text: string) => recordingText(text.normalize("NFD").replace(/[\u0300-\u036f]/g, ""))
+  .replace(/(?<=\S) (?:and|e)(?= \S)/g, "").replace(/(?<=\S )(?:pt|parte)(?= \S)/g, "part");
+
+const titleKey = (title: string) => semGrafia(editionlessTitle(title));
 
 /** "Paul & Linda McCartney" aceita "Paul McCartney"; "Milton Nascimento & Lô Borges" aceita "Milton Nascimento". */
 export function artistMatches(expected: string[], found: string): boolean {
-  const text = recordingText(found);
+  const text = semGrafia(found);
   if (!text) return false;
   return expected.some((name) => {
-    const whole = recordingText(name);
+    const whole = semGrafia(name);
     if (whole && (whole === text || whole.includes(text) || text.includes(whole))) return true;
-    return name.split(/\s*(?:&|,|\band\b|\be\b|\bx\b)\s*/i).map(recordingText).filter((piece) => piece.length >= 4)
+    return name.split(/\s*(?:&|,|\band\b|\be\b|\bx\b)\s*/i).map(semGrafia).filter((piece) => piece.length >= 4)
       .some((piece) => text === piece || text.includes(piece) || piece.includes(text));
   });
 }
@@ -73,7 +80,7 @@ function baseKey(title: string): string {
   const clean = editionlessTitle(title);
   const match = SUBTITLE.exec(clean);
   if (!match || (CHANGES_THE_MUSIC.test(match[0]) && !MIX_DE_REEDICAO.test(match[0]))) return titleKey(clean);
-  return recordingText(clean.slice(0, match.index)) || titleKey(clean);
+  return semGrafia(clean.slice(0, match.index)) || titleKey(clean);
 }
 
 /** A faixa do disco que esta audição tocou; -1 quando não é deste disco. */

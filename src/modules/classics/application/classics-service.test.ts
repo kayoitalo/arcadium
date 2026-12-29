@@ -150,6 +150,9 @@ describe("a repescagem", () => {
   });
   it("ouvido, mesmo pela metade, ou com o dia ainda aberto, não volta", () => {
     expect(repescagens([{ albumKey: "dark-side", dayKey: "2026-12-01", heard: 3 }], "2026-12-30")).toEqual([]);
+    // sem faixa no dia, mas ouvido depois: não ficou na banca
+    expect(repescagens([{ albumKey: "dark-side", dayKey: "2026-12-01", heard: 0, voltou: true }], "2026-12-30")).toEqual([]);
+    expect(repescagens([{ albumKey: "dark-side", dayKey: "2026-12-01", heard: 0, voltou: true, devolvido: true }], "2026-12-30")).toEqual(["dark-side"]);
     expect(repescagens([{ albumKey: "dark-side", dayKey: "2026-12-01", heard: null }], "2026-12-30")).toEqual([]);
   });
   it("respeita o caderno: no metal não volta disco de rock; na mistura, não repete o caderno da véspera", () => {
@@ -244,6 +247,7 @@ describe("a 2ª edição", () => {
     prisma.classicDay = { findUnique: async () => rows.find((row) => row.slot === 0) ?? null, findFirst: async () => rows.at(-1) ?? null, findMany: async () => rows, create, updateMany };
     prisma.listeningEvent = { findMany: async () => ouvidas.map((track, i) => ({ rawArtistName: album.artist, rawTrackName: track, playedAt: new Date(Date.parse(`${dia}T10:00:00Z`) + i * 200_000) })) };
     prisma.providerConnection = { findUnique: async () => null };
+    prisma.classicVolta = { findMany: async () => [] };
     return { create, updateMany, service: new ClassicsService({} as never) };
   };
 
@@ -591,6 +595,14 @@ describe("na visita", () => {
     expect(folha.month.hoje).toBe("2026-12-08");
     expect(folha.today.progress.complete).toBe(true);
     expect(folha.today.headline.chapeu).not.toBe("hoje nas bancas");
+  });
+  it("depois de dias sem abrir, procura as voltas desde a última folha, não só na última semana", async () => {
+    const service = await monta([linha({ id: "a", dayKey: "2026-11-20", result: { heard: 0, total: 2, last: -1, breaks: 0, complete: false, tacada: false } }), linha({ id: "b", dayKey: "2026-11-25", albumKey: outro.key, edition: edicao(outro) }), linha({ id: "c", albumKey: CLASSICS[2].key, edition: edicao(CLASSICS[2]) })]);
+    const { prisma } = (await import("@/lib/db/prisma")) as unknown as { prisma: { listeningEvent: { findMany: (query: { where: { playedAt: { gte: Date } } }) => Promise<unknown[]> } } };
+    const desde: string[] = [];
+    prisma.listeningEvent = { findMany: async ({ where }) => { desde.push(where.playedAt.gte.toISOString()); return []; } };
+    await service.view("u1", agora);
+    expect(desde.sort()[0].slice(0, 10)).toBe("2026-11-25");
   });
   it("sem edição nenhuma, não abre a primeira", async () => {
     const { SemEdicao } = await import("./classics-service");

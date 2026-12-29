@@ -38,7 +38,7 @@ function poolDe(genre: ClassicGenre, cadernos: readonly AlbumGenre[] = []): Clas
 export const discoLongo = (album: ClassicAlbum) => (album.discs ?? 1) > 1 || album.tracks >= 19;
 
 /** Uma edição da história do leitor, da mais antiga pra mais nova: o disco, quantas faixas foram ouvidas se o dia já fechou, o disco que ele trocou por este, e se ele devolveu o disco pra fila. */
-export interface PickHistory { albumKey: string; dayKey: string; heard?: number | null; pulado?: string | null; devolvido?: boolean }
+export interface PickHistory { albumKey: string; dayKey: string; heard?: number | null; pulado?: string | null; devolvido?: boolean; /** O leitor ouviu alguma faixa dele depois do dia. */ voltou?: boolean }
 
 /** Os discos trocados por "outro disco" há menos de um mês: ainda não voltam. */
 function descansando(history: PickHistory[], todayKey: string): Set<string> {
@@ -47,7 +47,7 @@ function descansando(history: PickHistory[], todayKey: string): Set<string> {
 
 /**
  * Os discos que ficaram na banca e merecem voltar: saíram uma vez só, ninguém
- * ouviu uma faixa sequer, e já faz uma semana. Uma chance só: se ficar na
+ * ouviu uma faixa sequer, no dia nem depois, e já faz uma semana. Uma chance só: se ficar na
  * banca de novo, vai pro fim da estante como qualquer outro. O disco que o
  * leitor devolveu, porque ouviu distraído, espera a mesma semana.
  */
@@ -55,7 +55,7 @@ export function repescagens(history: PickHistory[], todayKey: string): string[] 
   const byAlbum = new Map<string, PickHistory[]>();
   for (const row of history) byAlbum.set(row.albumKey, [...(byAlbum.get(row.albumKey) ?? []), row]);
   const parados = descansando(history, todayKey);
-  return [...byAlbum].map(([key, rows]) => ({ key, ultima: rows[rows.length - 1], voltaria: Boolean(rows[rows.length - 1].devolvido) || (rows.length === 1 && rows[0].heard === 0) }))
+  return [...byAlbum].map(([key, rows]) => ({ key, ultima: rows[rows.length - 1], voltaria: Boolean(rows[rows.length - 1].devolvido) || (rows.length === 1 && rows[0].heard === 0 && !rows[0].voltou) }))
     .filter(({ key, ultima, voltaria }) => voltaria && !parados.has(key) && daysBetween(ultima.dayKey, todayKey) >= REPESCAGEM_DIAS)
     .sort((x, y) => x.ultima.dayKey.localeCompare(y.ultima.dayKey)).map(({ key }) => key);
 }

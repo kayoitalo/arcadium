@@ -86,7 +86,6 @@ function buildEvidenceReason(candidate: RawCandidate, profile: UserProfile): str
   else if (track?.region === "loved") reason += ' Você marcou essa referência com ♥ no Last.fm.';
   else if (track?.region === "classic_favorite") reason += ' Ela é tua favorita no Clássico.';
   else if (track?.region === "classic_album") reason += ' Ela é de um disco que você avaliou bem no Clássico.';
-  else if (track?.region === "saved") reason += ' Essa referência está nas tuas Curtidas do Spotify.';
   if (track?.region === "recent" || artist?.region === "recent") reason += ' A referência vem da tua fase recente.';
   if (!profile.knownTrackKeys.has(candidate.artistName.toLowerCase() + "|" + candidate.trackName.toLowerCase())) reason += ' Não apareceu no histórico importado.';
   return reason;

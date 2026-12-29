@@ -43,29 +43,19 @@ describe("readLovedTracks", () => {
 
 describe("declaredSeeds", () => {
   const list = (prefix: string, length: number) => Array.from({ length }, (_, index) => ({ artistName: `${prefix}${index}`, trackName: `T${index}` }));
-  const none = () => 0;
   it("keeps only the 20 most recent of each source and starts somewhere new each day", () => {
     const loved = list("L", 30);
-    const today = declaredSeeds(loved, [], none, new Date("2026-11-21T12:00:00Z"));
-    const tomorrow = declaredSeeds(loved, [], none, new Date("2026-11-22T12:00:00Z"));
+    const today = declaredSeeds(loved, new Date("2026-11-21T12:00:00Z"));
+    const tomorrow = declaredSeeds(loved, new Date("2026-11-22T12:00:00Z"));
     expect(today).toHaveLength(20);
     expect(new Set(today.map((track) => track.artistName))).toEqual(new Set(loved.slice(0, 20).map((track) => track.artistName)));
     expect(tomorrow[0]).not.toEqual(today[0]);
   });
-  it("alternates the Last.fm ♥ and the Spotify Curtidas, tagging each", () => {
-    const seeds = declaredSeeds(list("L", 2), list("S", 3), none, new Date(0));
-    expect(seeds.map((seed) => seed.region)).toEqual(["loved", "saved", "loved", "saved", "saved"]);
-  });
   it("o que a pessoa amou no Clássico entra na fila e abre dia sim, dia não", () => {
     const classic = [{ artistName: "C", trackName: "Cais", region: "classic_favorite" as const }];
-    const regioes = (dia: number) => declaredSeeds(list("L", 1), list("S", 1), none, new Date(dia * 86_400_000), classic).map((seed) => seed.region);
-    expect(regioes(0)).toEqual(["classic_favorite", "loved", "saved"]);
-    expect(regioes(1)).toEqual(["loved", "saved", "classic_favorite"]);
-  });
-  it("puts Curtidas that barely played ahead of the ones already in heavy rotation", () => {
-    const saved = [{ artistName: "Muito", trackName: "Tocada" }, { artistName: "Quase", trackName: "Nunca" }];
-    const seeds = declaredSeeds([], saved, (artist) => (artist === "Muito" ? 80 : 1), new Date(0));
-    expect(seeds.map((seed) => seed.artistName)).toEqual(["Quase", "Muito"]);
+    const regioes = (dia: number) => declaredSeeds(list("L", 1), new Date(dia * 86_400_000), classic).map((seed) => seed.region);
+    expect(regioes(0)).toEqual(["classic_favorite", "loved"]);
+    expect(regioes(1)).toEqual(["loved", "classic_favorite"]);
   });
 });
 

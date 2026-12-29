@@ -26,7 +26,6 @@ import { sessionInclude, sessionSettings, toSessionResult, type SessionResult } 
 import type { TrackCoverProvider } from "@/modules/enrichment/domain/cover-art-provider.interface";
 import { LastFmCoverAdapter } from "@/modules/enrichment/infrastructure/lastfm-cover-adapter";
 import { loadLovedTracks } from "@/modules/listening/application/loved-tracks";
-import { loadSavedTracks } from "@/modules/spotify/application/saved-tracks";
 import {
   type RecommendationMode,
   type RecommendationContext,
@@ -412,7 +411,7 @@ export class RecommendationService {
     // o disco do dia do Clássico não é gosto, é sugestão do jornal: conta como conhecido, mas não puxa indicação. Sai das quatro contas
     const [doDia, amadas] = await Promise.all([audicoesDoDia(userId, undefined, reference), faixasAmadas(userId, reference)]);
     const livre = semODia(doDia), livreRecente = { ...recentWhere, ...livre };
-    const [conhecidas, longArtists, recentArtists, longTracks, recentTracks, feedback, loved, saved] = await Promise.all([
+    const [conhecidas, longArtists, recentArtists, longTracks, recentTracks, feedback, loved] = await Promise.all([
       doDia.length ? prisma.listeningEvent.groupBy({ by: ["rawArtistName", "rawTrackName"], where: { userId, id: { in: doDia.map((play) => play.id) } } }) : [],
       prisma.listeningEvent.groupBy({ by: ["rawArtistName"], where: { userId, ...livre }, _count: { id: true }, orderBy: { _count: { id: "desc" } } }),
       prisma.listeningEvent.groupBy({ by: ["rawArtistName"], where: livreRecente, _count: { id: true }, orderBy: { _count: { id: "desc" } } }),
@@ -421,10 +420,7 @@ export class RecommendationService {
       prisma.recommendationFeedback.findMany({ where: { userId }, include: { item: { select: { artistName: true, trackName: true } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
       // o ♥ do Last.fm: sem ele (ou sem conta), o Descobrir parte só do resto
       loadLovedTracks(userId).catch(() => []),
-      // as Curtidas do Spotify: sem a permissão, lista vazia
-      loadSavedTracks(userId).catch(() => []),
     ]);
-    const trackPlays = new Map(longTracks.map((track) => [trackFeedbackKey(track.rawArtistName, track.rawTrackName), track._count.id]));
     const feedbackMap = new Map<string, FeedbackType>();
     const likedTracks: Array<{ artistName: string; trackName: string }> = [];
     const knownTrackKeys = new Set([...longTracks, ...conhecidas].map((track) => track.rawArtistName.toLowerCase() + "|" + track.rawTrackName.toLowerCase()));
@@ -455,7 +451,7 @@ export class RecommendationService {
       knownArtistNames: new Set([...longArtists, ...conhecidas].map((row) => row.rawArtistName.toLowerCase())), knownTrackKeys, feedbackMap,
       totalPlays: longTerm.totalPlays, uniqueArtists: longArtists.length, longTerm, recent, likedTracks,
       trackSeeds: representativeTracks(longTerm, recent, likedTracks, feedbackMap, 4,
-        declaredSeeds(loved, saved, (artist, track) => trackPlays.get(trackFeedbackKey(artist, track)) ?? 0, reference, amadas)), referenceTime: reference.toISOString() };
+        declaredSeeds(loved, reference, amadas)), referenceTime: reference.toISOString() };
   }
 
   private async generateCandidates(userId: string, profile: UserProfile, mode: RecommendationMode, dials: DiscoveryDials): Promise<RawCandidate[]> {

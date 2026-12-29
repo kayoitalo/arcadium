@@ -16,6 +16,17 @@ function emenda(indices: number[], start = t0, artist = "Michael Jackson"): List
 }
 
 describe("casamento de faixa", () => {
+  it("acento, & e Pt. são grafia, não outra faixa", () => {
+    const disco = ["Você e Eu", "Another Brick in the Wall, Pt. 2", "Another Brick in the Wall, Pt. 1", "Rosemary & Thyme", "Pais e Filhos"].map((name) => ({ name, durationSec: 200 }));
+    const qual = (track: string, artist = "Mutantes") => trackIndex(disco, ["Mutantes"], { artist, track });
+    expect(qual("Voce & Eu")).toBe(0);
+    expect(qual("Another Brick in the Wall (Part 2)")).toBe(1);
+    expect(qual("Another Brick in the Wall Part 1")).toBe(2);
+    expect(qual("Rosemary and Thyme")).toBe(3);
+    expect(qual("Pais")).toBe(-1);
+    expect(artistMatches(["Céu"], "Ceu")).toBe(true);
+    expect(artistMatches(["Simon & Garfunkel"], "Simon and Garfunkel")).toBe(true);
+  });
   it("aceita remaster e convidado, recusa outro artista", () => {
     expect(trackIndex(tracks, artists, { artist: "Michael Jackson", track: "Baby Be Mine - 2008 Remaster" })).toBe(1);
     expect(trackIndex(tracks, artists, { artist: "Michael Jackson", track: "The Girl Is Mine (feat. Paul McCartney)" })).toBe(2);

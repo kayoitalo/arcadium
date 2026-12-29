@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { recordingText } from "@/lib/music/recording-match";
+import { cleanTitle } from "@/lib/music/track-title";
 import { chaveDoDia, dayWindow, windowOf } from "../domain/calendar";
 import { classicByKey } from "../domain/catalog";
 import { trackIndex } from "../domain/progress";
@@ -24,9 +25,21 @@ export interface AudicaoDoDia { id: string; artist: string; at: Date }
 const MAX_FORA = 20_000;
 
 export const edicaoDe = (raw: unknown): ClassicEdition | null => {
-  const edition = raw && typeof raw === "object" ? (raw as ClassicEdition) : null;
+  const edition = raw && typeof raw === "object" ? semNotaDeEdicao(raw as ClassicEdition) : null;
   return edition?.tracks?.length ? edition : null;
 };
+
+const limpas = new WeakMap<ClassicEdition, ClassicEdition>();
+/** A edição com o nome das faixas sem o "(2005 Remaster)" da loja. Se duas ficariam com o mesmo nome, ficam como vieram. */
+export function semNotaDeEdicao(edition: ClassicEdition): ClassicEdition {
+  if (!edition.tracks?.length) return edition;
+  const pronta = limpas.get(edition);
+  if (pronta) return pronta;
+  const nomes = edition.tracks.map((track) => cleanTitle(track.name));
+  const limpa = { ...edition, tracks: edition.tracks.map((track, i) => (nomes.indexOf(nomes[i]) === nomes.lastIndexOf(nomes[i]) ? { ...track, name: nomes[i] } : track)) };
+  limpas.set(edition, limpa);
+  return limpa;
+}
 
 /** As audições que são o disco do dia no dia dele, entre `desde` e `ate`. */
 export async function audicoesDoDia(userId: string, desde = new Date(0), ate = new Date()): Promise<AudicaoDoDia[]> {
