@@ -2,8 +2,8 @@ import type { UserProfile as LegacyProfile } from "./legacy-scoring";
 import type { FeedbackType } from "./recommendation.types";
 import { trackFeedbackKey } from "./feedback";
 
-/** O que a pessoa disse que gosta: o ♥ do Last.fm, uma Curtida do Spotify, a favorita ou o disco bem avaliado do Clássico. */
-type DeclaredRegion = "loved" | "saved" | "classic_favorite" | "classic_album";
+/** O que a pessoa disse que gosta: o ♥ do Last.fm, a favorita ou o disco bem avaliado do Clássico. */
+type DeclaredRegion = "loved" | "classic_favorite" | "classic_album";
 export interface TasteSlice {
   artists: Array<{ name: string; plays: number; share: number; genres?: string[] }>;
   genres: Array<{ name: string; share: number }>;
@@ -48,34 +48,26 @@ export interface DeclaredSeed { artistName: string; trackName: string; region?: 
 const RECENT_DECLARED = 20;
 
 /**
- * O ♥ do Last.fm e as Curtidas do Spotify numa fila só, alternando — as
- * duas dividem uma vaga de semente, pra fase recente e o repertório de
- * sempre não perderem a deles. Das Curtidas, as que quase não tocaram
- * (menos de 5 vezes no histórico) vêm primeiro: as muito tocadas já estão
- * nas outras regiões. Cada dia a fila começa de um ponto diferente.
- *
- * O que ela amou no Clássico entra na mesma fila e abre dia sim, dia não: é o
- * mais recente dos três, mas os outros não perdem a vez.
+ * O ♥ do Last.fm e o que ela amou no Clássico numa fila só, alternando: os
+ * dois dividem uma vaga de semente, pra fase recente e o repertório de sempre
+ * não perderem a deles. Cada dia a fila começa de um ponto diferente, e o
+ * Clássico abre dia sim, dia não. Nada do Spotify entra aqui.
  */
-export function declaredSeeds(loved: Array<{ artistName: string; trackName: string }>, saved: Array<{ artistName: string; trackName: string }>,
-  plays: (artistName: string, trackName: string) => number, now = new Date(), classic: DeclaredSeed[] = []): DeclaredSeed[] {
+export function declaredSeeds(loved: Array<{ artistName: string; trackName: string }>, now = new Date(), classic: DeclaredSeed[] = []): DeclaredSeed[] {
   const day = Math.floor(now.getTime() / 86_400_000);
   const rotate = <T>(items: T[]) => {
     const pool = items.slice(0, RECENT_DECLARED);
     const start = pool.length ? day % pool.length : 0;
     return [...pool.slice(start), ...pool.slice(0, start)];
   };
-  const quiet = saved.filter((track) => plays(track.artistName, track.trackName) < 5);
-  const loud = saved.filter((track) => plays(track.artistName, track.trackName) >= 5);
   const a = rotate(loved).map((track) => ({ ...track, region: "loved" as const }));
-  const b = rotate([...quiet, ...loud]).map((track) => ({ ...track, region: "saved" as const }));
-  const c = rotate(classic), filas: DeclaredSeed[][] = day % 2 === 0 ? [c, a, b] : [a, b, c];
-  return Array.from({ length: Math.max(a.length, b.length, c.length) }, (_, index): Array<DeclaredSeed | undefined> => filas.map((fila) => fila[index])).flat().filter((track): track is DeclaredSeed => Boolean(track));
+  const c = rotate(classic), filas: DeclaredSeed[][] = day % 2 === 0 ? [c, a] : [a, c];
+  return Array.from({ length: Math.max(a.length, c.length) }, (_, index): Array<DeclaredSeed | undefined> => filas.map((fila) => fila[index])).flat().filter((track): track is DeclaredSeed => Boolean(track));
 }
 
 /**
  * As faixas de partida do Descobrir, uma de cada região por vez: o "curti"
- * daqui, o que a pessoa declarou gostar fora (♥ do Last.fm, Curtidas do
+ * daqui, o que a pessoa declarou gostar fora (♥ do Last.fm, favoritas do
  * Spotify), a fase recente e o repertório de sempre.
  */
 export function representativeTracks(longTerm: TasteSlice, recent: TasteSlice,

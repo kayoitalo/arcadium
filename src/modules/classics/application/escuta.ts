@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { recordingText } from "@/lib/music/recording-match";
+import { cleanTitle } from "@/lib/music/track-title";
 import { chaveDoDia, dayWindow, windowOf } from "../domain/calendar";
 import { classicByKey } from "../domain/catalog";
 import { trackIndex } from "../domain/progress";
@@ -24,9 +25,21 @@ export interface AudicaoDoDia { id: string; artist: string; at: Date }
 const MAX_FORA = 20_000;
 
 export const edicaoDe = (raw: unknown): ClassicEdition | null => {
-  const edition = raw && typeof raw === "object" ? (raw as ClassicEdition) : null;
+  const edition = raw && typeof raw === "object" ? semNotaDeEdicao(raw as ClassicEdition) : null;
   return edition?.tracks?.length ? edition : null;
 };
+
+const limpas = new WeakMap<ClassicEdition, ClassicEdition>();
+/** A edição com o nome das faixas sem o "(2005 Remaster)" da loja. Se duas ficariam com o mesmo nome, ficam como vieram. */
+export function semNotaDeEdicao(edition: ClassicEdition): ClassicEdition {
+  if (!edition.tracks?.length) return edition;
+  const pronta = limpas.get(edition);
+  if (pronta) return pronta;
+  const nomes = edition.tracks.map((track) => cleanTitle(track.name));
+  const limpa = { ...edition, tracks: edition.tracks.map((track, i) => (nomes.indexOf(nomes[i]) === nomes.lastIndexOf(nomes[i]) ? { ...track, name: nomes[i] } : track)) };
+  limpas.set(edition, limpa);
+  return limpa;
+}
 
 /** As audições que são o disco do dia no dia dele, entre `desde` e `ate`. */
 export async function audicoesDoDia(userId: string, desde = new Date(0), ate = new Date()): Promise<AudicaoDoDia[]> {
@@ -81,7 +94,10 @@ export interface VoltaRecente {
   dias: number; audicoes: number; faixas: number; total: number;
   /** Todas as faixas num mesmo dia. */
   inteiro: boolean;
-  tracks: Array<{ track: string; plays: number }>;
+  /** As que voltaram, das mais ouvidas pras menos; `i` é a posição no disco. */
+  tracks: Array<{ i: number; track: string; plays: number }>;
+  /** Cada dia em que voltou, AAAA-MM-DD, com as faixas dele que tocaram. */
+  porDia: Array<{ dia: string; faixas: number[] }>;
   ultima: Date; nota: number | null;
   /** As faixas dele que o leitor marcou como favoritas. */
   favoritas: string[];
@@ -128,7 +144,7 @@ export async function voltaDaSemana(userId: string, now = new Date(), dias = 7):
       porFaixa.set(volta.i, (porFaixa.get(volta.i) ?? 0) + 1);
     }
     if (porFaixa.size < MIN_FAIXAS && porDia.size < MIN_DIAS) return [];
-    return [{ disco, dele, dias: porDia.size, porFaixa, inteiro: [...porDia.values()].some((faixas) => faixas.size >= disco.tracks.length) }];
+    return [{ disco, dele, dias: porDia.size, porDia, porFaixa, inteiro: [...porDia.values()].some((faixas) => faixas.size >= disco.tracks.length) }];
   }).sort((a, b) => Number(b.inteiro) - Number(a.inteiro) || b.dias - a.dias || b.porFaixa.size - a.porFaixa.size || b.dele[b.dele.length - 1].at - a.dele[a.dele.length - 1].at);
   const melhor = achados[0];
   if (!melhor) return null;
@@ -142,7 +158,8 @@ export async function voltaDaSemana(userId: string, now = new Date(), dias = 7):
   return {
     albumKey: disco.albumKey, title: album.title, artist: album.artist, artworkUrl: disco.edition.artworkUrl, saiuEm: disco.saiuEm,
     dias: melhor.dias, audicoes: dele.length, faixas: porFaixa.size, total: disco.tracks.length, inteiro: melhor.inteiro,
-    tracks: faixas.map(([i, plays]) => ({ track: disco.tracks[i].name, plays })),
+    tracks: faixas.map(([i, plays]) => ({ i, track: disco.tracks[i].name, plays })),
+    porDia: [...melhor.porDia].sort(([a], [b]) => a.localeCompare(b)).map(([dia, tocadas]) => ({ dia, faixas: [...tocadas].sort((a, b) => a - b) })),
     ultima: new Date(dele[dele.length - 1].at * 1000), nota: review?.rating ?? null, favoritas: favoritas.map((favorita) => favorita.nome),
     trackId: events.find((event) => event.trackId && horas.has(event.playedAt.getTime() / 1000))?.trackId ?? null,
   };

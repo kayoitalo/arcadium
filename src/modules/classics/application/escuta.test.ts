@@ -8,7 +8,7 @@ vi.mock("@/lib/db/prisma", () => ({ prisma: {
   classicFavorita: { findMany: async ({ where }: any) => db.favoritas.filter((row) => !where.albumKey || row.albumKey === where.albumKey) },
 } }));
 import { CLASSICS } from "../domain/catalog";
-import { audicoesDoDia, discosDosArtistas, doDiaPorArtista, faixasAmadas, semODia, voltaDaSemana } from "./escuta";
+import { audicoesDoDia, discosDosArtistas, doDiaPorArtista, edicaoDe, faixasAmadas, semODia, voltaDaSemana } from "./escuta";
 import { momentoDaVolta } from "@/modules/conversation/domain/volta";
 import { momentsUntil } from "@/modules/conversation/domain/visitor-moments";
 
@@ -20,6 +20,14 @@ let n = 0;
 const toca = (at: string, track: string, artist = disco.artist) => ({ id: `p${n++}`, rawArtistName: artist, rawTrackName: track, playedAt: new Date(at), trackId: `t-${track}` });
 const agora = new Date("2026-12-20T18:00:00Z");
 beforeEach(() => { db.dias = []; db.plays = []; db.reviews = []; db.favoritas = []; });
+
+describe("o nome das faixas", () => {
+  const nomes = (...names: string[]) => edicaoDe({ tracks: names.map((name) => ({ name, durationSec: 1 })) })?.tracks.map((track) => track.name);
+  it("sai sem o remaster da loja, mas não junta duas faixas nem mexe no que muda a música", () => {
+    expect(nomes("Time (2011 Remaster)", "Money - 2005 Remaster", "Eclipse (Live)")).toEqual(["Time", "Money", "Eclipse (Live)"]);
+    expect(nomes("Time", "Time (2011 Remaster)")).toEqual(["Time", "Time (2011 Remaster)"]);
+  });
+});
 
 describe("a escuta em três", () => {
   it("só a faixa do disco, tocada no dia dele, é do dia; a volta e o resto são da pessoa", async () => {
@@ -59,6 +67,9 @@ describe("a volta que vira assunto", () => {
     expect(momento.headline).toBe(`Em 2 dias diferentes, você voltou pra ${disco.title}.`);
     expect(momento.narrative).toBe("No dia 10 dez quem escolheu foi o Clássico. Dessa vez foi você.");
     expect(momento.insight).toBe("Tua favorita, Cais, tocou 2 vezes.");
+    // o desenho: a espera até a primeira volta, as faixas de cada dia e em quais dias cada uma tocou
+    expect(momento.evidence).toMatchObject({ espera: 7, voltas: [{ dia: "17 dez", faixas: 1 }, { dia: "18 dez", faixas: 2 }],
+      tracks: [{ track: "Alvorada", voltas: [1], favorita: false }, { track: "Cais", voltas: [0, 1], favorita: true }] });
     // a visita só vê depois das 12 horas
     expect(momentsUntil([momento], new Date("2026-12-18T10:00:00Z"))).toEqual([]);
     expect(momentsUntil([momento], new Date("2026-12-18T22:05:00Z"))).toHaveLength(1);

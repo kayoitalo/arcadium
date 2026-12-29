@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { apagaOuvidas } from "@/modules/spotify/application/spotify-connection";
 
 /** Quantas audições recentes vão no arquivo: o resto fica contado, não listado. */
 const EXPORT_LIMIT = 5000;
@@ -31,7 +32,7 @@ export async function exportPersonalData(userId: string) {
 }
 
 /**
- * Apaga o histórico e zera as conexões. Devolve quantas audições saíram,
+ * Apaga o histórico e zera as conexões, com o que o Spotify contou no Clássico. Devolve quantas audições saíram,
  * ou null quando uma sincronização está em andamento.
  */
 export async function purgeListeningHistory(userId: string): Promise<number | null> {
@@ -45,6 +46,7 @@ export async function purgeListeningHistory(userId: string): Promise<number | nu
     const events = await tx.listeningEvent.deleteMany({ where: { userId } });
     await tx.syncRun.deleteMany({ where: { connection: { userId } } });
     await tx.providerConnection.deleteMany({ where: { userId } });
+    await apagaOuvidas(tx, userId);
     return events.count;
   });
 }

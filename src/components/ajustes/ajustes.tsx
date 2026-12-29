@@ -37,7 +37,7 @@ interface SpotifyStatus {
   connected: boolean;
   displayName?: string;
   reason?: string;
-  /** Conectado de antes das Curtidas: falta a permissão de ler a biblioteca. */
+  /** Conexão antiga: falta a permissão de ler a biblioteca. */
   libraryMissing?: boolean;
   classicMissing?: boolean;
   /** Até quando a autorização vale. */
@@ -437,15 +437,13 @@ export function Ajustes() {
             conectar, você leva links e um arquivo .m3u.
           </p>
           <p className={styles.small}>
-            A permissão pedida cria playlists e lê tuas Curtidas, que viram ponto de partida do Descobrir. No Clássico,
+            A permissão pedida cria playlists e vê se o disco já está guardado na tua biblioteca. No Clássico,
             o que tocou lá conta o disco do dia, e dá pra tocar e guardar o disco sem sair da folha. Nada de lá entra
             nas tuas estatísticas nem no que eu escrevo.
           </p>
           {spotify?.connected && (spotify.libraryMissing || spotify.classicMissing) && (
             <p className={styles.hint}>
-              {spotify.libraryMissing
-                ? "Tua conexão é de antes das Curtidas e do Clássico. Reconecta pra eu poder partir delas no Descobrir e contar o disco do dia."
-                : "Tua conexão é de antes do Clássico. Reconecta pra ele contar o disco do dia pelo Spotify."}
+              Tua conexão é de antes do Clássico. Reconecta pra ele contar o disco do dia pelo Spotify.
             </p>
           )}
           {spotify?.connected && spotify.validUntil && (

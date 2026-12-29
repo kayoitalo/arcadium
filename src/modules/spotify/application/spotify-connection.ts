@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { spotifyFetch, SpotifyUnavailable } from "../infrastructure/spotify-http";
 import { prisma } from "@/lib/db/prisma";
+import type { Prisma } from "@prisma/client";
 import { decryptJson, encryptJson, hasEncryptionKey } from "@/lib/security/token-crypto";
 
 const PROVIDER = "spotify";
 const AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
 const TOKEN_URL = "https://accounts.spotify.com/api/token";
 
-/** Criar playlists e ler as Curtidas — que viram ponto de partida do Descobrir. */
+/** Saber se o disco do Clássico já está guardado na biblioteca da pessoa. */
 const LIBRARY_SCOPE = "user-library-read";
 /**
  * O Clássico: o que tocou e o que toca agora contam o disco do dia; tocar o
@@ -24,7 +25,7 @@ interface StoredTokens {
   expiresAt: number;
   spotifyUserId: string;
   displayName: string;
-  /** O que o Spotify de fato concedeu. Conexão antiga, de antes das Curtidas, não tem. */
+  /** O que o Spotify de fato concedeu. Conexão antiga não tem. */
   scope?: string;
   /** Quando a pessoa autorizou. Renovar não estende o prazo. Conexão de antes disso não tem. */
   authorizedAt?: number;
@@ -41,8 +42,8 @@ function authorizationEnds(tokens: StoredTokens, connectedAt: Date): Date {
   return new Date(since + AUTHORIZATION_MS);
 }
 
-/** A conexão já pode ler as Curtidas? Sem o escopo gravado, não: ela é de antes da permissão existir. */
-export const grantsLibrary = (scope?: string) => (scope ?? "").split(" ").includes(LIBRARY_SCOPE);
+/** A conexão já pode ler a biblioteca? Sem o escopo gravado, não: ela é de antes da permissão existir. */
+const grantsLibrary = (scope?: string) => (scope ?? "").split(" ").includes(LIBRARY_SCOPE);
 /** A conexão já conta o Clássico? Precisa de todas as permissões dele; conexão de antes delas pede pra reconectar. */
 export const grantsClassic = (scope?: string) => { const granted = (scope ?? "").split(" "); return CLASSIC_SCOPES.every((s) => granted.includes(s)); };
 
@@ -51,7 +52,7 @@ export interface SpotifyConnectionStatus {
   connected: boolean;
   displayName?: string;
   reason?: string;
-  /** Conectado, mas sem a permissão das Curtidas: pede pra reconectar. */
+  /** Conectado, mas sem a permissão de ler a biblioteca: pede pra reconectar. */
   libraryMissing?: boolean;
   /** Conectado, mas sem as permissões do Clássico: pede pra reconectar. */
   classicMissing?: boolean;
@@ -288,10 +289,14 @@ export async function recheckConnection(userId: string, refusedToken: string): P
  * dos dias que já fecharam fica, é a conta do jornal.
  */
 export async function disconnect(userId: string): Promise<void> {
-  await prisma.$transaction([
-    prisma.providerConnection.deleteMany({ where: { userId, provider: PROVIDER } }),
-    prisma.$executeRaw`UPDATE "ClassicDay" SET "spotify" = jsonb_set("spotify", '{ouvidas}', '[]'::jsonb) WHERE "userId" = ${userId} AND "spotify" IS NOT NULL AND jsonb_typeof("spotify") = 'object'`,
-    // as voltas aos discos que vieram de lá também saem; as do histórico ficam
-    prisma.classicVolta.updateMany({ where: { userId }, data: { spotify: [] } }),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    await tx.providerConnection.deleteMany({ where: { userId, provider: PROVIDER } });
+    await apagaOuvidas(tx, userId);
+  });
+}
+
+/** O que o Spotify contou no Clássico sai junto com a conexão: as ouvidas de cada dia e as voltas. As do histórico ficam. */
+export async function apagaOuvidas(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await tx.$executeRaw`UPDATE "ClassicDay" SET "spotify" = jsonb_set("spotify", '{ouvidas}', '[]'::jsonb) WHERE "userId" = ${userId} AND "spotify" IS NOT NULL AND jsonb_typeof("spotify") = 'object'`;
+  await tx.classicVolta.updateMany({ where: { userId }, data: { spotify: [] } });
 }

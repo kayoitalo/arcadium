@@ -76,37 +76,50 @@ export function ProvaVolta({ evidence, playing, glow = false, register }: Lit & 
   );
 }
 
-/** O disco do Clássico que voltou: quando saiu, quanto voltou, as faixas e a nota de quem ouviu. */
-export function ProvaVoltaDoClassico({ evidence, playing, glow = false, register }: Lit & { evidence: Extract<Evidence, { kind: "volta" }> }) {
-  const max = evidence.tracks[0]?.plays || 1;
+/**
+ * O disco do Clássico que voltou: o dia em que saiu, cada dia em que voltou e as
+ * faixas. A caneta mede a espera e conta as faixas nos vãos deixados pra ela.
+ * Apontar um dia sublinha o que tocou nele; `onPoint` diz à caneta o quê.
+ */
+export function ProvaVoltaDoClassico({ evidence, playing, glow = false, register, onPoint, day = null }: Lit & {
+  evidence: Extract<Evidence, { kind: "volta" }>; onPoint?: (id: string | null) => void; day?: number | null;
+}) {
+  const aponta = (id: string) => ({ onMouseEnter: () => onPoint?.(id), onMouseLeave: () => onPoint?.(null), onFocus: () => onPoint?.(id), onBlur: () => onPoint?.(null) });
+  const resto = evidence.faixas - evidence.tracks.length;
   return (
     <div className={styles.proof}>
-      <div className={styles.solo}>
+      <div className={`${styles.solo} ${own.discoDaVolta}`}>
         <Capa cover={evidence.cover} playing={playing} className={styles.soloCover} innerRef={register?.("cover")} glow={glow} />
         <div className={own.fact}>
           <p className={own.value}>
-            {evidence.faixas} de {evidence.total} <span>faixas de volta</span>
+            {evidence.faixas} de {evidence.total} <span>{evidence.faixas === 1 ? "faixa de volta" : "faixas de volta"}</span>
           </p>
           <p className={own.name}>{evidence.album}</p>
           <p className={styles.who}>{evidence.artist}</p>
-          <ol className={`${styles.rows} ${own.spaced}`} data-plain="true">
-            {evidence.tracks.map((row, order) => (
-              <li key={`${row.track}-${order}`} ref={register?.(`linha:${order}`)} className={styles.row}>
-                <span className={styles.rowText}>
-                  <span className={styles.rowLabel}>{splitTrackTitle(row.track).title}</span>
-                </span>
-                <span className={styles.rowValue}>{row.plays}</span>
-                <span className={styles.rowBar}>
-                  <span style={{ width: `${(row.plays / max) * 100}%` }} />
-                </span>
-              </li>
-            ))}
-          </ol>
-          <p className={styles.quiet}>
-            disco do dia em {evidence.saiuEm}{evidence.nota ? ` · ${evidence.nota} ${evidence.nota === 1 ? "estrela" : "estrelas"}` : ""}
-          </p>
         </div>
       </div>
+      <div className={own.caminho} data-dias={Math.min(evidence.voltas.length, 4)}>
+        <div className={own.parada}>
+          <i ref={register?.("saiu")} aria-hidden="true" />
+          <b>{evidence.saiuEm}</b>
+          <span>o Clássico pôs</span>
+        </div>
+        <div className={own.diasDaVolta}>{evidence.voltas.map((volta, k) => (
+          <button key={volta.dia} type="button" className={own.parada} {...aponta(`dia:${k}`)}>
+            <i ref={register?.(`dia:${k}`)} aria-hidden="true" />
+            <b>{volta.dia}</b>
+            <span>{volta.faixas} {volta.faixas === 1 ? "faixa" : "faixas"}</span>
+          </button>
+        ))}</div>
+      </div>
+      <ol className={own.corrida}>
+        {evidence.tracks.map((row, order) => (
+          <li key={`${row.track}-${order}`} data-off={(day !== null && !row.voltas.includes(day)) || undefined}>
+            <span ref={register?.(`faixa:${order}`)} onMouseEnter={() => onPoint?.(`faixa:${order}`)} onMouseLeave={() => onPoint?.(null)}>{splitTrackTitle(row.track).title}</span>
+          </li>
+        ))}
+        {resto > 0 && <li data-off>e mais {resto}</li>}
+      </ol>
     </div>
   );
 }

@@ -67,7 +67,7 @@ export function claimsOf(evidence: Evidence | null | undefined): Array<Claim & {
   const rows: Array<[string, string]> =
     evidence.kind === "night" ? evidence.steps.map((step, order) => [step.track, `linha:${order}`])
     : evidence.kind === "binge" ? evidence.tracks.map((row, order) => [row.track, `linha:${order}`])
-    : evidence.kind === "volta" ? evidence.tracks.map((row, order) => [row.track, `linha:${order}`])
+    : evidence.kind === "volta" ? evidence.tracks.map((row, order) => [row.track, `faixa:${order}`])
     : evidence.kind === "outlier" ? [[evidence.genre, "fora"]]
     : [];
   const names =

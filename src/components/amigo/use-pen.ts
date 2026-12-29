@@ -84,14 +84,17 @@ export function usePen(
   // tela mudou de tamanho, ou a fonte chegou: mesma pose, medida nova, sem animar
   useEffect(() => {
     if (!stage) return;
-    let timer = 0;
+    let timer = 0, width = 0;
     const remeasure = () => {
       if (planRef.current) measure(true);
     };
     const observer = new ResizeObserver(([entry]) => {
       setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
       window.clearTimeout(timer);
-      timer = window.setTimeout(remeasure, 140);
+      // algo entrou e empurrou a página: o traço vai junto, na hora. Janela esticando espera parar
+      if (entry.contentRect.width === width) remeasure();
+      else timer = window.setTimeout(remeasure, 140);
+      width = entry.contentRect.width;
     });
     observer.observe(stage);
     void document.fonts?.ready.then(remeasure);

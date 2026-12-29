@@ -31,6 +31,8 @@ export interface TraceGesture {
   dim?: boolean;
   /** Depois de desenhado, o traço fica pulsando de leve: é o que está acontecendo agora, não o que já foi dito. */
   pulse?: boolean;
+  /** Muitos riscos curtos em sequência (uma contagem): a mão vai depressa de um pro outro. */
+  quick?: boolean;
 }
 
 export interface WaveSpec {
@@ -73,6 +75,10 @@ interface Segment {
   outline?: string;
   /** Onde a ponta pousa, no último pedaço de um gesto de mão. */
   end?: Point;
+  /** Qual traço do plano é este, pra achar o mesmo numa medida nova. */
+  slot?: string;
+  /** Quanto já estava desenhado quando começou a apagar. */
+  drawn?: number;
 }
 
 const ERASE_MS = 220;
@@ -94,8 +100,9 @@ function dash(segment: Segment, progress: number): { array: string; offset: stri
   const { length, kind } = segment;
   const total = length + 2;
   if (kind === "erase") {
-    const cut = easeIn(progress) * length;
-    const rest = Math.max(0, length - cut);
+    const drawn = segment.drawn ?? length;
+    const cut = easeIn(progress) * drawn;
+    const rest = Math.max(0, drawn - cut);
     return { array: `${rest} ${total}`, offset: `${-cut}`, visible: rest };
   }
   if (kind === "travel") {
@@ -111,7 +118,7 @@ function dash(segment: Segment, progress: number): { array: string; offset: stri
 
 /** O primeiro quadro, antes do relógio: tinta que sai começa inteira, o resto começa sem nada. */
 function initialDash(segment: Segment): string | undefined {
-  if (segment.kind === "erase") return `${segment.length} ${segment.length + 2}`;
+  if (segment.kind === "erase") return `${segment.drawn ?? segment.length} ${segment.length + 2}`;
   if (segment.duration === 0 && segment.kind !== "travel") return undefined;
   return `0 ${segment.length + 2}`;
 }
@@ -143,6 +150,9 @@ export function Trace({
   const nib = useRef<SVGCircleElement>(null);
   const maskPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const pen = useRef<Point | null>(null);
+  /** De onde a caneta saiu nesta pose. */
+  const origin = useRef<Point | null>(null);
+  const poseKey = useRef<string | null>(null);
   const clock = useRef({ t0: 0 });
   const live = useRef<{ spec: WaveSpec; readyAt: number } | null>(null);
   const segmentsRef = useRef<Segment[]>([]);
@@ -158,6 +168,12 @@ export function Trace({
     const instant = reduced || plan.instant;
     const previous = segmentsRef.current;
     const queue: Segment[] = [];
+    const elapsed = performance.now() - clock.current.t0;
+    // a tela se mexeu no meio do desenho: o traço continua de onde estava, no lugar novo
+    const resumes = !reduced && plan.instant && poseKey.current === plan.key && previous.some((segment) => segment.start + segment.duration > elapsed);
+    const going = new Map(resumes ? previous.map((segment) => [segment.slot, segment]) : []);
+    const previousReady = live.current?.readyAt;
+    poseKey.current = plan.key;
 
     // o que já está na tela e continua no plano novo fica onde está: sem
     // apagar e redesenhar o mesmo grifo só porque a música começou a tocar
@@ -173,21 +189,26 @@ export function Trace({
         const stays =
           (segment.kind === "ink" && wanted.has(segment.d)) || (segment.kind === "wave" && segment.d === waveBase);
         if ((segment.kind === "ink" || segment.kind === "wave") && !stays) {
-          queue.push({ ...segment, id: `${segment.id}~out`, kind: "erase", start: 0, duration: ERASE_MS });
+          // só se apaga o que chegou a ser desenhado
+          const drawn = dash(segment, segment.duration === 0 ? 1 : clamp((elapsed - segment.start) / segment.duration, 0, 1)).visible;
+          if (drawn > 0.5) queue.push({ ...segment, id: `${segment.id}~out`, kind: "erase", start: 0, duration: ERASE_MS, drawn });
         }
       }
     }
 
-    let at: Point | null = pen.current;
+    if (!resumes) origin.current = pen.current;
+    let at: Point | null = origin.current;
     let cursor = instant ? 0 : previous.length > 0 ? 110 : 40;
 
-    const travelTo = (target: Point, id: string) => {
+    const travelTo = (target: Point, id: string, slot: string, quick = false) => {
       const from = at ?? { x: -60, y: target.y + 40 };
       const path = travelStyle === "straight" ? [from, target] : travel(from, target, `${plan.key}:${id}`);
       const length = polyLength(path);
+      const running = going.get(`${slot}~go`);
+      if (running) queue.push({ ...running, d: toPath(path), length });
       if (length < 8 || instant) return;
-      const duration = clamp(length / 3.2, 160, 420);
-      queue.push({ id: `${id}~go`, layer: "over", kind: "travel", d: toPath(path), length, width: penWidth, start: cursor, duration });
+      const duration = clamp(length / 3.2, quick ? 45 : 160, 420);
+      queue.push({ id: `${id}~go`, slot: `${slot}~go`, layer: "over", kind: "travel", d: toPath(path), length, width: penWidth, start: cursor, duration });
       cursor += duration * 0.85;
     };
 
@@ -197,7 +218,9 @@ export function Trace({
         const id = `${plan.key}:${gesture.id}:${index}`;
         const d = toPath(stroke);
         const closesGesture = index === gesture.strokes.length - 1;
-        const kept = onScreen.get(d);
+        const slot = `${gesture.id}:${index}`;
+        const running = going.get(slot);
+        const kept = running ? undefined : onScreen.get(d);
         // a corda que para de tocar assenta no traço de onde saiu: o arco
         // volta a ser arco com seta, sem a caneta refazer o caminho
         const settles = !instant && previousWave !== undefined && d.startsWith(previousWave.d);
@@ -205,6 +228,7 @@ export function Trace({
         if (kept || settles) {
           queue.push({
             id: kept?.id ?? id,
+            slot,
             layer: gesture.layer,
             kind: "ink",
             d,
@@ -221,25 +245,26 @@ export function Trace({
           at = stroke[stroke.length - 1];
           return;
         }
-        travelTo(stroke[0], id);
+        travelTo(stroke[0], id, slot, gesture.quick);
         const length = polyLength(stroke);
         const hand = handInk(gesture.layer, gesture.width, gesture.cap) && !gesture.pulse;
-        const duration = instant ? 0 : clamp(length / (gesture.layer === "under" ? 2 : 1.9), 200, 640);
+        const duration = running ? running.duration : instant ? 0 : clamp(length / (gesture.layer === "under" ? 2 : 1.9), gesture.quick ? 90 : 200, 640);
         queue.push({
-          id,
+          id: running?.id ?? id,
+          slot,
           layer: gesture.layer,
           kind: "ink",
           d,
           length,
           width: gesture.width,
-          start: cursor,
+          start: running?.start ?? cursor,
           duration,
           gestureId: gesture.id,
           closesGesture,
           ...look,
           ...(hand ? { outline: taperOutline(stroke, gesture.width * 1.25), end: closesGesture ? stroke[stroke.length - 1] : undefined } : {}),
         });
-        cursor += duration + (instant ? 0 : 50);
+        cursor += duration + (instant ? 0 : gesture.quick ? 10 : 50);
         at = stroke[stroke.length - 1];
       });
     }
@@ -248,30 +273,34 @@ export function Trace({
     if (plan.wave && waveBase) {
       const { base } = plan.wave;
       const keptWave = previousWave && previousWave.d === waveBase ? previousWave : null;
-      const id = keptWave?.id ?? `${plan.key}:wave`;
+      const running = going.get("wave");
+      const id = keptWave?.id ?? running?.id ?? `${plan.key}:wave`;
       const inPlace = instant || Boolean(plan.wave.inPlace) || keptWave !== null;
-      if (!inPlace) travelTo(base[0], id);
+      if (!inPlace || running) travelTo(base[0], id, "wave");
       const length = polyLength(base);
-      const duration = inPlace ? 0 : clamp(length / 1.9, 220, 620);
+      const duration = running ? running.duration : inPlace ? 0 : clamp(length / 1.9, 220, 620);
       queue.push({
         id,
+        slot: "wave",
         layer: "over",
         kind: "wave",
         d: waveBase,
         length,
         width: plan.wave.width ?? penWidth,
-        start: inPlace ? 0 : cursor,
+        start: running?.start ?? (inPlace ? 0 : cursor),
         duration,
         cap: plan.wave.cap,
       });
       // corda que já vibrava não recomeça a rampa
-      live.current = { spec: plan.wave, readyAt: keptWave ? -1000 : inPlace ? 0 : cursor + duration };
+      live.current = { spec: plan.wave, readyAt: running && previousReady !== undefined ? previousReady : keptWave ? -1000 : inPlace ? 0 : cursor + duration };
       at = base[base.length - 1];
     }
 
     pen.current = at;
-    fired.current = new Set();
-    clock.current.t0 = performance.now();
+    if (!resumes) {
+      fired.current = new Set();
+      clock.current.t0 = performance.now();
+    }
     segmentsRef.current = queue.filter((segment) => segment.kind !== "erase");
     setSegments(queue);
     // a medida muda a cada pose; o plano inteiro é a dependência de verdade

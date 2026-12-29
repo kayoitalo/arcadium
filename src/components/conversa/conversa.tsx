@@ -13,6 +13,7 @@ import { useTabTitle } from "@/components/amigo/use-tab-title";
 import type { ConversationMoment } from "@/modules/conversation/domain/conversation.types";
 import { ProvaDecadas, ProvaLista, ProvaTransicao } from "./provas";
 import { ProvaEstreia, ProvaLoop, ProvaMadrugada, ProvaMaratona, ProvaSurpresa, ProvaVolta, ProvaVoltaDoClassico } from "./provas-raras";
+import { contaDoDia, setaDaVolta, sublinhado } from "./risquinhos";
 import styles from "./conversa.module.css";
 import { privateFetch } from "@/lib/http/private-fetch";
 import { cardFromMoment, deliverCard, renderCard } from "./cartao";
@@ -62,6 +63,9 @@ function offsetFor(block: HTMLElement): number {
   const room = foot - top - 24;
   return end - start <= room ? start - top - 12 - (room - (end - start)) / 2 : start - top - 12;
 }
+
+/** O dia apontado na prova da volta. */
+const diaApontado = (pointing: { id: string } | null) => (pointing?.id.startsWith("dia:") ? Number(pointing.id.slice(4)) : null);
 
 /** A régua dele em cima de uma barra do dado: a própria barra, na cor dele. */
 function ruler(bar: HTMLElement, origin: DOMRect): { base: Point[]; box: ReturnType<typeof boxOf> } {
@@ -292,6 +296,30 @@ export function Conversa({
             dim,
           });
         }
+      } else if (evidence?.kind === "volta") {
+        const saiu = part("saiu"), primeira = part("dia:0");
+        const day = index === active ? diaApontado(pointing) : null;
+        if (saiu && primeira) {
+          const medida = gapLabel(evidence.espera * 24 * 60);
+          const { pe, vao, ponta, partida, meio } = setaDaVolta(boxOf(saiu, origin), boxOf(primeira, origin), medida);
+          // com som, a linha vira corda e a medida sobe
+          gestures.push({ id: `${index}:espera`, layer: "over", strokes: live ? [pe, ponta] : [pe, ...(partida ?? [vao]), ponta], width: thin, cap: "square", join: "miter", dim });
+          if (live) wave = { base: vao, amp: 16, inPlace: true, outwardFrom: { x: meio.x, y: meio.y - 1000 }, width: thin, cap: "square" };
+          notes.push({ id: `${index}:medida`, gesture: `${index}:espera`, text: medida, x: meio.x, y: live || !partida ? meio.y - 13 : meio.y, kind: "medida", dim });
+        }
+        evidence.voltas.forEach((volta, k) => {
+          const lugar = part(`dia:${k}`);
+          if (!lugar) return;
+          const inteiro = volta.faixas >= evidence.total;
+          gestures.push({ id: `${index}:conta:${k}`, layer: "over", strokes: contaDoDia(boxOf(lugar, origin), volta.faixas, inteiro), width: inteiro ? thin * 1.4 : Math.max(2.2, thin), join: "round", quick: true, dim: dim || (day !== null && day !== k) });
+        });
+        // o que está apontado; sem nada, a favorita
+        const alvo = index === active && pointing ? claimsOf(evidence).find((claim) => claim.id === pointing.id)?.target ?? pointing.id : null;
+        evidence.tracks.forEach((row, order) => {
+          const nome = part(`faixa:${order}`);
+          const marca = day !== null ? row.voltas.includes(day) : alvo?.startsWith("faixa:") ? alvo === `faixa:${order}` : row.favorita;
+          if (nome && marca) gestures.push({ id: `${index}:nome:${order}`, layer: "over", strokes: [sublinhado(boxOf(nome, origin))], width: thin, quick: day !== null, dim });
+        });
       } else if (evidence?.kind === "decades") {
         for (const decade of evidence.focus) {
           const bar = part(`bar:${decade}`);
@@ -319,7 +347,8 @@ export function Conversa({
     if (pointing && pointing.index === active && !dismissed.includes(active)) {
       const claim = claimsOf(moments[active]?.evidence).find((entry) => entry.id === pointing.id);
       const from = parts.current.get(`${active}:claim:${pointing.id}`);
-      const to = claim ? parts.current.get(`${active}:${claim.target}`) : undefined;
+      // na volta, a faixa citada já sai sublinhada na lista: uma linha até ela cortaria as outras
+      const to = claim && !claim.target.startsWith("faixa:") ? parts.current.get(`${active}:${claim.target}`) : undefined;
       if (from && to) {
         const rects = from.getClientRects();
         const last = rects[rects.length - 1] ?? from.getBoundingClientRect();
@@ -595,7 +624,7 @@ export function Conversa({
             )}
             {evidence?.kind === "loop" && <ProvaLoop evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "comeback" && <ProvaVolta evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
-            {evidence?.kind === "volta" && <ProvaVoltaDoClassico evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
+            {evidence?.kind === "volta" && <ProvaVoltaDoClassico onPoint={isActive && !isDismissed ? (id) => setPointing(id ? { index, id } : null) : undefined} day={pointing?.index === index ? diaApontado(pointing) : null} evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "outlier" && <ProvaSurpresa evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "debut" && <ProvaEstreia evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "night" && <ProvaMadrugada evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}

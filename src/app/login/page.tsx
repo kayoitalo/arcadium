@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
         <section className={styles.entry} aria-labelledby="entry-title">
           <h2 id="entry-title" className={styles.entryTitle}>Bora continuar?</h2>
-          {expired && <p role="status" className={styles.status}>Sua sessão terminou. Entra de novo pra continuar.</p>}
+          {expired && <p role="status" className={styles.status}>Tua sessão terminou. Entra de novo pra continuar. Se você entrou por convite, abre o teu link outra vez.</p>}
           {authConfigured() ? <LoginForm /> : (
             <p role="status" className={styles.status}>O proprietário ainda precisa configurar o acesso para abrir a sala.</p>
           )}
