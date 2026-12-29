@@ -31,6 +31,8 @@ export interface TraceGesture {
   dim?: boolean;
   /** Depois de desenhado, o traço fica pulsando de leve: é o que está acontecendo agora, não o que já foi dito. */
   pulse?: boolean;
+  /** Muitos riscos curtos em sequência (uma contagem): a mão vai depressa de um pro outro. */
+  quick?: boolean;
 }
 
 export interface WaveSpec {
@@ -198,14 +200,14 @@ export function Trace({
     let at: Point | null = origin.current;
     let cursor = instant ? 0 : previous.length > 0 ? 110 : 40;
 
-    const travelTo = (target: Point, id: string, slot: string) => {
+    const travelTo = (target: Point, id: string, slot: string, quick = false) => {
       const from = at ?? { x: -60, y: target.y + 40 };
       const path = travelStyle === "straight" ? [from, target] : travel(from, target, `${plan.key}:${id}`);
       const length = polyLength(path);
       const running = going.get(`${slot}~go`);
       if (running) queue.push({ ...running, d: toPath(path), length });
       if (length < 8 || instant) return;
-      const duration = clamp(length / 3.2, 160, 420);
+      const duration = clamp(length / 3.2, quick ? 45 : 160, 420);
       queue.push({ id: `${id}~go`, slot: `${slot}~go`, layer: "over", kind: "travel", d: toPath(path), length, width: penWidth, start: cursor, duration });
       cursor += duration * 0.85;
     };
@@ -243,10 +245,10 @@ export function Trace({
           at = stroke[stroke.length - 1];
           return;
         }
-        travelTo(stroke[0], id, slot);
+        travelTo(stroke[0], id, slot, gesture.quick);
         const length = polyLength(stroke);
         const hand = handInk(gesture.layer, gesture.width, gesture.cap) && !gesture.pulse;
-        const duration = running ? running.duration : instant ? 0 : clamp(length / (gesture.layer === "under" ? 2 : 1.9), 200, 640);
+        const duration = running ? running.duration : instant ? 0 : clamp(length / (gesture.layer === "under" ? 2 : 1.9), gesture.quick ? 90 : 200, 640);
         queue.push({
           id: running?.id ?? id,
           slot,
@@ -262,7 +264,7 @@ export function Trace({
           ...look,
           ...(hand ? { outline: taperOutline(stroke, gesture.width * 1.25), end: closesGesture ? stroke[stroke.length - 1] : undefined } : {}),
         });
-        cursor += duration + (instant ? 0 : 50);
+        cursor += duration + (instant ? 0 : gesture.quick ? 10 : 50);
         at = stroke[stroke.length - 1];
       });
     }

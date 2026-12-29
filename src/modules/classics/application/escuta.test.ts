@@ -67,6 +67,9 @@ describe("a volta que vira assunto", () => {
     expect(momento.headline).toBe(`Em 2 dias diferentes, você voltou pra ${disco.title}.`);
     expect(momento.narrative).toBe("No dia 10 dez quem escolheu foi o Clássico. Dessa vez foi você.");
     expect(momento.insight).toBe("Tua favorita, Cais, tocou 2 vezes.");
+    // o desenho: a espera até a primeira volta, as faixas de cada dia e em quais dias cada uma tocou
+    expect(momento.evidence).toMatchObject({ espera: 7, voltas: [{ dia: "17 dez", faixas: 1 }, { dia: "18 dez", faixas: 2 }],
+      tracks: [{ track: "Alvorada", voltas: [1], favorita: false }, { track: "Cais", voltas: [0, 1], favorita: true }] });
     // a visita só vê depois das 12 horas
     expect(momentsUntil([momento], new Date("2026-12-18T10:00:00Z"))).toEqual([]);
     expect(momentsUntil([momento], new Date("2026-12-18T22:05:00Z"))).toHaveLength(1);

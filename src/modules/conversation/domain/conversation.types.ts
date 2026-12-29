@@ -166,8 +166,12 @@ export type Evidence =
       /** Quantas faixas dele voltaram, de quantas. */
       faixas: number;
       total: number;
-      /** As que mais voltaram. */
-      tracks: Array<{ track: string; plays: number }>;
+      /** Dias entre o dia dele e a primeira volta. */
+      espera: number;
+      /** Os dias em que voltou, em ordem: "24 dez" e quantas faixas tocaram. */
+      voltas: Array<{ dia: string; faixas: number }>;
+      /** As que mais voltaram, na ordem do disco; `voltas` diz em quais dos dias cada uma tocou. */
+      tracks: Array<{ track: string; voltas: number[]; favorita: boolean }>;
       /** As estrelas que o leitor deu, de 1 a 5. */
       nota: number | null;
       cover: ConversationCover;
