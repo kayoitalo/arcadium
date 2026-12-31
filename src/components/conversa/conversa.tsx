@@ -17,6 +17,7 @@ import { contaDoDia, setaDaVolta, sublinhado } from "./risquinhos";
 import styles from "./conversa.module.css";
 import { privateFetch } from "@/lib/http/private-fetch";
 import { cardFromMoment, deliverCard, renderCard } from "./cartao";
+import { canetaDaProva } from "./caneta-das-provas";
 import { claimsOf, coverOf, marksOf, previewLabel, stepsOf } from "./evidencia";
 import { gapLabel } from "@/lib/format/gap";
 import { coverProxyUrl } from "@/lib/cover";
@@ -272,7 +273,7 @@ export function Conversa({
           };
         }
         notes.push({ id: `${index}:medida`, gesture: `${index}:cota`, text: label, x: mid.x, y: mid.y, kind: "medida", dim });
-      } else if (evidence?.kind === "ranking") {
+      } else if (evidence?.kind === "ranking" || evidence?.kind === "binge") {
         const bar = part("bar");
         if (!bar) continue;
         const { base, box } = ruler(bar, origin);
@@ -340,6 +341,10 @@ export function Conversa({
             dim,
           });
         }
+      } else {
+        const prova = canetaDaProva(evidence, part, origin, { index, live, dim, thin });
+        gestures.push(...prova.gestures);
+        wave = prova.wave ?? wave;
       }
     }
 
@@ -628,7 +633,7 @@ export function Conversa({
             {evidence?.kind === "outlier" && <ProvaSurpresa evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "debut" && <ProvaEstreia evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {evidence?.kind === "night" && <ProvaMadrugada evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
-            {evidence?.kind === "binge" && <ProvaMaratona evidence={evidence} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
+            {evidence?.kind === "binge" && <ProvaMaratona evidence={evidence} lit={!isDismissed && pen.done.has(`${index}:regua`)} playing={isActive && sound.playing} glow={isActive && !isDismissed} register={refs} />}
             {/* no celular, "me mostra mais" mora junto da prova que ele abre, e o pé fica numa linha só */}
             {isActive && canExpand && (
               <button type="button" className={styles.moreInline} onClick={toggleMore} aria-expanded={isExpanded} aria-controls={`assunto-${index}`}>

@@ -37,6 +37,13 @@
   overflow-wrap: anywhere;
 }
 
+/* loop: o vão dos risquinhos, um por vez que tocou */
+.conta {
+  display: block;
+  height: 34px;
+  margin-bottom: 8px;
+}
+
 /* loop: a hora de cada vez */
 .plays {
   display: flex;

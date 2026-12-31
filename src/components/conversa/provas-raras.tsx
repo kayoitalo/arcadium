@@ -30,7 +30,8 @@ export function ProvaLoop({ evidence, playing, glow = false, register }: Lit & {
           <p className={own.value}>
             {evidence.times}× <span>seguidas</span>
           </p>
-          <p className={own.name}>{splitTrackTitle(evidence.track).title}</p>
+          <i ref={register?.("conta")} className={own.conta} aria-hidden="true" />
+          <p ref={register?.("nome")} className={own.name}>{splitTrackTitle(evidence.track).title}</p>
           <p className={styles.who}>{evidence.artist}</p>
           <ol className={own.plays} aria-label="A hora de cada vez que tocou">
             {sameDay && <li className={own.playsDay}>{day}</li>}
@@ -57,19 +58,21 @@ export function ProvaVolta({ evidence, playing, glow = false, register }: Lit & 
             {evidence.awayFor} <span>sem tocar</span>
           </p>
           <p className={own.name}>{evidence.artist}</p>
-          <dl className={own.dates}>
-            <div>
-              <dt>a última vez antes</dt>
-              <dd>{evidence.lastBefore}</dd>
-            </div>
-            <div data-lit="true">
-              <dt>voltou</dt>
-              <dd>{evidence.firstBack}</dd>
-            </div>
-          </dl>
-          <p className={styles.quiet}>
+          <p className={styles.who}>
             {evidence.plays} {evidence.plays === 1 ? "audição" : "audições"} desde a volta
           </p>
+        </div>
+      </div>
+      <div className={own.caminho}>
+        <div className={own.parada}>
+          <i ref={register?.("antes")} aria-hidden="true" />
+          <b>{evidence.lastBefore}</b>
+          <span>a última vez antes</span>
+        </div>
+        <div className={own.parada}>
+          <i ref={register?.("voltou")} aria-hidden="true" />
+          <b>{evidence.firstBack}</b>
+          <span>voltou</span>
         </div>
       </div>
     </div>
@@ -138,7 +141,7 @@ export function ProvaEstreia({ evidence, playing, glow = false, register }: Lit 
           <dl className={own.dates}>
             <div data-lit="true">
               <dt>entrou com {splitTrackTitle(evidence.firstTrack).title}</dt>
-              <dd>{evidence.firstAt}</dd>
+              <dd ref={register?.("quando")}>{evidence.firstAt}</dd>
             </div>
           </dl>
           <p className={styles.quiet}>
@@ -166,7 +169,7 @@ export function ProvaMadrugada({ evidence, playing, glow = false, register }: Li
             {evidence.steps.map((step, order) => (
               <li key={`${step.when}-${order}`} ref={register?.(`linha:${order}`)}>
                 <span className={styles.when}>{step.when.split(" · ")[1] ?? step.when}</span>
-                <span className={own.stepTrack}>{splitTrackTitle(step.track).title}</span>
+                <span ref={register?.(`nome:${order}`)} className={own.stepTrack}>{splitTrackTitle(step.track).title}</span>
                 <span className={styles.who}>{step.artist}</span>
               </li>
             ))}
@@ -181,7 +184,7 @@ export function ProvaMadrugada({ evidence, playing, glow = false, register }: Li
 }
 
 /** A maratona: quantas das audições de um dia foram de um artista só, e com quais faixas. */
-export function ProvaMaratona({ evidence, playing, glow = false, register }: Lit & { evidence: Extract<Evidence, { kind: "binge" }> }) {
+export function ProvaMaratona({ evidence, playing, lit, glow = false, register }: Lit & { evidence: Extract<Evidence, { kind: "binge" }>; lit: boolean }) {
   const max = evidence.tracks[0]?.plays || 1;
   return (
     <div className={styles.proof}>
@@ -194,13 +197,13 @@ export function ProvaMaratona({ evidence, playing, glow = false, register }: Lit
           <p className={own.name}>{evidence.artist}</p>
           <ol className={`${styles.rows} ${own.spaced}`} data-plain="true">
             {evidence.tracks.map((row, order) => (
-              <li key={row.track} ref={register?.(`linha:${order}`)} className={styles.row}>
+              <li key={row.track} ref={register?.(`linha:${order}`)} className={styles.row} data-lit={order === 0 && lit}>
                 <span className={styles.rowText}>
                   <span className={styles.rowLabel}>{splitTrackTitle(row.track).title}</span>
                 </span>
                 <span className={styles.rowValue}>{row.plays}</span>
                 <span className={styles.rowBar}>
-                  <span style={{ width: `${(row.plays / max) * 100}%` }} />
+                  <span ref={order === 0 ? register?.("bar") : undefined} style={{ width: `${(row.plays / max) * 100}%` }} />
                 </span>
               </li>
             ))}
@@ -232,8 +235,8 @@ export function ProvaSurpresa({ evidence, playing, glow = false, register }: Lit
           ))}
           <li ref={register?.("fora")} className={`${styles.row} ${own.apart}`} data-lit="true">
             <span className={styles.rowText}>
-              <span className={styles.rowLabel}>{evidence.genre}</span>
-              <span className={styles.rowSub}>{evidence.artist}</span>
+              <span ref={register?.("fora:genero")} className={styles.rowLabel}>{evidence.genre}</span>
+              <span ref={register?.("fora:quem")} className={styles.rowSub}>{evidence.artist}</span>
             </span>
             <span className={styles.rowSub}>
               {evidence.plays} {evidence.plays === 1 ? "audição" : "audições"}
