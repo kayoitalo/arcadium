@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMark, markPieces, splitTail } from "./measure";
+import { findMark, joinRows, markPieces, splitTail } from "./measure";
 
 describe("onde ele grifa", () => {
   it("no nome que a prova sustenta, do jeito que a frase escreve", () => {
@@ -28,5 +28,12 @@ describe("onde ele grifa", () => {
       after: "",
     });
     expect(splitTail("NATURAL NA VEIA")).toEqual({ plain: "NATURAL NA", tail: "VEIA" });
+  });
+});
+
+describe("as linhas do trecho grifado", () => {
+  it("palavras da mesma linha viram um risco só, de cima pra baixo", () => {
+    const pieces = [{ left: 118, right: 260, top: 520 }, { left: 525, right: 657, top: 435 }, { left: 278, right: 479, top: 521 }];
+    expect(joinRows(pieces, 94)).toEqual([{ left: 525, right: 657, top: 435 }, { left: 118, right: 479, top: 520 }]);
   });
 });

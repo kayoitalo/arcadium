@@ -29,4 +29,14 @@ describe("as edições originais", () => {
     expect(seloDoLado(ed, 5, 10)).toBe(ed?.selos?.[1]);
     expect(seloDoLado(null, 5, 10)).toBeNull();
   });
+
+  it("a faixa de papel japonesa e a foto do vinil não viram capa", () => {
+    // as prensagens japonesas que ficaram foram vistas uma a uma: a frente é a capa limpa
+    const limpas = ["angels-cry", "holy-land", "led-zeppelin-ii", "long-season", "mala-in-cuba", "visions"];
+    expect(Object.keys(EDICOES_DA_BUSCA).filter((key) => edicaoOriginal(key)?.edicao.includes("Japão")).sort()).toEqual(limpas);
+    expect(edicaoOriginal("off-the-wall")?.edicao).toContain("Reino Unido");
+    const wu = edicaoOriginal("36-chambers");
+    expect(wu?.selos).not.toContain(wu?.frente);
+    expect(wu?.verso).toBeNull();
+  });
 });
