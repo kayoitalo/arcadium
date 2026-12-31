@@ -29,28 +29,52 @@ export function textLines(element: HTMLElement, origin: DOMRect): { lines: TextL
     if (probe.actualBoundingBoxAscent) cap = probe.actualBoundingBoxAscent;
   }
 
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  // um retângulo por pedaço de texto: os da mesma linha viram uma linha só
-  const rows: Array<{ left: number; right: number; top: number }> = [];
-  for (const rect of Array.from(range.getClientRects())) {
-    if (rect.width < 1) continue;
-    const row = rows.find((candidate) => Math.abs(candidate.top - rect.top) < 3);
-    if (row) {
-      row.left = Math.min(row.left, rect.left);
-      row.right = Math.max(row.right, rect.right);
-    } else {
-      rows.push({ left: rect.left, right: rect.right, top: rect.top });
+  // só os pedaços de texto: a caixa de uma palavra solta tem outra altura e contaria a mesma linha duas vezes
+  const range = document.createRange(), pieces: Array<{ left: number; right: number; top: number }> = [];
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const { x, y } = inFlight(node.parentElement, element);
+    range.selectNodeContents(node);
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width >= 1) pieces.push({ left: rect.left - x, right: rect.right - x, top: rect.top - y });
     }
   }
 
-  const lines = rows
-    .sort((a, b) => a.top - b.top)
+  const lines = joinRows(pieces, size)
     .map((row) => {
       const baseline = row.top - origin.top + ascent;
       return { left: row.left - origin.left, right: row.right - origin.left, capTop: baseline - cap, baseline };
     });
   return { lines, size };
+}
+
+/** Quanto uma palavra que ainda está entrando está fora do lugar dela: a caneta mede onde ela vai parar. */
+function inFlight(from: Element | null, until: Element): { x: number; y: number } {
+  let x = 0, y = 0;
+  for (let node = from; node && node !== until; node = node.parentElement) {
+    if (!node.getAnimations().length) continue;
+    const { transform } = getComputedStyle(node);
+    if (transform === "none") continue;
+    const matrix = new DOMMatrix(transform);
+    x += matrix.m41;
+    y += matrix.m42;
+  }
+  return { x, y };
+}
+
+/** Os pedaços da mesma linha viram uma linha só, de cima pra baixo. */
+export function joinRows(pieces: Array<{ left: number; right: number; top: number }>, size: number): Array<{ left: number; right: number; top: number }> {
+  const rows: Array<{ left: number; right: number; top: number }> = [];
+  for (const piece of pieces) {
+    const row = rows.find((candidate) => Math.abs(candidate.top - piece.top) < size * 0.3);
+    if (row) {
+      row.left = Math.min(row.left, piece.left);
+      row.right = Math.max(row.right, piece.right);
+    } else {
+      rows.push({ ...piece });
+    }
+  }
+  return rows.sort((a, b) => a.top - b.top);
 }
 
 /** Duas medidas da mesma pose que caem no mesmo lugar, a um pixel e pouco. */
